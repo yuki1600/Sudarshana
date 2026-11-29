@@ -9,12 +9,34 @@ import { useAdmin } from "./hooks";
 import { recastMode } from "./Modes";
 import { SIZES } from "./Windows";
 import { reconcile } from "./barOrder";
+import { chooseFolder, folderAccess, folderState } from "./deviceCharts";
 import { barDefault, barLabel, canHide } from "./TopBar";
 
 const STYLES: [ChartStyle, string][] = [["north", "North"], ["south", "South"], ["east", "East"]];
 // the calculation groups that change what the charts and the Grahas tab show; the bhava chart's reference is already on its own buttons
 const GROUPS = ["Arudha padas", "Bhava chart and aspect table", "Outer grahas"];
 const SKIP = new Set(["bhava_ref"]);
+
+/** Save charts to: This PC's folder: its name and a button to choose it (or another). Applies at once: the browser asks only from a click. */
+export function SaveFolder() {
+  const client = useQueryClient();
+  const folder = useQuery({ queryKey: ["chartFolder"], queryFn: folderState, enabled: folderAccess });
+  const [error, setError] = useState("");
+  if (!folderAccess) return null;
+  const choose = () => chooseFolder().then((f) => {
+    setError("");
+    if (f) { client.invalidateQueries({ queryKey: ["chartFolder"] }); client.invalidateQueries({ queryKey: ["deviceCharts"] }); }
+  }, (e) => setError((e as Error).message));
+  return (
+    <div className="set-row">Folder
+      <span className="row">
+        {folder.data ? <strong translate="no">{folder.data.name}</strong> : <span className="muted">None chosen yet</span>}
+        <button type="button" onClick={choose}>{folder.data ? "Change folder…" : "Choose folder…"}</button>
+      </span>
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
+  );
+}
 
 /** Starlight's Settings tab: how the charts look and which bodies they show, each change applied at once. The full Settings dialog still has everything. */
 export function StarSettings() {
@@ -136,9 +158,11 @@ export function StarSettings() {
         {schema.data?.filter((g) => GROUPS.includes(g.name)).map(group)}
         <section className="pane">
           <header className="pane-head"><h2>Saving charts</h2></header>
-          {buttons<Display["saveTo"]>("Save charts to", display.saveTo, [["cloud", "Cloud"], ["device", "This device"]], (v) => setDisplay({ saveTo: v }))}
+          {buttons<Display["saveTo"]>("Save charts to", display.saveTo, [["cloud", "Cloud"], ["device", "This PC"]], (v) => setDisplay({ saveTo: v }))}
+          {display.saveTo === "device" && <SaveFolder />}
           <p className="muted hint">{display.saveTo === "device"
-            ? "Save keeps the chart in this browser only, nothing uploaded; Open chart > This device lists them. Clearing this site's data removes them: download a .vs of any you want to keep."
+            ? (folderAccess ? "Save writes the chart as <name>.vs into this folder, nothing uploaded; saving it again overwrites the file. Opening and downloading charts start here too, and Open chart > This PC lists them."
+              : "This browser can't keep a folder, so Save downloads each chart as a .vs file into its downloads folder. Chrome and Edge can save into a folder you choose.")
             : "Save keeps the chart with your account, on every device you sign in on; Open chart > Cloud lists them."}</p>
         </section>
         <section className="pane">

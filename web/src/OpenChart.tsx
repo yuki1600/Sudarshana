@@ -7,8 +7,7 @@ import { useKept } from "./hooks";
 import { Icon } from "./Icons";
 import { supOrd } from "./ui";
 import { useChart } from "./store";
-import { download } from "./Windows";
-import { device } from "./deviceCharts";
+import { chooseFolder, device, folderAccess, folderState, pickFiles, saveFile } from "./deviceCharts";
 
 /** One row of the list: a chart saved in the cloud or on this device, shared, opened lately on this device, or from the Rodden library. */
 interface Item {
@@ -26,7 +25,7 @@ interface Item {
   recent?: { birth: Birth; meta: Meta };
   shared?: { id: number; from: string };   // another account sent it
   rodden?: number;       // a Rodden library chart's id; its type is its rating, AA or A
-  onDevice?: boolean;    // saved on this device (deviceCharts.ts), not in the cloud
+  onDevice?: boolean;    // a file in the charts' folder on this PC (deviceCharts.ts), not in the cloud
   category?: string;     // a cloud chart's category ("Sample charts"), kept in its .vs file
 }
 
@@ -75,6 +74,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   const { recent, openChart, display } = useChart();
   const cloud = useQuery({ queryKey: ["cloudCharts"], queryFn: api.cloudCharts });
   const onDevice = useQuery({ queryKey: ["deviceCharts"], queryFn: device.list });
+  const folder = useQuery({ queryKey: ["chartFolder"], queryFn: folderState });   // this PC's folder: its name, and whether it may be read yet
   const shared = useQuery({ queryKey: ["sharedCharts"], queryFn: api.sharedCharts });
   const [source, setSource] = useKept<"cloud" | "device" | "shared" | "recent" | "rodden">("open.source", display.saveTo);
   const library = useQuery({ queryKey: ["rodden"], queryFn: api.rodden, staleTime: Infinity, enabled: source === "rodden" });   // megabytes: only once asked for
@@ -150,12 +150,15 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
     onClose();
   });
   const save = (i: Item, format: ChartFormat) => act(i.key + format, async () => {
-    if (i.recent) return download(`${i.name}.${format}`, (await api.exportChart(i.recent.birth, i.recent.meta, format, i.name)).content);
-    const text = await content(i);
-    if (format === "vs") return download(`${i.name}.vs`, text);
-    const { birth, parsed: p } = await api.parseJhd(text);
-    const meta = { city: p.city ?? "", country: p.country ?? "", dst: !!p.dst, tz_standard_east: p.tz_standard_east, tz_dst_east: p.tz_dst_east, gender: p.gender, state: p.state ?? "" } as Meta;
-    download(`${i.name}.jhd`, (await api.exportChart(birth, meta, "jhd", i.name)).content);
+    // a save dialog in the charts' folder (where the browser has one) first, while the click still counts; the file is made after
+    await saveFile(`${i.name}.${format}`, async () => {
+      if (i.recent) return (await api.exportChart(i.recent.birth, i.recent.meta, format, i.name)).content;
+      const text = await content(i);
+      if (format === "vs") return text;
+      const { birth, parsed: p } = await api.parseJhd(text);
+      const meta = { city: p.city ?? "", country: p.country ?? "", dst: !!p.dst, tz_standard_east: p.tz_standard_east, tz_dst_east: p.tz_dst_east, gender: p.gender, state: p.state ?? "" } as Meta;
+      return (await api.exportChart(birth, meta, "jhd", i.name)).content;
+    });
   });
   const rename = () => {
     const r = renaming!;
@@ -220,7 +223,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
             </button>
             {confirming ? (
               <span className="oc-actions confirm">
-                <span>{i.shared ? "Remove from shared?" : i.onDevice ? "Delete from this device?" : "Delete from the cloud?"}</span>
+                <span>{i.shared ? "Remove from shared?" : i.onDevice ? "Delete the file from the folder?" : "Delete from the cloud?"}</span>
                 <button type="button" className="danger" disabled={busy === i.key} onClick={() => remove(i)}>Delete</button>
                 <button type="button" onClick={() => setDeleting(null)}>Keep</button>
               </span>
@@ -246,7 +249,8 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
     <Modal title="Open chart" onClose={onClose}>
       <div className={over ? "oc dragging" : "oc"} onKeyDown={keys} onDragOver={(e) => { e.preventDefault(); setOver(true); }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }} onDrop={drop}>
-        <label className="oc-drop">
+        {/* where the browser has an open dialog, it opens in the charts' folder (or the last one used) */}
+        <label className="oc-drop" onClick={(e) => { if (!folderAccess) return; e.preventDefault(); pickFiles().then((fs) => { if (fs?.length) onFiles(fs); }, (err) => setError((err as Error).message)); }}>
           <span className="oc-drop-icon" aria-hidden="true"><Icon name="open" /></span>
           <span><strong>{over ? "Let go to open" : "Drop .jhd or .vs files here"}</strong><span className="muted">or click to choose from this device; several at once open side by side</span></span>
           <input type="file" accept={CHART_FILES} multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; if (fs.length) onFiles(fs); e.target.value = ""; }} />
@@ -255,7 +259,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
         <div className="oc-bar">
           <div className="seg" role="tablist" aria-label="Where from">
             <button type="button" role="tab" aria-selected={source === "cloud"} onClick={() => setSource("cloud")}>Cloud{cloudCount !== undefined && <span className="oc-count">{cloudCount}</span>}</button>
-            <button type="button" role="tab" aria-selected={source === "device"} onClick={() => setSource("device")}>This device{onDevice.data !== undefined && <span className="oc-count">{onDevice.data.length}</span>}</button>
+            <button type="button" role="tab" aria-selected={source === "device"} onClick={() => setSource("device")}>This PC{onDevice.data !== undefined && <span className="oc-count">{onDevice.data.length}</span>}</button>
             <button type="button" role="tab" aria-selected={source === "shared"} onClick={() => setSource("shared")}>Shared{shared.data !== undefined && <span className="oc-count">{shared.data.length}</span>}</button>
             <button type="button" role="tab" aria-selected={source === "recent"} onClick={() => setSource("recent")}>Recent<span className="oc-count">{recent.length}</span></button>
             <button type="button" role="tab" aria-selected={source === "rodden"} onClick={() => setSource("rodden")}>Rodden{library.data !== undefined && <span className="oc-count">{library.data.length}</span>}</button>
@@ -296,11 +300,20 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
           : remote?.isError ? <p role="alert" className="oc-empty error">{remote.error?.message}</p>
             : !all.length ? (
               <div className="oc-empty">
-                <strong>{source === "cloud" ? "Nothing saved in the cloud yet" : source === "device" ? "Nothing saved on this device yet" : source === "shared" ? "No charts shared with you yet" : source === "rodden" ? "The Rodden library isn't built yet" : "No charts opened lately"}</strong>
+                <strong>{source === "cloud" ? "Nothing saved in the cloud yet" : source === "device" ? (!folderAccess ? "This browser can't keep a folder" : !folder.data ? "No folder chosen for your charts yet"
+                  : !folder.data.ready ? `Allow Sudarshana to open the folder ${folder.data.name}` : `No charts in ${folder.data.name} yet`) : source === "shared" ? "No charts shared with you yet" : source === "rodden" ? "The Rodden library isn't built yet" : "No charts opened lately"}</strong>
                 <span className="muted">{source === "cloud" ? "Use Save > Save current chart in Cloud, or Save all open charts in Cloud."
-                  : source === "device" ? "Choose Settings > Display > Save charts to: This device, then Save keeps charts here, in this browser only."
+                  : source === "device" ? (!folderAccess ? "Save downloads each chart as a .vs file into the downloads folder; open them with the box above. Chrome and Edge can keep a folder."
+                    : !folder.data || folder.data.ready ? "With Settings > Display > Save charts to: This PC, Save writes each chart as a .vs file into the folder, and it is listed here."
+                      : "The browser asks again after it restarts.")
                   : source === "shared" ? "When another user shares a chart with your user ID, it shows up here."
                     : source === "rodden" ? "Run databases/build_rodden_db.py on the server, then restart it." : "Charts you open show up here."}</span>
+                {source === "device" && folderAccess && (!folder.data || !folder.data.ready) && (
+                  <button type="button" className="primary" onClick={() => act("folder", async () => {
+                    if (!folder.data) await chooseFolder(); else await device.ready();
+                    await client.invalidateQueries({ queryKey: ["chartFolder"] }); await refresh();
+                  })}>{folder.data ? "Allow" : "Choose a folder…"}</button>
+                )}
               </div>
             ) : !items.length ? (
               <div className="oc-empty">

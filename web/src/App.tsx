@@ -28,7 +28,7 @@ import { Muhurta } from "./Muhurta";
 import { Remedies } from "./Remedies";
 import { Calculations } from "./Calculations";
 import { useChart } from "./store";
-import { saved as savedCharts } from "./deviceCharts";
+import { saved as savedCharts, saveFile } from "./deviceCharts";
 import { leave, pull } from "./kept";
 import { pageTabs, TopBar, type Theme } from "./TopBar";
 import { IconTips } from "./ui";
@@ -102,44 +102,48 @@ function Workspace({ theme, setTheme, onSignOut }: { theme: Theme; setTheme: (t:
     const b = c.birthZone === null ? c.natal! : (await api.timezone(c.natal!, c.birthZone)).birth;
     return (await api.exportChart(b, c.meta as Meta, format, c.name, notes[c.name] ?? "")).content;
   };
-  /** where Save writes, as Settings > Display > Save charts to says: the cloud or this device */
+  /** where Save writes, as Settings > Display > Save charts to says: the cloud or a folder on this PC */
   const library = () => savedCharts(useChart.getState().display.saveTo);
   const stored = (lib: ReturnType<typeof library>) => { client.invalidateQueries({ queryKey: lib.key }); setSaved((n) => n + 1); };
-  /** Every open chart's natal chart into the cloud (or this device), under its name. A cast chart (Transit, Tajaka...) only being viewed stays
+  /** Every open chart's natal chart into the cloud (or this PC's folder), under its name. A cast chart (Transit, Tajaka...) only being viewed stays
    *  unsaved; one cast with + is an open chart of its own, already named like "Tajaka-2026-Name". */
   const saveAll = async (pick?: (id: string) => boolean) => {   // pick: only those open charts (by id)
     try {
       const docs = store.openCharts.map((c) => c.id === store.activeChartId ? { ...c, name, natal: natal!, meta: meta as Meta, birthZone } : c)
         .filter((c) => !pick || pick(c.id));
       const lib = library();
+      await lib.ready();   // this PC: the folder asked for (or allowed again) while the click still counts
       await Promise.all(docs.map(async (c) => lib.save(c.name || "chart", await chartFile("vs", { ...c, name: c.name || "chart" }))));
       stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
-  // the current chart into the cloud or this device (Save icon, Ctrl+S); Save chart as... asks for the name first
+  // the current chart into the cloud or this PC's folder (Save icon, Ctrl+S); Save chart as... asks for the name first
   const save = async (asNew = false) => {
     if (!natal) return;
+    const lib = library();
+    try { await lib.ready(); } catch (e) { return setError((e as Error).message); }
     const chosen = asNew ? prompt("Save as", name || "chart") : name || "chart";
     if (!chosen) return;
     try {
-      const lib = library();
       await lib.save(chosen, await chartFile("vs"));   // a .vs file: it keeps the name, state and notes
       stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
-  // Edit birth data's Save is a real save: into the cloud (or this device) too, so the chart isn't marked unsaved (only stepping the time is)
+  // Edit birth data's Save is a real save: into the cloud (or this PC's folder) too, so the chart isn't marked unsaved (only stepping the time is)
   const editSaved = async (n: string, b: Birth, m: Meta) => {
     store.setChart(n, b, m);
     const s = useChart.getState();
     try {
       const lib = library();
+      await lib.ready();
       await lib.save(s.name || "chart", await chartFile("vs", { ...s, name: s.name || "chart" }));
       stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
   const downloadFile = async (format: ChartFormat) => {
     if (!natal) return;
-    try { download(`${name || "chart"}.${format}`, await chartFile(format)); } catch (e) { setError((e as Error).message); }
+    // a save dialog in the charts' folder where the browser has one, else a download
+    try { await saveFile(`${name || "chart"}.${format}`, () => chartFile(format)); } catch (e) { setError((e as Error).message); }
   };
   const email = async () => { location.href = `mailto:?subject=${encodeURIComponent(`Chart: ${name}`)}&body=${encodeURIComponent(await chartFile())}`; };
   const copyReport = (complete: boolean) => openWindow({ kind: "copy_all", complete });

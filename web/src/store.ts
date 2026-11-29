@@ -42,7 +42,7 @@ export interface Display {
   bar: BarOrder | null;                     // Starlight's top bar as the user rearranged it (press and hold an icon); null: as shipped
   barHidden: string[];                      // Starlight's top bar: the ids of the pieces the user hid (right-click one; right-click the bar, or Settings, to bring it back)
   linkCharts: boolean;                      // Starlight: the two lower charts are their varga of the top chart's (D-9 of D-24), not of the rasi
-  saveTo: SaveTo;                           // where Save puts a chart: the account's cloud, or this browser on this device (deviceCharts.ts)
+  saveTo: SaveTo;                           // where Save puts a chart: the account's cloud, or .vs files in a folder on this PC (deviceCharts.ts)
 }
 /** The print report's sections shown until others are chosen (ids of Print.tsx SECTIONS). */
 export const DEFAULT_PRINT = ["identity", "planets", "highlights", "rasi", "bhava", "d9", "d10", "houses", "vimsottari", "shadbala", "bhavabala", "ashtakavarga", "aspects", "friendships", "avasthas"];
@@ -137,7 +137,7 @@ const sameChart = (c: ChartDoc, name: string, b: Birth) => c.name === name && sa
 
 /** Hours since 1970 UT: the same moment whatever zone it's shown in (Change time zone saves it at the birth zone). */
 const utHours = (y: number, m: number, d: number, h: number, tz: number) => Date.UTC(y, m - 1, d) / 3.6e6 + h - tz;
-/** Saved (in the cloud, or on this device: the list given) as it is now: one of that name with the same birth moment, place, details and notes; any edit since makes it unsaved. */
+/** Saved (in the cloud, or in this PC's folder: the list given) as it is now: one of that name with the same birth moment, place, details and notes; any edit since makes it unsaved. */
 export const inCloud = (cloud: CloudChart[] | undefined, c: Pick<ChartDoc, "name" | "natal" | "meta">, notes: Record<string, string>) => {
   const b = c.natal, m = c.meta;
   return !!cloud?.some((s) => s.name === (c.name || "chart") && s.year != null && s.hour != null

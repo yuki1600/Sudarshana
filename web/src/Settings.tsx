@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, currentSettings, saveSettings, type Choice, type SettingOption, type Settings } from "./api";
+import { SaveFolder } from "./StarSettings";
+import { folderAccess } from "./deviceCharts";
 import { useChart, type ChartStyle } from "./store";
 import { recastMode } from "./Modes";
 import { useAdmin, useKept } from "./hooks";
@@ -228,11 +230,13 @@ export function SettingsScreen({ open, group: first, tools = [], onClose, theme,
                   <label htmlFor="save-to">Save charts to</label>
                   <select id="save-to" value={saveTo} onChange={(e) => setSaveTo(e.target.value as typeof saveTo)}>
                     <option value="cloud">Cloud: with your account, on every device you sign in on</option>
-                    <option value="device">This device: in this browser only, nothing uploaded</option>
+                    <option value="device">This PC: .vs files in a folder you choose, nothing uploaded</option>
                   </select>
+                  {saveTo === "device" && <SaveFolder />}
                   <p className="muted hint">{saveTo === "device"
-                    ? "Save, Save all and Edit birth data's Save keep the chart in this browser, under its name; saving it again overwrites it. Charts already in the cloud stay there. Clearing this site's data in the browser removes them, so download a .vs of any you want to keep."
-                    : "Save, Save all and Edit birth data's Save keep the chart with your account, under its name; saving it again overwrites it. Charts already on this device stay there."}</p>
+                    ? (folderAccess ? "Save, Save all and Edit birth data's Save write the chart as <name>.vs into this folder; saving it again overwrites the file. Opening and downloading charts start in this folder too. Charts already in the cloud stay there."
+                      : "This browser can't keep a folder, so Save downloads each chart as a .vs file into its downloads folder. Chrome and Edge can save into a folder you choose.")
+                    : "Save, Save all and Edit birth data's Save keep the chart with your account, under its name; saving it again overwrites it. Files already saved on this PC stay there."}</p>
                 </div>
               )}
               {!needle && current === "Display" && place && (

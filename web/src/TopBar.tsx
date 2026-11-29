@@ -247,9 +247,9 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
   // the cloud's list, read when a menu opens: an open chart not in it (or saved with another birth time) is unsaved
   const client = useQueryClient();
   // checked again every 20 s and each time the list opens, so a save from elsewhere shows too
-  // the list Save writes to (Settings > Display > Save charts to): the cloud's, or this device's
+  // the list Save writes to (Settings > Display > Save charts to): the cloud's, or the files in this PC's folder
   const lib = savedCharts(display.saveTo);
-  const where = display.saveTo === "device" ? "on this device" : "in Cloud";
+  const where = display.saveTo === "device" ? "on this PC" : "in Cloud";
   const cloud = useQuery({ queryKey: lib.key, queryFn: lib.list, refetchInterval: 20_000 });
   useEffect(() => { updateChartsMenu(chartItems()); }, [cloud.data]);   // eslint-disable-line react-hooks/exhaustive-deps
   const unsaved = () => { const { openCharts: list, notes } = useChart.getState(); return list.filter((c) => !inCloud(client.getQueryData(lib.key), c, notes)).map((c) => c.id); };
@@ -258,7 +258,7 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
   const leaveCharts = (e: React.MouseEvent<HTMLElement>) => { if (!stay.current && !e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) closeChartsMenu(); };
   const pickChart = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.closest(".chart-tab")!.getBoundingClientRect();
-    client.invalidateQueries({ queryKey: lib.key });   // fresh from the Cloud (or this device); the open list updates when it comes
+    client.invalidateQueries({ queryKey: lib.key });   // fresh from the Cloud (or this PC's folder); the open list updates when it comes
     showChartsMenu({ clientX: r.left, clientY: r.bottom, width: r.width }, chartItems(), "Open charts", e.type !== "mouseenter");
   };
   const { open: openSaveMenu, node: saveMenuNode, close: closeSaveMenu } = useMenu();   // its own, so hovering opens and leaving closes it
