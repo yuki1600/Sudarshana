@@ -48,6 +48,25 @@ start)
   fi
   echo "Keeping the Mac awake with the lid closed (macOS asks for your password)."
   admin "pmset -a disablesleep 1" "closing the lid will still put the Mac, and the site, to sleep."
+  # Every link signs in to the same accounts.db (ACCOUNTS_DB), so accounts and their data carry over to the new one; a
+  # new link only means signing in again there. A copy of it before each start, the last 20 kept, in case it is ever lost
+  .venv/bin/python - <<'EOF' || echo "Could not back up the accounts database." >&2
+import os, sqlite3, time
+db = os.environ.get("ACCOUNTS_DB") or "databases/accounts.db"
+if os.path.exists(db):
+    os.umask(0o077)   # accounts and their charts: for this user alone, like accounts.db
+    folder = os.path.join(os.path.dirname(db), "backups")
+    os.makedirs(folder, exist_ok=True)
+    to = os.path.join(folder, time.strftime("accounts-%Y%m%d-%H%M%S.db"))
+    src, dst = sqlite3.connect(db), sqlite3.connect(to)
+    with dst:
+        src.backup(dst)
+    n = src.execute("SELECT count(*) FROM users").fetchone()[0]
+    src.close(); dst.close()
+    for old in sorted(f for f in os.listdir(folder) if f.startswith("accounts-"))[:-20]:
+        os.remove(os.path.join(folder, old))
+    print(f"{n} accounts carry over to the new link: sign in there with the same login. Backed up to {to}")
+EOF
   : >"$RUN/tunnel.log"
   keep server .venv/bin/python -m server --port "$PORT" --no-browser
   keep tunnel cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:$PORT"

@@ -53,6 +53,7 @@ native/traditions/target/
 
 # Accounts (server/auth.py)
 databases/accounts.db
+databases/backups/
 
 # host.sh: pid files and logs
 .host/

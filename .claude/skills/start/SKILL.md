@@ -24,7 +24,9 @@ On http://127.0.0.1:8000 the sign-in form comes prefilled with the owner's login
 1. `./host.sh start` (timeout 180000). It builds the UI, replaces any local server on 8000, starts the server and a `cloudflared` quick tunnel in background loops (they restart themselves if they crash), and runs `caffeinate`. macOS shows a password dialog to keep the Mac awake with the lid closed: tell the user to expect it before running. If they cancel, hosting still runs, but closing the lid will sleep the Mac.
 2. Take the `https://….trycloudflare.com` link from its output (or `./host.sh status`). If it printed none, check `.host/tunnel.log` and report what it says.
 3. Open it: `open -a "Google Chrome" <link>`
-4. Reply with the link and one reminder: it changes whenever the tunnel restarts, so check status before sharing it.
+4. Reply with the link and one reminder: it changes whenever the tunnel restarts, so check status before sharing it. Every link
+   uses the same `databases/accounts.db` (host.sh backs it up to `databases/backups/` at each start), so people sign in on the new
+   link with their existing login and get their charts and settings back; nobody makes a new account.
 
 ## stop cloud
 

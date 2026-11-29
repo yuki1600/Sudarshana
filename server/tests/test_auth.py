@@ -229,6 +229,26 @@ class TestAuth(unittest.TestCase):
         self.assertEqual(self.c.put("/api/auth/state", json={"changes": {"theme": "dark"}, "user": other["user"]}).status_code, 200)
         self.assertEqual(self.c.get("/api/auth/state").json()["data"], {"theme": "dark"})
 
+    def test_a_new_tunnel_link_keeps_the_accounts(self):
+        # every ./host.sh start gives a new https://….trycloudflare.com name: a new site to the browser, so no cookie and
+        # no localStorage there, but the same server and accounts.db. Sign in there and it is all back; no new account
+        first = TestClient(app, base_url="https://first-link.trycloudflare.com")
+        self.assertEqual(first.post("/api/auth/signup", json={"name": "Asha", "email": "a@example.com", "password": "lotus-feet",
+                                                             "terms": auth.TERMS_VERSION}).status_code, 200)
+        first.put("/api/auth/chart", json={"name": "Asha", "content": "{\"x\": 1}"})
+        first.put("/api/auth/state", json={"changes": {"theme": "dark", "chart.v2": "{\"open\": [\"Asha\"]}"}})
+        was = first.get("/api/auth/me").json()
+
+        second = TestClient(app, base_url="https://second-link.trycloudflare.com")
+        self.assertIsNone(second.get("/api/auth/me").json())   # signed out on the new name, nothing more
+        self.assertEqual(second.post("/api/auth/signup", json={"name": "Asha", "email": "a@example.com", "password": "lotus-feet",
+                                                              "terms": auth.TERMS_VERSION}).status_code, 409)   # it is still there
+        self.assertEqual(second.post("/api/auth/login", json={"email": "a@example.com", "password": "lotus-feet"}).status_code, 200)
+        self.assertEqual(second.get("/api/auth/me").json(), was)
+        self.assertEqual(second.get("/api/auth/chart", params={"name": "Asha"}).json()["content"], "{\"x\": 1}")
+        self.assertEqual(second.get("/api/auth/state").json()["data"], {"theme": "dark", "chart.v2": "{\"open\": [\"Asha\"]}"})
+        self.assertEqual(first.get("/api/auth/me").json(), was)   # the first link's sign-in still holds while it lasts
+
     def test_a_chart_keeps_its_category_when_saved_again(self):
         self.signup()
         s_file = '{"name": "India", "birth": {"year": 1947, "month": 8, "day": 15, "hour_local": 0.0}, "meta": {"city": "Delhi"}, "notes": ""%s}'
