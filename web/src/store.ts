@@ -46,10 +46,12 @@ export interface Display {
 }
 /** The print report's sections shown until others are chosen (ids of Print.tsx SECTIONS). */
 export const DEFAULT_PRINT = ["identity", "planets", "highlights", "rasi", "bhava", "d9", "d10", "houses", "vimsottari", "shadbala", "bhavabala", "ashtakavarga", "aspects", "friendships", "avasthas"];
+/** Starlight's top bar as shipped hides these (the fonts' buttons and the Traditions page); right-click the bar or Settings > Top bar shows them */
+const BAR_HIDDEN = ["fontDown", "fontUp", "Traditions"];
 export const FONT_FACTORS = [0.7, 0.8, 0.9, 1, 1.15, 1.25, 1.35, 1.5];
 const DEFAULT_DISPLAY: Display = { planets: "english", signs: "english", language: "English", twoStyles: false, style2: "east", listFont: 3, chartFont: 3, colors: {}, printSections: DEFAULT_PRINT, blackAndWhite: false,
   address: "Please enter your name and address", timeAmPm: false, split: null, layout: "starlight", brand: "sudarshana",
-  degrees: true, retroRed: true, signLabels: true, transitsTogether: true, bar: null, barHidden: [], linkCharts: false, saveTo: "cloud" };
+  degrees: true, retroRed: true, signLabels: true, transitsTogether: true, bar: null, barHidden: BAR_HIDDEN, linkCharts: false, saveTo: "cloud" };
 export interface Recent { name: string; birth: Birth; meta: Meta }
 
 /** One open chart document — the flat store fields mirror the active one. */
@@ -274,6 +276,13 @@ export const useChart = create<State>()(persist((set) => ({
   backToNatal: () => set((s) => (s.natal ? withActive(s, { birth: s.natal, mode: null }) : {})),
 }), {
   name: "chart.v2",
+  // 1: BAR_HIDDEN hidden once in the bars saved before it was the default; after that, what the user shows stays shown
+  version: 1,
+  migrate: (saved, from) => {
+    const s = (saved ?? {}) as Partial<State>;
+    if (from < 1 && s.display?.barHidden) s.display.barHidden = [...s.display.barHidden.filter((x) => !BAR_HIDDEN.includes(x)), ...BAR_HIDDEN];
+    return s as State;
+  },
   partialize: ({ jump: _j, notice: _n, ...keep }) => keep,
   merge: (saved, cur) => {
     const s = (saved ?? {}) as Partial<State>;
