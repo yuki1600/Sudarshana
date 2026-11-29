@@ -10,6 +10,7 @@ import { useMenu } from "./Menu";
 import { FormButtons, Modal } from "./ChartDialogs";
 import { Control } from "./Settings";
 import { inCloud, useChart } from "./store";
+import { saved as savedCharts } from "./deviceCharts";
 
 export const TABS = ["Home", "Dasas", "Strengths", "Transits", "Timeline", "Predictions", "Tajaka", "Tithi Pravesha", "Muhurta", "Longevity", "Chakras", "Matching", "Mundane", "Astrocartography", "Traditions", "Research", "Finance", "Remedies"] as const;   // Calculations hidden for now: add it back here to show its icon
 /** The pages on the bar: Tajaka and Tithi Pravesha drop out when Settings keeps them inside Transits. */
@@ -246,24 +247,27 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
   // the cloud's list, read when a menu opens: an open chart not in it (or saved with another birth time) is unsaved
   const client = useQueryClient();
   // checked again every 20 s and each time the list opens, so a save from elsewhere shows too
-  const cloud = useQuery({ queryKey: ["cloudCharts"], queryFn: api.cloudCharts, refetchInterval: 20_000 });
+  // the list Save writes to (Settings > Display > Save charts to): the cloud's, or this device's
+  const lib = savedCharts(display.saveTo);
+  const where = display.saveTo === "device" ? "on this device" : "in Cloud";
+  const cloud = useQuery({ queryKey: lib.key, queryFn: lib.list, refetchInterval: 20_000 });
   useEffect(() => { updateChartsMenu(chartItems()); }, [cloud.data]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const unsaved = () => { const { openCharts: list, notes } = useChart.getState(); return list.filter((c) => !inCloud(client.getQueryData(["cloudCharts"]), c, notes)).map((c) => c.id); };
+  const unsaved = () => { const { openCharts: list, notes } = useChart.getState(); return list.filter((c) => !inCloud(client.getQueryData(lib.key), c, notes)).map((c) => c.id); };
   const stay = useRef(false);
   // the × clicked is taken out from under the pointer, which the browser reports as leaving: close only when the pointer really is outside
   const leaveCharts = (e: React.MouseEvent<HTMLElement>) => { if (!stay.current && !e.currentTarget.contains(document.elementFromPoint(e.clientX, e.clientY))) closeChartsMenu(); };
   const pickChart = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.closest(".chart-tab")!.getBoundingClientRect();
-    client.invalidateQueries({ queryKey: ["cloudCharts"] });   // fresh from the Cloud; the open list updates when it comes
+    client.invalidateQueries({ queryKey: lib.key });   // fresh from the Cloud (or this device); the open list updates when it comes
     showChartsMenu({ clientX: r.left, clientY: r.bottom, width: r.width }, chartItems(), "Open charts", e.type !== "mouseenter");
   };
   const { open: openSaveMenu, node: saveMenuNode, close: closeSaveMenu } = useMenu();   // its own, so hovering opens and leaving closes it
-  const saveMenu = (e: React.MouseEvent<HTMLElement>) => {   // below the Save icon: into the cloud (the current chart or all open ones), or the current chart as a file
+  const saveMenu = (e: React.MouseEvent<HTMLElement>) => {   // below the Save icon: into the cloud or this device (the current chart or all open ones), or the current chart as a file
     const r = e.currentTarget.getBoundingClientRect();
     openSaveMenu({ clientX: r.left, clientY: r.bottom }, [
-      { label: "Save current chart in Cloud", onClick: onSave },
-      { label: "Save all open charts in Cloud", onClick: () => onSaveAll() },
-      { label: "Save all unsaved charts in Cloud", onClick: () => { const dirty = unsaved(); onSaveAll((id) => dirty.includes(id)); }, disabled: !unsaved().length },
+      { label: `Save current chart ${where}`, onClick: onSave },
+      { label: `Save all open charts ${where}`, onClick: () => onSaveAll() },
+      { label: `Save all unsaved charts ${where}`, onClick: () => { const dirty = unsaved(); onSaveAll((id) => dirty.includes(id)); }, disabled: !unsaved().length },
       { label: "Download current chart as .vs (keeps the name, state and notes)", onClick: () => onDownload("vs") },
       { label: "Download current chart as .jhd", onClick: () => onDownload("jhd") },
     ], "Save chart", e.type !== "mouseenter");

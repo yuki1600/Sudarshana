@@ -135,6 +135,13 @@ export function StarSettings() {
       <div className="star-settings-col">
         {schema.data?.filter((g) => GROUPS.includes(g.name)).map(group)}
         <section className="pane">
+          <header className="pane-head"><h2>Saving charts</h2></header>
+          {buttons<Display["saveTo"]>("Save charts to", display.saveTo, [["cloud", "Cloud"], ["device", "This device"]], (v) => setDisplay({ saveTo: v }))}
+          <p className="muted hint">{display.saveTo === "device"
+            ? "Save keeps the chart in this browser only, nothing uploaded; Open chart > This device lists them. Clearing this site's data removes them: download a .vs of any you want to keep."
+            : "Save keeps the chart with your account, on every device you sign in on; Open chart > Cloud lists them."}</p>
+        </section>
+        <section className="pane">
           <header className="pane-head"><h2>More</h2></header>
           <div className="row wrap">
             <button type="button" onClick={() => openWindow({ kind: "settings" })}>All settings…</button>

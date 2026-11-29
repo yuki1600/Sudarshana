@@ -92,6 +92,7 @@ export function SettingsScreen({ open, group: first, tools = [], onClose, theme,
   const [layout, setLayout] = useState(display.layout);
   const [brand, setBrand] = useState(display.brand);
   const [together, setTogether] = useState(display.transitsTogether);
+  const [saveTo, setSaveTo] = useState(display.saveTo);
   const [group, setGroup] = useKept("settings.group", "");
   const [find, setFind] = useState("");
   const [asking, setAsking] = useKept("settings.asking", false);
@@ -100,7 +101,7 @@ export function SettingsScreen({ open, group: first, tools = [], onClose, theme,
   const [nameError, setNameError] = useState("");
   const account = useQuery({ queryKey: ["me"], queryFn: api.me, enabled: open && !!onSignOut }).data;
   /** the draft as applied now: on opening, and after the Account page switches theme */
-  const reload = () => { const s = useChart.getState(); setDraft(currentSettings()); setStyle(s.chartStyle); setLayout(s.display.layout); setBrand(s.display.brand); setTogether(s.display.transitsTogether); };
+  const reload = () => { const s = useChart.getState(); setDraft(currentSettings()); setStyle(s.chartStyle); setLayout(s.display.layout); setBrand(s.display.brand); setTogether(s.display.transitsTogether); setSaveTo(s.display.saveTo); };
 
   useEffect(() => {
     const d = ref.current;
@@ -129,7 +130,7 @@ export function SettingsScreen({ open, group: first, tools = [], onClose, theme,
   const clean = () => Object.fromEntries(changed.map((o) => [o.key, draft[o.key]]));
   const commit = () => {
     setChartStyle(style);
-    setDisplay({ layout, brand, transitsTogether: together });
+    setDisplay({ layout, brand, transitsTogether: together, saveTo });
     const kept = (currentSettings() as unknown as { per_dasa?: unknown }).per_dasa;     // what the dasas' own Options keep
     const next = (kept ? { ...clean(), per_dasa: kept } : clean()) as Settings;
     if (JSON.stringify(next) !== JSON.stringify(currentSettings())) {
@@ -220,6 +221,18 @@ export function SettingsScreen({ open, group: first, tools = [], onClose, theme,
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
                   </select>
+                </div>
+              )}
+              {!needle && current === "Display" && (
+                <div className="setting">
+                  <label htmlFor="save-to">Save charts to</label>
+                  <select id="save-to" value={saveTo} onChange={(e) => setSaveTo(e.target.value as typeof saveTo)}>
+                    <option value="cloud">Cloud: with your account, on every device you sign in on</option>
+                    <option value="device">This device: in this browser only, nothing uploaded</option>
+                  </select>
+                  <p className="muted hint">{saveTo === "device"
+                    ? "Save, Save all and Edit birth data's Save keep the chart in this browser, under its name; saving it again overwrites it. Charts already in the cloud stay there. Clearing this site's data in the browser removes them, so download a .vs of any you want to keep."
+                    : "Save, Save all and Edit birth data's Save keep the chart with your account, under its name; saving it again overwrites it. Charts already on this device stay there."}</p>
                 </div>
               )}
               {!needle && current === "Display" && place && (

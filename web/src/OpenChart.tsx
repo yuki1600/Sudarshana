@@ -8,8 +8,9 @@ import { Icon } from "./Icons";
 import { supOrd } from "./ui";
 import { useChart } from "./store";
 import { download } from "./Windows";
+import { device } from "./deviceCharts";
 
-/** One row of the list: a chart saved in the cloud, shared, opened lately on this device, or from the Rodden library. */
+/** One row of the list: a chart saved in the cloud or on this device, shared, opened lately on this device, or from the Rodden library. */
 interface Item {
   key: string;
   name: string;          // as saved: "Tajaka-2026-Rahul Sudish"
@@ -20,11 +21,12 @@ interface Item {
   time?: string;
   place: string;
   notes?: boolean;
-  updated?: number;      // seconds; cloud only
+  updated?: number;      // seconds; saved charts only
   born?: number;         // sortable birth moment
   recent?: { birth: Birth; meta: Meta };
   shared?: { id: number; from: string };   // another account sent it
   rodden?: number;       // a Rodden library chart's id; its type is its rating, AA or A
+  onDevice?: boolean;    // saved on this device (deviceCharts.ts), not in the cloud
   category?: string;     // a cloud chart's category ("Sample charts"), kept in its .vs file
 }
 
@@ -49,6 +51,8 @@ function ago(t: number) {
 const fromCloud = (c: CloudChart): Item => ({ key: "c:" + c.name, name: c.name, ...classify(c.name), ...when(c.year, c.month, c.day, c.hour),
   place: [c.place, c.state, c.country].filter(Boolean).join(", "), notes: c.notes, updated: c.updated, category: c.category || undefined });
 
+const fromDevice = (c: CloudChart): Item => ({ ...fromCloud(c), key: "d:" + c.name, onDevice: true });
+
 const fromShared = (c: SharedChart): Item => ({ ...fromCloud(c), key: "s:" + c.id, shared: { id: c.id, from: c.from } });
 
 const fromRodden = ([id, name, rating, y, m, d, h, place]: RoddenChart): Item => ({ key: "l:" + id, name, person: name, type: rating, ...when(y, m, d, h), place, rodden: id });
@@ -60,7 +64,7 @@ const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((
 
 const SORTS: [string, string][] = [["saved", "Recently saved"], ["name", "Name A–Z"], ["person", "Grouped by person"], ["born-new", "Birth date, newest"], ["born-old", "Birth date, oldest"]];
 
-/** Open chart: drop or pick files from this device, or open a chart saved in the cloud, shared with this account or opened lately;
+/** Open chart: drop or pick files from this device, or open a chart saved in the cloud or on this device, shared with this account or opened lately;
  *  search, filter by kind, sort, and rename, share, download or delete a saved chart. A click outside or Esc closes it. */
 export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   onFiles: (f: File[]) => void; onCloud: (name: string, content: string) => void; onClose: () => void;   // onCloud: a cloud or shared chart's file
@@ -68,12 +72,13 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   single?: boolean;   // a click opens the chart (Matching's one side); otherwise clicks select charts and Open / Open all opens them
 }) {
   const client = useQueryClient();
-  const { recent, openChart } = useChart();
+  const { recent, openChart, display } = useChart();
   const cloud = useQuery({ queryKey: ["cloudCharts"], queryFn: api.cloudCharts });
+  const onDevice = useQuery({ queryKey: ["deviceCharts"], queryFn: device.list });
   const shared = useQuery({ queryKey: ["sharedCharts"], queryFn: api.sharedCharts });
-  const [source, setSource] = useKept<"cloud" | "shared" | "recent" | "rodden">("open.source", "cloud");
+  const [source, setSource] = useKept<"cloud" | "device" | "shared" | "recent" | "rodden">("open.source", display.saveTo);
   const library = useQuery({ queryKey: ["rodden"], queryFn: api.rodden, staleTime: Infinity, enabled: source === "rodden" });   // megabytes: only once asked for
-  const remote = source === "cloud" ? cloud : source === "shared" ? shared : source === "rodden" ? library : null;
+  const remote = source === "cloud" ? cloud : source === "device" ? onDevice : source === "shared" ? shared : source === "rodden" ? library : null;
   const [sort, setSort] = useKept("open.sort", "saved");
   const [type, setType] = useKept("open.type", "All");
   const [query, setQuery] = useState("");
@@ -92,10 +97,11 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   const list = useRef<HTMLUListElement>(null);
 
   const all: Item[] = useMemo(() => source === "cloud" ? (cloud.data ?? []).map(fromCloud)
+    : source === "device" ? (onDevice.data ?? []).map(fromDevice)
     : source === "shared" ? (shared.data ?? []).map(fromShared)
     : source === "rodden" ? (library.data ?? []).map(fromRodden)
     : recent.map((r) => ({ key: "r:" + r.name, name: r.name || "(no name)", ...classify(r.name), ...when(r.birth.year, r.birth.month, r.birth.day, r.birth.hour_local),
-      place: [r.meta.city, r.meta.state, r.meta.country].filter(Boolean).join(", "), recent: { birth: r.birth, meta: r.meta } })), [source, cloud.data, shared.data, library.data, recent]);
+      place: [r.meta.city, r.meta.state, r.meta.country].filter(Boolean).join(", "), recent: { birth: r.birth, meta: r.meta } })), [source, cloud.data, onDevice.data, shared.data, library.data, recent]);
   const types = useMemo(() => {
     const n = new Map<string, number>();
     for (const i of all) n.set(i.type, (n.get(i.type) ?? 0) + 1);
@@ -124,8 +130,9 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   useEffect(() => setCursor(0), [query, kind, sort, source]);
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [cursor]);
 
-  const refresh = () => client.invalidateQueries({ queryKey: [source === "shared" ? "sharedCharts" : "cloudCharts"] });
-  const content = async (i: Item) => (await (i.rodden ? api.roddenChart(i.rodden) : i.shared ? api.sharedChart(i.shared.id) : api.cloudChart(i.name))).content;
+  const refresh = () => client.invalidateQueries({ queryKey: [source === "shared" ? "sharedCharts" : source === "device" ? "deviceCharts" : "cloudCharts"] });
+  const content = async (i: Item) => (await (i.rodden ? api.roddenChart(i.rodden) : i.shared ? api.sharedChart(i.shared.id)
+    : i.onDevice ? device.chart(i.name) : api.cloudChart(i.name))).content;
   const act = async (key: string, run: () => Promise<unknown>) => {
     setBusy(key); setError("");
     try { await run(); } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
@@ -154,9 +161,9 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
     const r = renaming!;
     const to = r.to.trim();
     if (!to || to === r.from) return setRenaming(null);
-    act("c:" + r.from, async () => { await api.renameCloudChart(r.from, to); setRenaming(null); await refresh(); });
+    act((source === "device" ? "d:" : "c:") + r.from, async () => { await (source === "device" ? device.rename : api.renameCloudChart)(r.from, to); setRenaming(null); await refresh(); });
   };
-  const remove = (i: Item) => act(i.key, async () => { await (i.shared ? api.deleteShared(i.shared.id) : api.deleteCloudChart(i.name)); setDeleting(null); await refresh(); });
+  const remove = (i: Item) => act(i.key, async () => { await (i.shared ? api.deleteShared(i.shared.id) : i.onDevice ? device.remove(i.name) : api.deleteCloudChart(i.name)); setDeleting(null); await refresh(); });
   const share = (name: string, to: string) => act("c:" + name, async () => {
     if (!to.trim()) return;
     const r = await api.shareChart(name, to);
@@ -176,7 +183,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
   const row = (i: Item, n: number) => {
     const cast = i.type !== "Natal" && !i.rodden;
     const sub = [i.shared && `from @${i.shared.from}`, i.date, i.time, i.place].filter(Boolean).join(" · ");
-    const mine = !i.recent && !i.shared && !i.rodden;   // a chart saved in this account's cloud
+    const mine = !i.recent && !i.shared && !i.rodden;   // a chart saved in this account's cloud or on this device
     const confirming = deleting === i.name && mine;
     return (
       <li key={i.key} className={!single && isPicked(i) ? "oc-row picked" : "oc-row"} role="option" aria-selected={n === cursor} onMouseEnter={() => setCursor(n)}>
@@ -213,7 +220,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
             </button>
             {confirming ? (
               <span className="oc-actions confirm">
-                <span>{i.shared ? "Remove from shared?" : "Delete from the cloud?"}</span>
+                <span>{i.shared ? "Remove from shared?" : i.onDevice ? "Delete from this device?" : "Delete from the cloud?"}</span>
                 <button type="button" className="danger" disabled={busy === i.key} onClick={() => remove(i)}>Delete</button>
                 <button type="button" onClick={() => setDeleting(null)}>Keep</button>
               </span>
@@ -223,7 +230,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
                 <button type="button" className="oc-dl" disabled={busy === i.key + "jhd"} onClick={() => save(i, "jhd")} data-tip="Download as .jhd"><Icon name="save" />.jhd</button>
                 {mine && <>
                   <button type="button" className="icon-btn" aria-label={`Rename ${i.name}`} data-tip="Rename" onClick={() => setRenaming({ from: i.name, to: i.name })}><Icon name="edit" /></button>
-                  <button type="button" className="icon-btn" aria-label={`Share ${i.name}`} data-tip="Share with another user" onClick={() => { setSent(""); setSharing({ name: i.name, to: "" }); }}><Icon name="share" /></button>
+                  {!i.onDevice && <button type="button" className="icon-btn" aria-label={`Share ${i.name}`} data-tip="Share with another user" onClick={() => { setSent(""); setSharing({ name: i.name, to: "" }); }}><Icon name="share" /></button>}
                 </>}
                 {!i.recent && !i.rodden && <button type="button" className="icon-btn oc-del" aria-label={`${i.shared ? "Remove" : "Delete"} ${i.name}`} data-tip={i.shared ? "Remove from shared" : "Delete"} onClick={() => setDeleting(i.name)}><Icon name="trash" /></button>}
               </span>
@@ -248,6 +255,7 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
         <div className="oc-bar">
           <div className="seg" role="tablist" aria-label="Where from">
             <button type="button" role="tab" aria-selected={source === "cloud"} onClick={() => setSource("cloud")}>Cloud{cloudCount !== undefined && <span className="oc-count">{cloudCount}</span>}</button>
+            <button type="button" role="tab" aria-selected={source === "device"} onClick={() => setSource("device")}>This device{onDevice.data !== undefined && <span className="oc-count">{onDevice.data.length}</span>}</button>
             <button type="button" role="tab" aria-selected={source === "shared"} onClick={() => setSource("shared")}>Shared{shared.data !== undefined && <span className="oc-count">{shared.data.length}</span>}</button>
             <button type="button" role="tab" aria-selected={source === "recent"} onClick={() => setSource("recent")}>Recent<span className="oc-count">{recent.length}</span></button>
             <button type="button" role="tab" aria-selected={source === "rodden"} onClick={() => setSource("rodden")}>Rodden{library.data !== undefined && <span className="oc-count">{library.data.length}</span>}</button>
@@ -284,12 +292,13 @@ export function OpenChart({ onFiles, onCloud, onRecent, onClose, single }: {
 
         {error && <p role="alert" className="error banner">{error}</p>}
         {sent && <p role="status" className="oc-sent">{sent}</p>}
-        {remote?.isPending ? <p className="oc-empty muted">Loading {source === "cloud" ? "your saved charts" : source === "shared" ? "shared charts" : "the Rodden library"}…</p>
+        {remote?.isPending ? <p className="oc-empty muted">Loading {source === "cloud" || source === "device" ? "your saved charts" : source === "shared" ? "shared charts" : "the Rodden library"}…</p>
           : remote?.isError ? <p role="alert" className="oc-empty error">{remote.error?.message}</p>
             : !all.length ? (
               <div className="oc-empty">
-                <strong>{source === "cloud" ? "Nothing saved in the cloud yet" : source === "shared" ? "No charts shared with you yet" : source === "rodden" ? "The Rodden library isn't built yet" : "No charts opened lately"}</strong>
+                <strong>{source === "cloud" ? "Nothing saved in the cloud yet" : source === "device" ? "Nothing saved on this device yet" : source === "shared" ? "No charts shared with you yet" : source === "rodden" ? "The Rodden library isn't built yet" : "No charts opened lately"}</strong>
                 <span className="muted">{source === "cloud" ? "Use Save > Save current chart in Cloud, or Save all open charts in Cloud."
+                  : source === "device" ? "Choose Settings > Display > Save charts to: This device, then Save keeps charts here, in this browser only."
                   : source === "shared" ? "When another user shares a chart with your user ID, it shows up here."
                     : source === "rodden" ? "Run databases/build_rodden_db.py on the server, then restart it." : "Charts you open show up here."}</span>
               </div>

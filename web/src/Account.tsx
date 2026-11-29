@@ -12,7 +12,7 @@ const sorted = (o: object) => JSON.stringify(Object.entries(o).sort(([x], [y]) =
 /** The theme of what is applied now: the settings, chart style and the look, not this browser's pane split, print choices, address or language. */
 export function themeNow(name: string): SavedTheme {
   const { chartStyle, display } = useChart.getState();
-  const { split: _s, address: _a, printSections: _p, language: _l, ...look } = display;
+  const { split: _s, address: _a, printSections: _p, language: _l, saveTo: _t, ...look } = display;   // where charts are saved stays with the device
   return { name, settings: currentSettings(), chartStyle, display: look };
 }
 

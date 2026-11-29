@@ -28,6 +28,7 @@ import { Muhurta } from "./Muhurta";
 import { Remedies } from "./Remedies";
 import { Calculations } from "./Calculations";
 import { useChart } from "./store";
+import { saved as savedCharts } from "./deviceCharts";
 import { leave, pull } from "./kept";
 import { pageTabs, TopBar, type Theme } from "./TopBar";
 import { IconTips } from "./ui";
@@ -54,7 +55,7 @@ function Workspace({ theme, setTheme, onSignOut }: { theme: Theme; setTheme: (t:
   const [about, setAbout] = useKept("app.about", false);
   const [error, setError] = useState("");
   const [opening, setOpening] = useKept("app.opening", false);
-  const [saved, setSaved] = useState(0);   // bumped on each cloud save: remounts the "Saved" flash so it plays again
+  const [saved, setSaved] = useState(0);   // bumped on each save (cloud or device): remounts the "Saved" flash so it plays again
   const iniFile = useRef<HTMLInputElement>(null);
   const client = useQueryClient();
   const basics = useBasics();
@@ -101,36 +102,39 @@ function Workspace({ theme, setTheme, onSignOut }: { theme: Theme; setTheme: (t:
     const b = c.birthZone === null ? c.natal! : (await api.timezone(c.natal!, c.birthZone)).birth;
     return (await api.exportChart(b, c.meta as Meta, format, c.name, notes[c.name] ?? "")).content;
   };
-  /** Every open chart's natal chart into the cloud, under its name. A cast chart (Transit, Tajaka...) only being viewed stays
+  /** where Save writes, as Settings > Display > Save charts to says: the cloud or this device */
+  const library = () => savedCharts(useChart.getState().display.saveTo);
+  const stored = (lib: ReturnType<typeof library>) => { client.invalidateQueries({ queryKey: lib.key }); setSaved((n) => n + 1); };
+  /** Every open chart's natal chart into the cloud (or this device), under its name. A cast chart (Transit, Tajaka...) only being viewed stays
    *  unsaved; one cast with + is an open chart of its own, already named like "Tajaka-2026-Name". */
   const saveAll = async (pick?: (id: string) => boolean) => {   // pick: only those open charts (by id)
     try {
       const docs = store.openCharts.map((c) => c.id === store.activeChartId ? { ...c, name, natal: natal!, meta: meta as Meta, birthZone } : c)
         .filter((c) => !pick || pick(c.id));
-      await Promise.all(docs.map(async (c) => api.saveCloudChart(c.name || "chart", await chartFile("vs", { ...c, name: c.name || "chart" }))));
-      client.invalidateQueries({ queryKey: ["cloudCharts"] });
-      setSaved((n) => n + 1);
+      const lib = library();
+      await Promise.all(docs.map(async (c) => lib.save(c.name || "chart", await chartFile("vs", { ...c, name: c.name || "chart" }))));
+      stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
-  // the current chart into the cloud (Save icon, Ctrl+S); Save chart as... asks for the name first
+  // the current chart into the cloud or this device (Save icon, Ctrl+S); Save chart as... asks for the name first
   const save = async (asNew = false) => {
     if (!natal) return;
     const chosen = asNew ? prompt("Save as", name || "chart") : name || "chart";
     if (!chosen) return;
     try {
-      await api.saveCloudChart(chosen, await chartFile("vs"));   // a .vs file: it keeps the name, state and notes
-      client.invalidateQueries({ queryKey: ["cloudCharts"] });
-      setSaved((n) => n + 1);
+      const lib = library();
+      await lib.save(chosen, await chartFile("vs"));   // a .vs file: it keeps the name, state and notes
+      stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
-  // Edit birth data's Save is a real save: into the cloud too, so the chart isn't marked unsaved (only stepping the time is)
+  // Edit birth data's Save is a real save: into the cloud (or this device) too, so the chart isn't marked unsaved (only stepping the time is)
   const editSaved = async (n: string, b: Birth, m: Meta) => {
     store.setChart(n, b, m);
     const s = useChart.getState();
     try {
-      await api.saveCloudChart(s.name || "chart", await chartFile("vs", { ...s, name: s.name || "chart" }));
-      client.invalidateQueries({ queryKey: ["cloudCharts"] });
-      setSaved((k) => k + 1);
+      const lib = library();
+      await lib.save(s.name || "chart", await chartFile("vs", { ...s, name: s.name || "chart" }));
+      stored(lib);
     } catch (e) { setError((e as Error).message); }
   };
   const downloadFile = async (format: ChartFormat) => {
