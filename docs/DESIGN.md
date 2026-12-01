@@ -110,8 +110,9 @@ the parts they are built from.
   under the lowest low around it. Each is a small Moon lit as far as its tithi has come, a fifteenth a tithi: white lit
   part, black dark part, the lit side on the right through the bright half and on the left through the dark (Purnima all
   white, Amavasya all black); the hover gives the % lit. An eclipse goes in place of its Full or New Moon's mark, ringed
-  in gold. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from the candles (8 to
-  48px): the chart's settings, a gear beside the % tool and the same panel from the gear beside the Moon phases chip.
+  in gold. The Moon's marks show while both the Moon phases chip and Mo are on; the eclipses while the Eclipse chip is,
+  whatever grahas are chosen. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from
+  the candles (8 to 48px): the chart's settings, the gear beside the % tool.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.

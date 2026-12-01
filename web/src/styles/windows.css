@@ -2847,21 +2847,10 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
-/* the chart's settings (the tithis marked, the marks' size and distance) behind a gear beside the % tool and beside the
-   Moon phases chip */
-.finance-moon-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-}
-
+/* the chart's settings (the tithis marked, the marks' size and distance) behind a gear beside the % tool */
 .finance-settings {
   position: relative;
   display: inline-flex;
-}
-
-.astro-chips .finance-moon-more {
-  padding: .25rem .3125rem;
 }
 
 .finance-gear {
@@ -2881,7 +2870,6 @@ main>.pane>.finance {
   height: 1rem;
 }
 
-.finance-moon-more[aria-expanded="true"],
 .finance-gear[aria-expanded="true"] {
   color: var(--ink);
   background: var(--shade);
@@ -2901,9 +2889,10 @@ main>.pane>.finance {
   border-radius: .5rem;
   box-shadow: 0 .375rem 1.125rem rgb(0 0 0 / .16);
   white-space: nowrap;
+  color: var(--ink);
 }
 
-.finance-settings-panel.down {
+.finance-settings-panel.opens-down {
   right: auto;
   left: 0;
   bottom: auto;

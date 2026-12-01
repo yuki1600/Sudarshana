@@ -43,7 +43,7 @@ const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [     // in the o
   { id: "conjunction", label: "Conjunction" },
   { id: "opposition", label: "Opposition" },
 ];
-/** Drawn on the candles whichever grahas are chosen: they are the Moon's own */
+/** Drawn on the candles, not in a lane: the Moon's phases (while Mo is chosen too) and the eclipses (whatever grahas are) */
 const ON_CANDLES = new Set<string>(["phase", "eclipse"]);
 /** The lanes over the price (sign entries, combustion) and under it (retrogression, conjunctions and oppositions) */
 const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind[] }[] = [
@@ -158,7 +158,7 @@ function eventActor(e: FinanceEvent, grahas: Set<string>) {
 }
 
 function eventMatches(e: FinanceEvent, grahas: Set<string>) {
-  if (ON_CANDLES.has(e.kind)) return true;
+  if (e.kind === "eclipse") return true;      // a phase is the Moon's: shown while Mo is chosen, as its bodies say
   if (e.kind === "combustion") return grahas.has(e.bodies.find((b) => b !== "Sun") ?? "");
   return e.bodies.some((b) => grahas.has(b));
 }
@@ -725,9 +725,9 @@ function TithiSelect({ value, set }: { value: string; set: (v: string) => void }
   );
 }
 
-/** The chart's settings behind a gear: which tithis are marked, and the marks' size and distance from the candles. The
- *  same settings from the gear beside the % tool (``down``: the panel opens below it) and the one beside Moon phases;
- *  each kept with useSaved, so both gears and the chart follow at once. ``openKey``: the open panel, kept over a refresh. */
+/** The chart's settings behind the gear beside the % tool: which tithis are marked, and the marks' size and distance from
+ *  the candles, each kept with useSaved so the chart follows at once. ``down``: the panel opens below the gear; ``openKey``:
+ *  the open panel, kept over a refresh. */
 function ChartSettings({ openKey, down, className }: { openKey: string; down?: boolean; className?: string }) {
   const [open, setOpen] = useKept<boolean>(openKey, false);
   const [above, setAbove] = useSaved<string>("financeTithiAbove", "15");
@@ -748,7 +748,7 @@ function ChartSettings({ openKey, down, className }: { openKey: string; down?: b
       <button type="button" className={className} aria-label="Chart settings" data-tip="Chart settings"
         aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="settings" /></button>
       {open && (
-        <div className={`finance-settings-panel${down ? " down" : ""}`} role="dialog" aria-label="Chart settings">
+        <div className={`finance-settings-panel${down ? " opens-down" : ""}`} role="dialog" aria-label="Chart settings">
           <h4>Moon phases</h4>
           <label><span>Above the candle</span><TithiSelect value={above} set={setAbove} /></label>
           <label><span>Below the candle</span><TithiSelect value={below} set={setBelow} /></label>
@@ -951,8 +951,8 @@ export function Finance() {
     ? { start: shownBars[0].t, end: shownBars[shownBars.length - 1].t }
     : null;
 
-  // with no graha chosen only the Moon's marks on the candles are drawn, so only they are asked for
-  const kindList = useMemo(() => ([...kinds] as FinanceEventKind[]).filter((k) => grahas.size > 0 || ON_CANDLES.has(k)), [kinds, grahas.size > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  // with no graha chosen only the eclipses are drawn, so only they are asked for
+  const kindList = useMemo(() => ([...kinds] as FinanceEventKind[]).filter((k) => grahas.size > 0 || k === "eclipse"), [kinds, grahas.size > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const eventsQ = useQuery({
     queryKey: ["finance-events", birth, bufferSpan?.start, bufferSpan?.end, kindList.join(","), tithis.join(",")],
     queryFn: () => api.financeEvents(birth!, bufferSpan!.start, bufferSpan!.end, kindList, tithis),
@@ -1066,20 +1066,12 @@ export function Finance() {
             </>
           ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom · drag the price axis to stretch or squeeze it</span>}
           <div role="group" aria-label="Event types" className="astro-chips finance-kinds">
-            {EVENT_KINDS.map((k) => {
-              const chip = (
-                <button key={k.id} type="button" aria-pressed={kinds.has(k.id)}
-                  onClick={() => toggleCsv(shownKinds, setShownKinds, k.id)}>
-                  {k.label}
-                </button>
-              );
-              return k.id !== "phase" ? chip : (
-                <span key={k.id} className="finance-moon-chip">
-                  {chip}
-                  <ChartSettings openKey="financeMoonOptions" className="finance-moon-more" />
-                </span>
-              );
-            })}
+            {EVENT_KINDS.map((k) => (
+              <button key={k.id} type="button" aria-pressed={kinds.has(k.id)}
+                onClick={() => toggleCsv(shownKinds, setShownKinds, k.id)}>
+                {k.label}
+              </button>
+            ))}
           </div>
           {eventsQ.isFetching && <span className="muted">Overlays…</span>}
         </div>
