@@ -2785,10 +2785,11 @@ main>.pane>.finance {
   fill-opacity: .1;
 }
 
-/* the two bars a hovered stretch's % is taken on: the column lit, a dot on the price used */
+/* the two bars a hovered stretch's % is taken on: the candle boxed in purple, a dot on the price used */
 .finance-end-bar {
-  fill: var(--ev);
-  fill-opacity: .22;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
 
 .finance-end-dot {

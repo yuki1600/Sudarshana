@@ -607,9 +607,8 @@ function PriceChart({
     const change = changeOver(fullBars, stretch.from, stretch.to);
     return { x0, x1, pct: change?.pct ?? null, change };
   })();
-  // the two bars the change is taken on, each column lit and a dot on the price used (the start's open or close, the
-  // end's close), drawn while in view
-  const slotW = plotW / slots;
+  // the two bars the change is taken on, each candle boxed in purple and a dot on the price used (the start's open or
+  // close, the end's close), drawn while in view
   const washEnds = !wash?.change ? [] : [
     { key: "a", bar: wash.change.from, price: wash.change.fromOpen ? wash.change.from.o! : wash.change.from.c,
       label: `From the ${wash.change.fromOpen ? "open" : "close"}, ${fmtPrice(wash.change.fromOpen ? wash.change.from.o : wash.change.from.c)}` },
@@ -667,10 +666,6 @@ function PriceChart({
             <rect className="finance-wash" style={{ "--ev": hotColor } as React.CSSProperties}
               x={wash.x0} width={Math.max(2, wash.x1 - wash.x0)} y={padT} height={plotH} />
           )}
-          {washEnds.map((m) => (
-            <rect key={`col${m.key}`} className="finance-end-bar" style={{ "--ev": hotColor } as React.CSSProperties}
-              x={xAt(m.bar.t) - slotW / 2} width={slotW} y={padT} height={plotH} />
-          ))}
 
           <g clipPath="url(#finance-price-clip)">
           {style === "line" ? (
@@ -702,6 +697,13 @@ function PriceChart({
             </g>
           )}
 
+          {washEnds.map((m) => {
+            const h = m.bar.h ?? m.bar.c, l = m.bar.l ?? m.bar.c, w = candleW + 6;
+            return (
+              <rect key={`box${m.key}`} className="finance-end-bar" x={xAt(m.bar.t) - w / 2} width={w}
+                y={yAt(h) - 3} height={Math.max(6, yAt(l) - yAt(h) + 6)} rx={2} />
+            );
+          })}
           {washEnds.map((m) => (
             <circle key={`dot${m.key}`} className="finance-end-dot" style={{ "--ev": hotColor } as React.CSSProperties}
               cx={xAt(m.bar.t)} cy={yAt(m.price)} r={4}><title>{m.label}</title></circle>
