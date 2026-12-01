@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fitLanes, laneHeight, laneRows, packRows, ROW, timeTicks, type LaneItem } from "./financeLanes.ts";
+import { barAxis, barTicks, fitLanes, laneHeight, laneRows, packRows, ROW, timeTicks, type LaneItem } from "./financeLanes.ts";
 
 const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to && b.from < a.to;
 
@@ -58,4 +58,20 @@ test("date ticks keep their distance and fit the span", () => {
   assert.ok(hours.length >= 8, `${hours.length} ticks a day`);
   assert.ok(hours.some((h) => /^\d\d:00$/.test(h.label)));
   assert.deepEqual(timeTicks(t0, t0, 1200), []);
+});
+
+test("on the bar axis each bar takes the same width, a night or weekend shut none", () => {
+  const H = 3_600_000;
+  // two sessions of hourly bars, 9:00 to 15:00, a night between
+  const day1 = Array.from({ length: 7 }, (_, i) => 9 * H + i * H);
+  const ts = [...day1, ...day1.map((t) => t + 24 * H)];
+  const ax = barAxis(ts);
+  assert.equal(ax.step, H);
+  ts.forEach((t, i) => assert.equal(ax.at(t), i));
+  assert.equal(ax.at(15 * H + 9 * H), 6.5, "the night takes one bar's width");
+  assert.equal(ax.at(ts[0] - H), -1);
+  assert.equal(ax.time(ax.at(12.5 * H)), 12.5 * H);
+  const ticks = barTicks(ts, 1300, (t) => (ax.at(t) / 13) * 1300);
+  for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i].x - ticks[i - 1].x >= 90 * 0.75, "ticks don't crowd");
+  assert.ok(ticks.some((k) => !k.label.includes(":")), "the second day is named");
 });

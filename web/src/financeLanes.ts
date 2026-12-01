@@ -119,3 +119,49 @@ export function timeTicks(t0: number, t1: number, width: number, minPx = 90): { 
   }
   return out;
 }
+
+/** The chart's time axis, in bars: each bar takes the same width, so the nights and weekends a market is shut take none
+ *  (the time between two bars, however long, is one bar's width). ``at(t)``: a time's place in bars (fractional; before
+ *  the first bar and after the last, by the usual step between bars); ``time(i)``: the time at a place. */
+export function barAxis(ts: number[]): { at: (t: number) => number; time: (i: number) => number; step: number } {
+  const n = ts.length;
+  const gaps = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
+  const step = gaps.length ? gaps[gaps.length >> 1] || 1 : 1;
+  const at = (t: number) => {
+    if (!n) return 0;
+    if (t <= ts[0]) return (t - ts[0]) / step;
+    if (t >= ts[n - 1]) return n - 1 + (t - ts[n - 1]) / step;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ts[m] <= t) lo = m; else hi = m; }
+    return lo + (t - ts[lo]) / (ts[hi] - ts[lo] || 1);
+  };
+  const time = (i: number) => {
+    if (!n) return 0;
+    if (i <= 0) return ts[0] + i * step;
+    if (i >= n - 1) return ts[n - 1] + (i - n + 1) * step;
+    const k = Math.floor(i);
+    return ts[k] + (i - k) * (ts[k + 1] - ts[k]);
+  };
+  return { at, time, step };
+}
+
+/** Date ticks for bars drawn ``width`` px wide on a bar axis: timeTicks at the density the bars give an hour of trading,
+ *  placed by ``xOf``, then thinned to ``minPx`` apart, the ticks that name a day (or month, year) kept before the hours, so
+ *  a session's first tick after a night shut still says which day it is. */
+export function barTicks(ts: number[], width: number, xOf: (t: number) => number, minPx = 90): { t: number; label: string; x: number }[] {
+  const n = ts.length;
+  if (n < 2 || !(width > 0)) return [];
+  const { step } = barAxis(ts);
+  const pxPerMs = width / (n - 1) / step;
+  const t0 = ts[0], t1 = ts[n - 1];
+  const all = timeTicks(t0, t1, (t1 - t0) * pxPerMs, minPx).map((k) => ({ ...k, x: xOf(k.t) }));
+  const named = (l: string) => !l.includes(":");
+  const kept: typeof all = [];
+  for (const k of [...all.filter((k) => named(k.label)), ...all.filter((k) => !named(k.label))]) {
+    if (kept.every((o) => Math.abs(o.x - k.x) >= minPx * 0.75)) kept.push(k);
+  }
+  kept.sort((a, b) => a.x - b.x);
+  // an hour's tick on another day than the tick before it (a session opening after a night shut) names its day
+  const dayOf = (t: number) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+  return kept.map((k, i) => (i && !named(k.label) && dayOf(k.t) !== dayOf(kept[i - 1].t) ? { ...k, label: dayOf(k.t) } : k));
+}

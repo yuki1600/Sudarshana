@@ -1,18 +1,18 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
-import { DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, timeTicks, type LaneItem } from "./financeLanes";
+import { barAxis, barTicks, DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, type LaneItem } from "./financeLanes";
 import { SIGN_NAMES, SIGNS } from "./format";
 import { useKept, useSaved } from "./hooks";
 import { Icon } from "./Icons";
 import { useChart } from "./store";
 
-/** Preset window → Yahoo/CCXT range + interval; `ms` is the fixed span pan keeps while sliding. */
+/** Preset window → Yahoo/CCXT range + interval; `ms` is the fixed span pan keeps while sliding: H a day of 5-minute
+ *  bars, D a week of 15-minute bars, W a month of hourly bars (a month of daily bars was W again, so there is no M) */
 const RANGES: { id: string; label: string; range: string; interval: string; ms: number }[] = [
   { id: "H", label: "H", range: "1d", interval: "5m", ms: 86_400_000 },
-  { id: "D", label: "D", range: "5d", interval: "15m", ms: 5 * 86_400_000 },
+  { id: "D", label: "D", range: "5d", interval: "15m", ms: 7 * 86_400_000 },
   { id: "W", label: "W", range: "1mo", interval: "60m", ms: 30 * 86_400_000 },
-  { id: "M", label: "M", range: "1mo", interval: "1d", ms: 30 * 86_400_000 },
   { id: "3M", label: "3M", range: "3mo", interval: "1d", ms: 90 * 86_400_000 },
   { id: "6M", label: "6M", range: "6mo", interval: "1d", ms: 180 * 86_400_000 },
   { id: "Y", label: "Y", range: "1y", interval: "1d", ms: 365 * 86_400_000 },
@@ -314,8 +314,11 @@ function PriceChart({
   const plotW = Math.max(40, width - PAD.l - PAD.r);
   const left = PAD.l, right = PAD.l + plotW;
   const t0 = bars[0].t, t1 = bars[bars.length - 1].t;
-  const xAt = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * plotW;
-  const tAt = (x: number) => t0 + ((x - PAD.l) / plotW) * (t1 - t0);
+  // time runs in bars, each the same width, so the hours and days a market is shut take no room
+  const axis = useMemo(() => barAxis(bars.map((b) => b.t)), [bars]);
+  const slots = Math.max(bars.length - 1, 1);
+  const xAt = (t: number) => PAD.l + (axis.at(t) / slots) * plotW;
+  const tAt = (x: number) => axis.time(((x - PAD.l) / plotW) * slots);
 
   const inView = useMemo(
     () => events.filter((e) => (isPeriod(e) ? e.t <= t1 && e.t_end! >= t0 : e.t >= t0 && e.t <= t1)),
@@ -324,7 +327,7 @@ function PriceChart({
 
   // the lanes: each event's row, packed so nothing overlaps, the lanes giving up rows if the price would get under 45%
   const lanes = useMemo(() => {
-    const x = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * plotW;
+    const x = (t: number) => PAD.l + (axis.at(t) / slots) * plotW;
     const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
       if (isPeriod(e)) {
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
@@ -338,7 +341,7 @@ function PriceChart({
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
     return { packed, heights };
-  }, [inView, t0, t1, plotW, left, right, height, grahas]);
+  }, [inView, axis, slots, plotW, left, right, height, grahas]);
 
   const laneY: number[] = [];
   let y = TOP;
@@ -388,7 +391,7 @@ function PriceChart({
   };
   const yAt = (c: number) => padT + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
   const yTicks = niceTicks(y0, y1);
-  const tTicks = timeTicks(t0, t1, plotW);
+  const tTicks = barTicks(bars.map((b) => b.t), plotW, xAt);
   const candleW = Math.max(2, Math.min(10, (plotW / Math.max(bars.length, 1)) * 0.65));
 
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
@@ -507,8 +510,8 @@ function PriceChart({
 
   // Native wheel listener (React's is passive — can't preventDefault). Scroll down = zoom in, up = out; over the price
   // axis, the price's scale (down stretches it)
-  const zoomRef = useRef({ fullBars, view, setView, setSelection, width, height, plotW });
-  zoomRef.current = { fullBars, view, setView, setSelection, width, height, plotW };
+  const zoomRef = useRef({ fullBars, view, setView, setSelection, width, height, plotW, tAt });
+  zoomRef.current = { fullBars, view, setView, setSelection, width, height, plotW, tAt };
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
@@ -529,7 +532,7 @@ function PriceChart({
       acc *= Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.003));
       anchorX = e.clientX;
       frame ||= requestAnimationFrame(() => {
-        const { fullBars: all, view: v, setView: setV, setSelection: setSel, width: w, plotW: pw } = zoomRef.current;
+        const { fullBars: all, view: v, setView: setV, setSelection: setSel, width: w, plotW: pw, tAt: timeAt } = zoomRef.current;
         const scale = acc; acc = 1; frame = 0;
         if (all.length < 2 || !(scale > 1.0001 || scale < 0.9999)) return;
         const full0 = all[0].t, full1 = all[all.length - 1].t;
@@ -542,7 +545,7 @@ function PriceChart({
         const rect = el.getBoundingClientRect();
         const x = ((anchorX - rect.left) / rect.width) * w;
         const frac = pw > 0 ? Math.max(0, Math.min(1, (x - PAD.l) / pw)) : 0.5;
-        const pivot = cur0 + frac * curSpan;
+        const pivot = Math.min(cur1, Math.max(cur0, timeAt(PAD.l + frac * pw)));     // the time under the pointer
         let a = pivot - nextSpan * frac;
         let b = a + nextSpan;
         if (a < full0) { a = full0; b = Math.min(full1, a + nextSpan); }
@@ -620,8 +623,8 @@ function PriceChart({
           ))}
           {tTicks.map((k) => (
             <g key={k.t}>
-              <line className="finance-tick" x1={xAt(k.t)} x2={xAt(k.t)} y1={padT} y2={baseY} />
-              <text className="finance-axis" x={xAt(k.t)} y={height - 8} textAnchor="middle">{k.label}</text>
+              <line className="finance-tick" x1={k.x} x2={k.x} y1={padT} y2={baseY} />
+              <text className="finance-axis" x={k.x} y={height - 8} textAnchor="middle">{k.label}</text>
             </g>
           ))}
 
@@ -911,7 +914,7 @@ export function Finance() {
   const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
   const [markSize] = useSaved<string>("financeMoonSize", "9");
   const [markGap] = useSaved<string>("financeMarkGap", "16");
-  const preset = RANGES.find((r) => r.id === rangeId) ?? RANGES[RANGES.length - 1];
+  const preset = RANGES.find((r) => r.id === (rangeId === "M" ? "W" : rangeId)) ?? RANGES[RANGES.length - 1];     // M, kept from before, is W
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hoverBar, setHoverBar] = useState<FinanceBar | null>(null);
@@ -1055,7 +1058,7 @@ export function Finance() {
           </form>
           <div role="group" aria-label="Range" className="finance-seg">
             {RANGES.map((r) => (
-              <button key={r.id} type="button" aria-pressed={rangeId === r.id} onClick={() => setRangeId(r.id)}>{r.label}</button>
+              <button key={r.id} type="button" aria-pressed={preset.id === r.id} onClick={() => setRangeId(r.id)}>{r.label}</button>
             ))}
           </div>
           <div role="group" aria-label="Chart style" className="finance-seg">

@@ -96,6 +96,10 @@ the parts they are built from.
 
 ## Finance chart
 
+- The timeframes are H (a day of 5-minute bars), D (a week of 15-minute bars), W (a month of hourly bars), 3M, 6M and Y.
+  Time runs in bars: each bar takes the same width, so the nights and weekends a market is shut take no room and the
+  candles never bunch; the events, bands and date ticks are placed on the same axis, a session's first tick after a shut
+  naming its day.
 - The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
   Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
   drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column
