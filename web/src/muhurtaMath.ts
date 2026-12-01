@@ -21,6 +21,15 @@ export function hourText(h: number, rise: number, clock: Clock): string {
   return shift === 0 ? text : `${text} ${shift > 0 ? "+" : "-"}${Math.abs(shift)}`;
 }
 
+/** A range of two clock readings, a day mark both share written once, at the end: "12:45 AM – 2:34 AM +1", not
+ *  "12:45 AM +1 – 2:34 AM +1". ``ampm``: one AM or PM both share also once, at the end ("6:10–8:40 AM"). */
+export function rangeText(a: string, b: string, sep = " – ", ampm = false): string {
+  const mark = / [+-]\d+$/.exec(a)?.[0] ?? "", shared = !!mark && b.endsWith(mark);
+  const x = shared ? a.slice(0, -mark.length) : a, y = shared ? b.slice(0, -mark.length) : b, end = shared ? mark : "";
+  if (ampm && / [AP]M$/.test(x) && / [AP]M$/.test(y) && x.slice(-2) === y.slice(-2)) return `${x.slice(0, -3)}${sep}${y}${end}`;
+  return `${x}${sep}${y}${end}`;
+}
+
 export const vedic = (iso: string, sunrise: string) => hourText(hoursOn(iso, sunrise.slice(0, 10)), hoursOn(sunrise, sunrise.slice(0, 10)), "vedic");
 export const clockText = (iso: string, day: string, sunrise: string, clock: Clock) => hourText(hoursOn(iso, day), hoursOn(sunrise, day), clock);
 

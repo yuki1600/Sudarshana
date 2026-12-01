@@ -79,3 +79,17 @@ the parts they are built from.
 
 - SAV with the lagna's row: good from 32, weak under 29.
 - Ashta Kuta: Excellent 30–36, Good 24–29, Average 18–23, Low under 18 (`RANK_BANDS`).
+
+## Calendars
+
+- A month calendar in Starlight fills its area to the pane's foot (Muhurta's Muhurta sub tab, beside its list): each day
+  shows all it can hold (its number and tithi at sunrise, a Maasa that begins that day, the ceremony's best window and grade,
+  every observance with its time) and ends in "+n more" when it runs out of room. Clicking a day opens its details in the
+  right-half panel (`LoreDialog side`), kept over a refresh, closed by Close, Escape or a click outside it. The arrow keys
+  move the picked day (up and down by a week, into the next or last month at the edges), and an open panel follows it;
+  Enter opens the panel and Enter again closes it.
+- Such a calendar runs by the clock, midnight to midnight: a time is on the date it falls (a ceremony window after midnight on
+  the next date's day, "+1" only on an end past midnight), while a day's tithi is the one at its sunrise. The panel says when a
+  window runs in full (dates, times, how long), what it is held in, and which panchanga day (sunrise to sunrise) judged it.
+- Every day of such a calendar is drawn in full colour, past days too; today alone has a purple border, the picked day a plain
+  dark one.

@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { angleAt, clockText, goodWindows, hourAt, hoursOn, besidePlace, hourText, lanes, mergeSpans, sector, ticks, verdict, vedic, type Span } from "./muhurtaMath.ts";
+import { angleAt, clockText, rangeText, goodWindows, hourAt, hoursOn, besidePlace, hourText, lanes, mergeSpans, sector, ticks, verdict, vedic, type Span } from "./muhurtaMath.ts";
 
 const DAY = "2026-11-05", RISE = "2026-11-05T06:00:00";
+
+test("a range writes a day mark both ends share once, at the end", () => {
+  assert.equal(rangeText("12:45 AM +1", "2:34 AM +1"), "12:45 AM – 2:34 AM +1");
+  assert.equal(rangeText("11:30 PM", "1:10 AM +1"), "11:30 PM – 1:10 AM +1");
+  assert.equal(rangeText("12:45 AM +1", "2:34 AM +1", "–", true), "12:45–2:34 AM +1");
+  assert.equal(rangeText("6:10 AM", "8:40 AM", "–", true), "6:10–8:40 AM");
+  assert.equal(rangeText("10:00 PM +1", "next sunrise", "–", true), "10:00 PM +1–next sunrise");
+});
 
 test("12 and 24 hour text, with a day shift past midnight", () => {
   assert.equal(clockText("2026-11-05T06:39:52", DAY, RISE, "12"), "6:39 AM");

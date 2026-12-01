@@ -201,6 +201,39 @@ main>.pane.muhurta>.mu-find { overflow: hidden; }
 .mu-cell.past { opacity: .5; }
 .mu-cell.today .mu-cell-n { text-decoration: underline; text-underline-offset: .1875rem; }
 .mu-cell[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); opacity: 1; }
+/* Starlight: the list, then the month as one big calendar to the pane's foot; a day's details open in the right-half panel */
+.mu-find.big { grid-template-rows: minmax(0, 1fr); padding-bottom: 1rem; }
+.mu-cal.big { min-height: 0; height: 100%; }
+.mu-cell.big { justify-content: flex-start; gap: 2px; min-height: 0; padding: .375rem .5rem; font-size: .75rem; line-height: 1.25; }
+.mu-cell.big > span { display: block; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-cell.big > .mu-cell-top { display: flex; align-items: baseline; gap: .5rem; margin-bottom: 2px; }
+.mu-cell.big .mu-cell-n { flex: none; font-size: 1.1875rem; }
+.mu-cell-tithi { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.mu-cell-masa { font-weight: 600; }
+/* every day in full colour; today alone has the purple border, the picked day a plain dark one */
+.mu-cell.big.past { opacity: 1; }
+.mu-cell.big.today .mu-cell-n { text-decoration: none; }
+.mu-cell.big[aria-selected="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.muhurta .mu-cell.big:focus-visible { outline: none; }     /* the arrow keys focus the picked day: its dark border shows it */
+.mu-cell.big.today, .mu-cell.big.today[aria-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+.mu-cell.big .mu-cell-best { font-weight: 600; }
+.mu-cell.big > .mu-cell-fest { display: flex; align-items: baseline; gap: .375rem; }
+.mu-cell.big .fe-dot { flex: none; margin: 0; align-self: center; }
+.mu-cell-fest-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mu-cell-at { flex: none; color: var(--muted); font-size: .6875rem; }
+.mu-cell-more { color: var(--muted); }
+.mu-cell.big.fe .mu-cell-fest-name { font-weight: 500; }
+.mu-pop-body .mu-note { margin-top: 1.5rem; }
+/* the panel's window: when it runs by the calendar, then what it is held in, as the Panchanga sheet's rows */
+.mu-window-when { margin: 0; font-size: .875rem; }
+.mu-window-facts { display: grid; gap: 2px; width: 100%; margin: 0; font-size: .8125rem; }
+.mu-window-facts > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .625rem; }
+.mu-window-facts dt { color: var(--muted); }
+.mu-window-facts dd { margin: 0; }
+.mu-day-own { margin: 1rem 0 0; font-size: .8125rem; }
+.mu-day-own p { margin: 0 0 .375rem; }
+.dialog.lore.side .mu-count { margin: .25rem .5rem 0 0; }
+
 .mu-detail { margin: 0; }
 .mu-detail h3 { margin: 0; font-family: var(--serif); font-size: 1.3125rem; font-weight: 600; }
 .mu-detail > p { margin: 2px 0 .75rem; }
@@ -226,6 +259,9 @@ main>.pane.muhurta>.mu-find { overflow: hidden; }
   main>.pane.muhurta>.mu-find { overflow: auto; }
   .mu-events-list, .mu-find-side, .fe-month { overflow: visible; }
   .mu-find-left, .mu-find-cal { display: block; }
+  .mu-find.big { grid-template-rows: none; }
+  .mu-cal.big { height: auto; }
+  .mu-cell.big { min-height: 5.5rem; }
   .mu-list-mode { margin-bottom: .625rem; }
   .fe-month { margin-top: 1rem; }
   main>.pane.muhurta>.mu-day { overflow: auto; }

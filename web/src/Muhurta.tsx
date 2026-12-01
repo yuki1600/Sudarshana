@@ -6,7 +6,7 @@ import { Dial, type Pick, type PopInfo, type Readout, type Ring } from "./Muhurt
 import { CHOGHADIYA, GOWRI, HORA, LIMBS, NAK_LORDS, SIGN_TYPE, SPANS, tithiGroup, WEEKDAY_LORD } from "./muhurtaInfo";
 import { ord } from "./Calculations";
 import { FindMuhurta, type ListMode } from "./MuhurtaFind";
-import { goodWindows, HARD_AVOID, hourText, hoursOn, spanAt, spansOf, ticks, verdict, type Clock, type Span } from "./muhurtaMath";
+import { goodWindows, HARD_AVOID, hourText, hoursOn, rangeText, spanAt, spansOf, ticks, verdict, type Clock, type Span } from "./muhurtaMath";
 import { useMenu } from "./Menu";
 import { Icon } from "./Icons";
 import { useChart } from "./store";
@@ -116,9 +116,7 @@ function DayView({ d, prefs, setPref, tz, jump, nowAsk, festivals }: { d: Muhurt
   const windows = goodWindows(lens, avoid, good);
   const t = (x: number) => hourText(x, f.rise, prefs.clock);
   const range = (a: number, b: number) => {
-    const x = t(a), y = b >= f.next ? "next sunrise" : t(b);
-    const tail = (z: string) => z.slice(-2);
-    return prefs.clock === "12" && /M$/.test(x) && /M$/.test(y) && tail(x) === tail(y) && !x.includes("+") ? `${x.slice(0, -3)}–${y}` : `${x}–${y}`;
+    return rangeText(t(a), b >= f.next ? "next sunrise" : t(b), "–", prefs.clock === "12");
   };
 
   // the clock now at the place, ticking each half minute
