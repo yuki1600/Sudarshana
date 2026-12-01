@@ -54,8 +54,10 @@ const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind
 ];
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
-const MARK_GAP = 16;    // between a Moon mark's edge and the nearest candle around it
-const MARK = 36;        // room over the highest high and under the lowest low for such a mark (the gap and an eclipse's 18px)
+/** The Moon marks' sizes (a phase's radius; an eclipse's is 2px more) and distances from the candles around them, in the
+ *  chart's settings */
+const MARK_SIZES: [string, string][] = [["5", "Small"], ["7", "Medium"], ["9", "Large"]];
+const MARK_GAPS = ["8", "16", "24", "32", "48"];
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
 const DAY = 86_400_000;
@@ -229,7 +231,7 @@ type YView = { mid: number; half: number };
 
 function PriceChart({
   bars, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
-  view, setView, yView, setYView, windowMs, onSlide, width, height, intraday,
+  view, setView, yView, setYView, markR, markGap, windowMs, onSlide, width, height, intraday,
 }: {
   bars: FinanceBar[];
   fullBars: FinanceBar[];
@@ -247,6 +249,9 @@ function PriceChart({
   /** the price scale as dragged or scrolled on its axis; null: fitted to the price in view */
   yView: YView | null;
   setYView: (v: YView | null) => void;
+  /** a Moon mark's radius (an eclipse's 2px more), and its distance from the candles around it */
+  markR: number;
+  markGap: number;
   /** Fixed timeframe length (ms) — pan slides this window without changing its size. */
   windowMs: number;
   /** Commit a slide: positive dtMs moves the window later, negative earlier. */
@@ -327,7 +332,7 @@ function PriceChart({
   const highs = bars.map((b) => b.h ?? b.c);
   const lows = bars.map((b) => b.l ?? b.c);
   const lo = Math.min(...lows), hi = Math.max(...highs);
-  const room = marks.length ? MARK : 0;
+  const room = marks.length ? markGap + 2 * (markR + 2) + 2 : 0;     // the fitted price leaves room for the marks
   const pad = Math.max((hi - lo) * 0.06, (room * (hi - lo)) / Math.max(plotH - 2 * room, 1)) || hi * 0.02 || 1;
   const auto0 = lo - pad, auto1 = hi + pad;
   const y0 = yView ? yView.mid - yView.half : auto0, y1 = yView ? yView.mid + yView.half : auto1;
@@ -344,17 +349,17 @@ function PriceChart({
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
-  // a mark over its candle, MARK_GAP clear of the highest high around it (under the lowest low for the marks below): its
+  // a mark over its candle, markGap clear of the highest high around it (under the lowest low for the marks below): its
   // candle, two either side, and any more that crowd in under the mark when zoomed out. Placed by price, so it moves and
   // stretches with the price
   const markY = (m: { i: number; bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
-    const r = m.e.kind === "eclipse" ? 9 : 7, x = xAt(m.bar.t);
+    const r = m.e.kind === "eclipse" ? markR + 2 : markR, x = xAt(m.bar.t);
     const near = (k: number) => Math.abs(k - m.i) <= 2 || Math.abs(xAt(bars[k].t) - x) <= r + candleW / 2 + 4;
     const value = (b: FinanceBar) => (style === "line" ? b.c : m.above ? b.h ?? b.c : b.l ?? b.c);
     let edge = value(m.bar);
     for (let k = m.i - 1; k >= 0 && near(k); k--) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
     for (let k = m.i + 1; k < bars.length && near(k); k++) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
-    return m.above ? yAt(edge) - MARK_GAP - r : yAt(edge) + MARK_GAP + r;
+    return m.above ? yAt(edge) - markGap - r : yAt(edge) + markGap + r;
   };
 
   // what the pointer can land on: each flag, band and dot, and each Moon mark
@@ -370,7 +375,8 @@ function PriceChart({
   marks.forEach((m) => {
     const x = xAt(m.bar.t), my = markY(m);
     const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
-    hits.push({ x0: x - 11, x1: x + 11, y0: my - 11, y1: my + 11, hit: { e: m.e, x, y: my + (up ? -13 : 13), above: up } });
+    const r = markR + 4;
+    hits.push({ x0: x - r, x1: x + r, y0: my - r, y1: my + r, hit: { e: m.e, x, y: my + (up ? -r - 2 : r + 2), above: up } });
   });
 
   const point = (clientX: number, clientY: number, el: Element) => {
@@ -605,11 +611,11 @@ function PriceChart({
             const x = xAt(m.bar.t), my = markY(m), on = hot === m.e;
             return m.e.kind === "eclipse" ? (
               <g key={`${m.e.t}-e`} className={`finance-moon eclipse ${m.above ? "above" : "below"}${on ? " hot" : ""}`}>
-                <circle cx={x} cy={my} r={9} />
-                {m.above && <circle className="core" cx={x} cy={my} r={3.5} />}
+                <circle cx={x} cy={my} r={markR + 2} />
+                {m.above && <circle className="core" cx={x} cy={my} r={(markR + 2) * 0.4} />}
               </g>
             ) : (
-              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={7} />
+              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={markR} />
             );
           })}
 
@@ -685,6 +691,64 @@ function PriceChart({
   );
 }
 
+/** A tithi picker: the 15 of the bright half, then the 15 of the dark */
+function TithiSelect({ value, set }: { value: string; set: (v: string) => void }) {
+  return (
+    <select value={value} onChange={(e) => set(e.target.value)}>
+      {(["Shukla", "Krishna"] as const).map((paksha, half) => (
+        <optgroup key={paksha} label={paksha}>
+          {Array.from({ length: 15 }, (_, i) => half * 15 + i + 1).map((n) => <option key={n} value={String(n)}>{tithiName(n)}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+/** The chart's settings behind a gear: which tithis are marked, and the marks' size and distance from the candles. The
+ *  same settings from the gear beside the % tool (``down``: the panel opens below it) and the one beside Moon phases;
+ *  each kept with useSaved, so both gears and the chart follow at once. ``openKey``: the open panel, kept over a refresh. */
+function ChartSettings({ openKey, down, className }: { openKey: string; down?: boolean; className?: string }) {
+  const [open, setOpen] = useKept<boolean>(openKey, false);
+  const [above, setAbove] = useSaved<string>("financeTithiAbove", "15");
+  const [below, setBelow] = useSaved<string>("financeTithiBelow", "30");
+  const [size, setSize] = useSaved<string>("financeMarkSize", "7");
+  const [gap, setGap] = useSaved<string>("financeMarkGap", "16");
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <span className="finance-settings" ref={box}>
+      <button type="button" className={className} aria-label="Chart settings" data-tip="Chart settings"
+        aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="settings" /></button>
+      {open && (
+        <div className={`finance-settings-panel${down ? " down" : ""}`} role="dialog" aria-label="Chart settings">
+          <h4>Moon phases</h4>
+          <label><span>Above the candle</span><TithiSelect value={above} set={setAbove} /></label>
+          <label><span>Below the candle</span><TithiSelect value={below} set={setBelow} /></label>
+          <label>
+            <span>Mark size</span>
+            <select value={size} onChange={(e) => setSize(e.target.value)}>
+              {MARK_SIZES.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>Distance from the candles</span>
+            <select value={gap} onChange={(e) => setGap(e.target.value)}>
+              {MARK_GAPS.map((v) => <option key={v} value={v}>{v} px</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+    </span>
+  );
+}
+
 function SymbolField({ value, onChange, onPick }: { value: string; onChange: (v: string) => void; onPick: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -756,19 +820,11 @@ export function Finance() {
   const grahas = useMemo(() => new Set(shownGrahas.split(",").filter(Boolean)), [shownGrahas]);
   const kinds = useMemo(() => new Set(shownKinds.split(",").filter(Boolean)), [shownKinds]);
   // the tithis marked on the candles: Purnima (the Full Moon) above and Amavasya (the New Moon) below, unless chosen otherwise
-  const [tithiAbove, setTithiAbove] = useSaved<string>("financeTithiAbove", "15");
-  const [tithiBelow, setTithiBelow] = useSaved<string>("financeTithiBelow", "30");
+  const [tithiAbove] = useSaved<string>("financeTithiAbove", "15");
+  const [tithiBelow] = useSaved<string>("financeTithiBelow", "30");
   const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
-  const [moonOpts, setMoonOpts] = useKept<boolean>("financeMoonOptions", false);
-  const moonBox = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!moonOpts) return;
-    const out = (e: MouseEvent) => { if (moonBox.current && !moonBox.current.contains(e.target as Node)) setMoonOpts(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMoonOpts(false); };
-    document.addEventListener("mousedown", out);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
-  }, [moonOpts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [markSize] = useSaved<string>("financeMarkSize", "7");
+  const [markGap] = useSaved<string>("financeMarkGap", "16");
   const preset = RANGES.find((r) => r.id === rangeId) ?? RANGES[RANGES.length - 1];
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -936,6 +992,7 @@ export function Finance() {
             <button type="button" aria-pressed={tool === "measure"} aria-label="Measure %" title="Measure %"
               onClick={() => setTool("measure")}><Icon name="percent" /></button>
           </div>
+          <ChartSettings openKey="financeSettingsOpen" down className="finance-gear" />
           <div className="finance-meta">
             {ohlc.isPending ? <span className="muted">Loading…</span>
               : ohlc.isError ? <span role="alert" className="error">{ohlc.error.message}</span>
@@ -960,6 +1017,7 @@ export function Finance() {
               tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
               view={view} setView={setView} yView={yView} setYView={setYView} windowMs={preset.ms} onSlide={slideWindow}
+              markR={Number(markSize) || 7} markGap={Number(markGap) || 16}
               width={width} height={height} intraday={intraday}
             />
           ) : (
@@ -995,26 +1053,9 @@ export function Finance() {
                 </button>
               );
               return k.id !== "phase" ? chip : (
-                <span key={k.id} className="finance-moon-chip" ref={moonBox}>
+                <span key={k.id} className="finance-moon-chip">
                   {chip}
-                  <button type="button" className="finance-moon-more" aria-label="Which tithis are marked" data-tip="Which tithis are marked"
-                    aria-expanded={moonOpts} onClick={() => setMoonOpts(!moonOpts)}><Icon name="settings" /></button>
-                  {moonOpts && (
-                    <div className="finance-moon-opts" role="dialog" aria-label="Moon phases">
-                      {([["Above the candle", tithiAbove, setTithiAbove], ["Below the candle", tithiBelow, setTithiBelow]] as const).map(([label, value, set]) => (
-                        <label key={label}>
-                          <span>{label}</span>
-                          <select value={value} onChange={(e) => set(e.target.value)}>
-                            {(["Shukla", "Krishna"] as const).map((paksha, half) => (
-                              <optgroup key={paksha} label={paksha}>
-                                {Array.from({ length: 15 }, (_, i) => half * 15 + i + 1).map((n) => <option key={n} value={String(n)}>{tithiName(n)}</option>)}
-                              </optgroup>
-                            ))}
-                          </select>
-                        </label>
-                      ))}
-                    </div>
-                  )}
+                  <ChartSettings openKey="financeMoonOptions" className="finance-moon-more" />
                 </span>
               );
             })}

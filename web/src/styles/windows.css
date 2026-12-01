@@ -2840,24 +2840,47 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
-/* Moon phases' chip and its options: which tithi is marked above the candle and which below */
+/* the chart's settings (the tithis marked, the marks' size and distance) behind a gear beside the % tool and beside the
+   Moon phases chip */
 .finance-moon-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 1px;
+}
+
+.finance-settings {
+  position: relative;
+  display: inline-flex;
 }
 
 .astro-chips .finance-moon-more {
   padding: .25rem .3125rem;
 }
 
-.finance-moon-more[aria-expanded="true"] {
+.finance-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .25rem .5rem;
+  min-width: 2em;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--muted);
+}
+
+.finance-gear .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.finance-moon-more[aria-expanded="true"],
+.finance-gear[aria-expanded="true"] {
   color: var(--ink);
   background: var(--shade);
 }
 
-.finance-moon-opts {
+.finance-settings-panel {
   position: absolute;
   z-index: 20;
   right: 0;
@@ -2873,7 +2896,23 @@ main>.pane>.finance {
   white-space: nowrap;
 }
 
-.finance-moon-opts label {
+.finance-settings-panel.down {
+  right: auto;
+  left: 0;
+  bottom: auto;
+  top: calc(100% + .375rem);
+}
+
+.finance-settings-panel h4 {
+  margin: 0;
+  font-size: calc(.6875rem * var(--list-scale, 1));
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.finance-settings-panel label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2881,7 +2920,7 @@ main>.pane>.finance {
   font-size: calc(.8125rem * var(--list-scale, 1));
 }
 
-.finance-moon-opts select {
+.finance-settings-panel select {
   min-width: 11rem;
   font: inherit;
 }
