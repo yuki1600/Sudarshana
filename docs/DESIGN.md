@@ -109,6 +109,9 @@ the parts they are built from.
   a filled circle in a row an inch in from the bottom edge; an eclipse in place of its Full or New Moon's mark, ringed in
   gold. Hovering one draws its line down to the candle.
   Which tithis: the options button beside the Moon phases chip.
+- The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
+  it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
+  (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.
 - No lines through the price until something is hovered: then a dashed line at a moment, a light wash over a period, and
   a callout with every time in full (date, time and the zone).
 

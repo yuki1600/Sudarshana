@@ -223,10 +223,12 @@ const partsW = (parts: Part[]) => parts.reduce((w, p) => w + textW(p.text, !!p.c
 interface LaneEvent extends LaneItem { e: FinanceEvent }
 /** A hovered event and where its callout goes */
 interface Hit { e: FinanceEvent; x: number; y: number; above: boolean }
+/** The price scale set by hand: its middle and half its height, in price; null fits the price in view */
+type YView = { mid: number; half: number };
 
 function PriceChart({
   bars, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
-  view, setView, windowMs, onSlide, width, height, intraday,
+  view, setView, yView, setYView, windowMs, onSlide, width, height, intraday,
 }: {
   bars: FinanceBar[];
   fullBars: FinanceBar[];
@@ -241,6 +243,9 @@ function PriceChart({
   setSelection: (s: { a: number; b: number } | null) => void;
   view: { a: number; b: number } | null;
   setView: (v: { a: number; b: number } | null) => void;
+  /** the price scale as dragged or scrolled on its axis; null: fitted to the price in view */
+  yView: YView | null;
+  setYView: (v: YView | null) => void;
   /** Fixed timeframe length (ms) — pan slides this window without changing its size. */
   windowMs: number;
   /** Commit a slide: positive dtMs moves the window later, negative earlier. */
@@ -251,11 +256,13 @@ function PriceChart({
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<
-    | { mode: "pan"; pointerId: number; lastX: number; moved: boolean }
+    | { mode: "pan"; pointerId: number; lastX: number; moved: boolean; startY: number; startMid: number | null }
     | { mode: "sel"; pointerId: number; startT: number }
+    | { mode: "scale"; pointerId: number; startY: number; start: YView }
     | null
   >(null);
   const [panning, setPanning] = useState(false);
+  const [scaling, setScaling] = useState(false);
   const [hover, setHover] = useState<Hit | null>(null);
   const plotW = Math.max(40, width - PAD.l - PAD.r);
   const left = PAD.l, right = PAD.l + plotW;
@@ -321,7 +328,13 @@ function PriceChart({
   const lo = Math.min(...lows), hi = Math.max(...highs);
   const room = marks.length ? MARK : 0;
   const pad = Math.max((hi - lo) * 0.06, (room * (hi - lo)) / Math.max(plotH - 2 * room, 1)) || hi * 0.02 || 1;
-  const y0 = lo - pad, y1 = hi + pad;
+  const auto0 = lo - pad, auto1 = hi + pad;
+  const y0 = yView ? yView.mid - yView.half : auto0, y1 = yView ? yView.mid + yView.half : auto1;
+  // the scale as it is now (fitted until set by hand), ``f`` times as tall in price about its middle, within reason
+  const scaled = (from: YView | null, f: number): YView => {
+    const cur = from ?? { mid: (auto0 + auto1) / 2, half: (auto1 - auto0) / 2 }, span = auto1 - auto0 || 1;
+    return { mid: cur.mid, half: Math.min(span * 25, Math.max(span * 0.01, cur.half * f)) };
+  };
   const yAt = (c: number) => padT + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
   const yTicks = niceTicks(y0, y1);
   const tTicks = timeTicks(t0, t1, plotW);
@@ -360,36 +373,54 @@ function PriceChart({
   };
   const pick = (clientX: number, el: Element) => nearestBar(bars, tAt(point(clientX, 0, el).x));
 
-  // Keep latest inputs in a ref so pointer handlers never go stale mid-drag.
-  const panRef = useRef({ tool, windowMs, plotW, width, onSlide, setView });
-  panRef.current = { tool, windowMs, plotW, width, onSlide, setView };
+  // the price axis: the column right of the price, beside it
+  const onAxis = (x: number, y: number) => x > right && y >= padT && y <= baseY;
 
-  const endDrag = () => { drag.current = null; setPanning(false); };
+  // Keep latest inputs in a ref so pointer handlers never go stale mid-drag.
+  const panRef = useRef({ tool, windowMs, plotW, width, height, plotH, onSlide, setView, yView, setYView, scaled, onAxis });
+  panRef.current = { tool, windowMs, plotW, width, height, plotH, onSlide, setView, yView, setYView, scaled, onAxis };
+
+  const endDrag = () => { drag.current = null; setPanning(false); setScaling(false); };
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
+    const at = point(e.clientX, e.clientY, e.currentTarget);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (onAxis(at.x, at.y)) {     // the price axis: up stretches the price, down squeezes it
+      drag.current = { mode: "scale", pointerId: e.pointerId, startY: e.clientY, start: yView ?? scaled(null, 1) };
+      setScaling(true);
+      setHover(null);
+      return;
+    }
     const bar = pick(e.clientX, e.currentTarget);
     setHoverBar(bar);
-    e.currentTarget.setPointerCapture(e.pointerId);
     if (panRef.current.tool === "measure") {
       drag.current = { mode: "sel", pointerId: e.pointerId, startT: bar.t };
       setSelection({ a: bar.t, b: bar.t });
       return;
     }
-    drag.current = { mode: "pan", pointerId: e.pointerId, lastX: e.clientX, moved: false };
+    drag.current = { mode: "pan", pointerId: e.pointerId, lastX: e.clientX, moved: false, startY: e.clientY, startMid: yView?.mid ?? null };
     setPanning(true);
     setSelection(null);
     panRef.current.setView(null);
   };
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
+    if (d?.mode === "scale" && d.pointerId === e.pointerId) {
+      const { height: h, setYView: setY, scaled: scale } = panRef.current;
+      const dy = ((e.clientY - d.startY) / e.currentTarget.getBoundingClientRect().height) * h;
+      setY(scale(d.start, Math.exp(dy * 0.006)));
+      return;
+    }
     if (d?.mode === "pan" && d.pointerId === e.pointerId) {
+      const { windowMs: wms, plotW: pw, width: w, height: h, plotH: ph, onSlide: slide, yView: yv, setYView: setY } = panRef.current;
+      const rect = e.currentTarget.getBoundingClientRect();
+      // a price scale set by hand moves up and down with the drag too
+      if (d.startMid != null && yv) setY({ mid: d.startMid + (((e.clientY - d.startY) / rect.height) * h / ph) * 2 * yv.half, half: yv.half });
       const dxPx = e.clientX - d.lastX;
       if (Math.abs(dxPx) < 1) return;
       d.moved = true;
       d.lastX = e.clientX;
-      const { windowMs: wms, plotW: pw, width: w, onSlide: slide } = panRef.current;
-      const rect = e.currentTarget.getBoundingClientRect();
       const dxView = (dxPx / rect.width) * w;
       // Drag right → earlier data; visible span stays windowMs (slides inside the prefetch buffer).
       slide(-(dxView / pw) * wms);
@@ -397,6 +428,7 @@ function PriceChart({
       return;
     }
     const at = point(e.clientX, e.clientY, e.currentTarget);
+    if (!d && onAxis(at.x, at.y)) { setHover(null); return; }     // on the price axis: only its own drag
     const bar = nearestBar(bars, tAt(at.x));
     setHoverBar(bar);
     const found = hits.find((h) => at.x >= h.x0 && at.x <= h.x1 && at.y >= h.y0 && at.y <= h.y1)?.hit ?? null;
@@ -416,15 +448,27 @@ function PriceChart({
     }
   };
 
-  // Native wheel listener (React's is passive — can't preventDefault). Scroll down = zoom in, up = out.
-  const zoomRef = useRef({ fullBars, view, setView, setSelection, width, plotW });
-  zoomRef.current = { fullBars, view, setView, setSelection, width, plotW };
+  // Native wheel listener (React's is passive — can't preventDefault). Scroll down = zoom in, up = out; over the price
+  // axis, the price's scale (down stretches it)
+  const zoomRef = useRef({ fullBars, view, setView, setSelection, width, height, plotW });
+  zoomRef.current = { fullBars, view, setView, setSelection, width, height, plotW };
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
-    let acc = 1, anchorX = 0, frame = 0;
+    let acc = 1, anchorX = 0, frame = 0, yAcc = 1, yFrame = 0;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const { width: w, height: h } = zoomRef.current;
+      if (panRef.current.onAxis(((e.clientX - rect.left) / rect.width) * w, ((e.clientY - rect.top) / rect.height) * h)) {
+        yAcc *= Math.exp(-e.deltaY * 0.003);
+        yFrame ||= requestAnimationFrame(() => {
+          const { yView: yv, setYView: setY, scaled: scale } = panRef.current;
+          const f = yAcc; yAcc = 1; yFrame = 0;
+          setY(scale(yv, f));
+        });
+        return;
+      }
       acc *= Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.003));
       anchorX = e.clientX;
       frame ||= requestAnimationFrame(() => {
@@ -451,7 +495,7 @@ function PriceChart({
       });
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => { el.removeEventListener("wheel", wheel); cancelAnimationFrame(frame); };
+    return () => { el.removeEventListener("wheel", wheel); cancelAnimationFrame(frame); cancelAnimationFrame(yFrame); };
   }, []);
 
   const sel = selection && (() => {
@@ -480,15 +524,20 @@ function PriceChart({
 
   return (
     <>
-      <svg ref={svg} className={`finance-svg tool-${tool}${panning ? " panning" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price chart"
+      <svg ref={svg} className={`finance-svg tool-${tool}${panning ? " panning" : ""}${scaling ? " scaling" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price chart"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+        onDoubleClick={(e) => { const at = point(e.clientX, e.clientY, e.currentTarget); if (onAxis(at.x, at.y)) setYView(null); }}
         onPointerLeave={() => { if (!drag.current) { setHoverBar(null); setHover(null); } }}>
         <defs>
           <clipPath id="finance-plot-clip">
             <rect x={PAD.l} y={0} width={plotW} height={height} />
           </clipPath>
+          <clipPath id="finance-price-clip">
+            <rect x={PAD.l} y={padT} width={plotW} height={plotH} />
+          </clipPath>
         </defs>
+        <rect className="finance-yaxis" x={right} y={padT} width={Math.max(0, width - right)} height={plotH} />
 
         {yTicks.map((v) => (
           <g key={v}>
@@ -516,6 +565,7 @@ function PriceChart({
               x={Math.max(left, xAt(hot.t))} width={Math.max(2, Math.min(right, xAt(hot.t_end!)) - Math.max(left, xAt(hot.t)))} y={padT} height={plotH} />
           )}
 
+          <g clipPath="url(#finance-price-clip)">
           {style === "line" ? (
             <>
               <path className="finance-area" d={area} />
@@ -556,6 +606,8 @@ function PriceChart({
               <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={7} />
             );
           })}
+
+          </g>
 
           {/* the lanes: stems first, so a flag or band drawn later covers the stems that cross it */}
           {lanes.packed.map((placed, i) => placed.filter((p) => p.fit >= 0 && !isPeriod(p.item.e)).map((p, k) => {
@@ -609,6 +661,10 @@ function PriceChart({
           )}
         </g>
       </svg>
+      {yView && (
+        <button type="button" className="finance-auto" style={{ top: baseY - 28 }} data-tip="Fit the price again (or double-click the price axis)"
+          onClick={() => setYView(null)}>Auto</button>
+      )}
       {hover && said && (
         <div className="finance-callout" style={{
           left: Math.min(Math.max(hover.x, 165), width - 165),     // half the callout's widest, either side
@@ -719,6 +775,11 @@ export function Finance() {
   /** End of the visible fixed-length window inside the buffer. */
   const [windowEnd, setWindowEnd] = useState<number | null>(null);
   const prefetchTimer = useRef(0);
+  /** The price scale set on its axis, kept over a refresh for this symbol and range; another symbol or range fits again */
+  const yKey = `${symbol}|${rangeId}`;
+  const [yKept, setYKept] = useKept<(YView & { key: string }) | null>("financeYScale", null);
+  const yView = yKept?.key === yKey ? { mid: yKept.mid, half: yKept.half } : null;
+  const setYView = (v: YView | null) => setYKept(v && { key: yKey, ...v });
 
   useEffect(() => {
     const el = box.current;
@@ -892,7 +953,7 @@ export function Finance() {
               bars={shownBars} fullBars={frameBars} events={events} style={style === "candle" ? "candle" : "line"}
               tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
-              view={view} setView={setView} windowMs={preset.ms} onSlide={slideWindow}
+              view={view} setView={setView} yView={yView} setYView={setYView} windowMs={preset.ms} onSlide={slideWindow}
               width={width} height={height} intraday={intraday}
             />
           ) : (
@@ -918,7 +979,7 @@ export function Finance() {
                 );
               })}
             </>
-          ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom</span>}
+          ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom · drag the price axis to stretch or squeeze it</span>}
           <div role="group" aria-label="Event types" className="astro-chips finance-kinds">
             {EVENT_KINDS.map((k) => {
               const chip = (

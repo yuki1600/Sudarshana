@@ -2543,6 +2543,32 @@ main>.pane>.finance {
   cursor: crosshair;
 }
 
+/* the price axis: drag up to stretch the price, down to squeeze it; Auto fits it again */
+.finance-yaxis {
+  fill: transparent;
+  cursor: ns-resize;
+}
+
+.finance-svg.scaling {
+  cursor: ns-resize;
+}
+
+.finance-axis {
+  pointer-events: none;
+}
+
+.finance-auto {
+  position: absolute;
+  z-index: 2;
+  right: .375rem;
+  padding: .0625rem .375rem;
+  font-size: calc(.6875rem * var(--list-scale, 1));
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+}
+
 .finance-grid {
   stroke: var(--chart-line);
   stroke-opacity: .22;
