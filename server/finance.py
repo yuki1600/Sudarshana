@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import threading
 import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -207,8 +208,31 @@ def ccxt_ohlc(symbol: str, exchange: Optional[str] = None, range_: str = "1y", i
     }
 
 
+# The bars as fetched, kept a while: the latest bars a minute (they change as the market trades), earlier ones (a pan
+# back, ``end_ms`` set) an hour; so a timeframe gone back to, a refresh, or a second viewer doesn't ask Yahoo again
+_OHLC_KEPT: dict[tuple, tuple[float, dict]] = {}
+_OHLC_LOCK = threading.Lock()
+LIVE_KEEP_S, PAST_KEEP_S = 60.0, 3600.0
+
+
 def ohlc(symbol: str, range_: str = "1y", interval: str = "1d", exchange: Optional[str] = None,
          end_ms: Optional[int] = None, buffer: int = 1) -> dict[str, Any]:
+    key = (symbol.strip().upper(), range_, interval, (exchange or "").lower(), end_ms, buffer)
+    now = time.monotonic()
+    with _OHLC_LOCK:
+        hit = _OHLC_KEPT.get(key)
+        if hit and now - hit[0] < (LIVE_KEEP_S if end_ms is None else PAST_KEEP_S):
+            return hit[1]
+    out = _ohlc(symbol, range_, interval, exchange, end_ms, buffer)
+    with _OHLC_LOCK:
+        _OHLC_KEPT[key] = (now, out)
+        for k in [k for k, (at, _) in _OHLC_KEPT.items() if now - at > PAST_KEEP_S]:
+            del _OHLC_KEPT[k]
+    return out
+
+
+def _ohlc(symbol: str, range_: str, interval: str, exchange: Optional[str], end_ms: Optional[int],
+          buffer: int) -> dict[str, Any]:
     source, ex, market = _parse_symbol(symbol)
     if exchange:
         source, ex = "ccxt", exchange.lower()
@@ -276,31 +300,24 @@ def search_symbols(q: str, limit: int = 8) -> list[dict[str, Any]]:
     return out[:limit]
 
 
+def _ingress(birth, body: str, j: float, to: int) -> dict:
+    sign = SIGNS[to]
+    return {
+        "kind": "ingress",
+        "jd": j,
+        "t": _ms(j),
+        "iso": _iso(j, birth.tz_east_hours),
+        "bodies": [body],
+        "sign": sign,
+        "label": "Entry into %s" % sign,
+        "detail": "%s enters %s" % (body, SIGN_NAMES[to]),
+    }
+
+
 def _ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
-    out = []
-    for i, p in enumerate(PLANETS):
-        if p == "Moon":
-            continue
-        lon = JS.body_longitude(i + 1, cfg, birth)
-        for ahead, shown in ((1, 0), (0, -1)):
-            j = jd0
-            while True:
-                at = (int(lon(j) // 30.0) + ahead) % 12
-                j = JS.longitude_event(j, i + 1, at * 30.0, cfg=cfg, birth=birth, stop=jd1)
-                if j > jd1:
-                    break
-                sign = SIGNS[(at + shown) % 12]
-                out.append({
-                    "kind": "ingress",
-                    "jd": j,
-                    "t": _ms(j),
-                    "iso": _iso(j, birth.tz_east_hours),
-                    "bodies": [p],
-                    "sign": sign,
-                    "label": "Entry into %s" % sign,
-                    "detail": "%s enters %s" % (p, SIGN_NAMES[SIGNS.index(sign)]),
-                })
-    return out
+    """Every sign entry of the grahas but the Moon, forward and retrograde (time_search's steps)."""
+    return [_ingress(birth, p, j, to) for i, p in enumerate(PLANETS) if p != "Moon"
+            for j, to in JS.part_entries(JS.body_longitude(i + 1, cfg, birth), jd0, jd1, 30.0, JS._step(i + 1, None, False, False))]
 
 
 def _where(lon: float) -> dict:
@@ -477,35 +494,9 @@ def _outer_lon(name: str, cfg):
     return lambda jd: E.planet_positions(jd, cfg, include_outer=True)[name]["lon"]
 
 
-def _named_event(lon_fn, jd0: float, target: float, jd1: float, step: float = 40.0) -> float:
-    """Crossing search for bodies outside the 0..9 index set (outer planets)."""
-    f = lambda t: (lon_fn(t) - target) % 360.0  # noqa: E731
-    return JS._crossing(f, jd0, step, JS.SECOND, jd1)
-
-
 def _outer_ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
-    out = []
-    for name in OUTER:
-        lon = _outer_lon(name, cfg)
-        for ahead, shown in ((1, 0), (0, -1)):
-            j = jd0
-            while True:
-                at = (int(lon(j) // 30.0) + ahead) % 12
-                j = _named_event(lon, j, at * 30.0, jd1, step=60.0)
-                if j > jd1:
-                    break
-                sign = SIGNS[(at + shown) % 12]
-                out.append({
-                    "kind": "ingress",
-                    "jd": j,
-                    "t": _ms(j),
-                    "iso": _iso(j, birth.tz_east_hours),
-                    "bodies": [name],
-                    "sign": sign,
-                    "label": "Entry into %s" % sign,
-                    "detail": "%s enters %s" % (name, SIGN_NAMES[SIGNS.index(sign)]),
-                })
-    return out
+    """Sign entries of Uranus, Neptune and Pluto, forward and retrograde (10-day steps, as time_search's)."""
+    return [_ingress(birth, name, j, to) for name in OUTER for j, to in JS.part_entries(_outer_lon(name, cfg), jd0, jd1, 30.0, 10.0)]
 
 
 def _outer_aspects(birth, cfg, jd0: float, jd1: float) -> list[dict]:
@@ -515,11 +506,14 @@ def _outer_aspects(birth, cfg, jd0: float, jd1: float) -> list[dict]:
         fa = _outer_lon(name, cfg)
         for b, other in enumerate(PLANETS[:7], start=1):
             fb = JS.body_longitude(b, cfg, birth)
+            # time_search's steps: the Moon laps an outer planet in ~27 days, Mercury loops back over one in weeks, so
+            # a longer step steps over crossings (40 days missed a third of the Moon's)
+            step = 3.0 if b == 2 else 10.0
             for target, kind, word in ((0.0, "conjunction", "conjunct"), (180.0, "opposition", "opposite")):
                 j = jd0
                 while True:
                     f = lambda t, _fa=fa, _fb=fb, _tg=target: (_fa(t) - _fb(t) - _tg) % 360.0  # noqa: E731
-                    j = JS._crossing(f, j, 40.0, JS.SECOND, jd1)
+                    j = JS._crossing(f, j, step, JS.SECOND, jd1)
                     if j > jd1:
                         break
                     out.append({
@@ -569,11 +563,12 @@ def events(birth, cfg, start_ms: int, end_ms: int, kinds: Optional[list[str]] = 
            tithis: Optional[list[int]] = None, classical: bool = True) -> list[dict]:
     """Astrology events in [start_ms, end_ms] (unix ms UTC), for chart overlays: moments (``t``), and periods
     (retrogression and combustion, ``t`` to ``t_end``). ``tithis``: the tithi marked above the candle and the one below."""
-    if end_ms <= start_ms:
-        raise ValueError("end must be after start")
-    # ~3 years max — event search is O(planets × crossings)
-    if end_ms - start_ms > 3 * 365.25 * 86400_000:
-        raise ValueError("Overlay span is capped at 3 years.")
+    check_span(start_ms, end_ms)
+    return _events(birth, cfg, start_ms, end_ms, kinds, tithis, classical)
+
+
+def _events(birth, cfg, start_ms: int, end_ms: int, kinds: Optional[list[str]], tithis: Optional[list[int]],
+            classical: bool) -> list[dict]:
     start = datetime.fromtimestamp(start_ms / 1000.0, tz=timezone.utc)
     end = datetime.fromtimestamp(end_ms / 1000.0, tz=timezone.utc)
     jd0 = E.julian_day_ut(start.year, start.month, start.day, start.hour + start.minute / 60.0 + start.second / 3600.0, True)
@@ -597,4 +592,72 @@ def events(birth, cfg, start_ms: int, end_ms: int, kinds: Optional[list[str]] = 
     if "eclipse" in want:
         out += _eclipses(birth, jd0, jd1)
     out.sort(key=lambda e: e["jd"])
+    return out
+
+
+def check_span(start_ms: int, end_ms: int) -> None:
+    if end_ms <= start_ms:
+        raise ValueError("end must be after start")
+    # ~3 years max — event search is O(planets × crossings)
+    if end_ms - start_ms > 3 * 365.25 * 86400_000:
+        raise ValueError("Overlay span is capped at 3 years.")
+
+
+# The overlays are found a block of days at a time and each block is kept once found (service.finance_events), so a
+# pan, a zoom or a new bar asks only for the blocks it hasn't seen; conjunctions and oppositions are one search, one group
+BLOCK_MS = 60 * 86_400_000
+GROUPS = (("ingress",), ("conjunction", "opposition"), ("station",), ("combustion",), ("phase",), ("eclipse",))
+
+
+def blocks_events(birth, cfg, first: int, last: int, group: tuple, tithis: Optional[list[int]],
+                  classical: bool) -> dict[int, list[dict]]:
+    """Blocks ``first`` .. ``last`` of one group, found in one search and split: each moment in the block it falls in
+    ([block start, next block's start)), each period (its real start and end) in every block it covers."""
+    a, z = first * BLOCK_MS, (last + 1) * BLOCK_MS
+    out: dict[int, list[dict]] = {b: [] for b in range(first, last + 1)}
+    for e in _events(birth, cfg, a, z, list(group), tithis, classical):
+        if "t_end" in e:
+            for b in range(max(first, e["t"] // BLOCK_MS), min(last, e["t_end"] // BLOCK_MS) + 1):
+                out[b].append(e)
+        elif a <= e["t"] < z:
+            out[e["t"] // BLOCK_MS].append(e)
+    return out
+
+
+def events_from_blocks(fetch, start_ms: int, end_ms: int, kinds: Optional[list[str]] = None) -> list[dict]:
+    """``events`` over [start_ms, end_ms], put together from ``fetch(group, first, last)`` (the rows of those blocks,
+    kept): the moments in the span, the periods over it, one found from two blocks (its edges a few seconds apart, the
+    blocks' samples differing) taken once. Rows from ``fetch`` are never changed."""
+    check_span(start_ms, end_ms)
+    want = set(kinds or ["ingress", "conjunction", "opposition", "station", "eclipse", "combustion", "phase"])
+    out: list[dict] = []
+    for group in GROUPS:
+        if not want & set(group):
+            continue
+        periods: list[dict] = []
+        for e in fetch(group, start_ms // BLOCK_MS, end_ms // BLOCK_MS):
+            if e["kind"] not in want:
+                continue
+            if "t_end" not in e:
+                if start_ms <= e["t"] <= end_ms:
+                    out.append(e)
+            elif e["t"] <= end_ms and e["t_end"] >= start_ms:
+                periods.append(e)
+        periods.sort(key=lambda e: (e["kind"], e["bodies"], e["t"]))
+        kept: list[dict] = []
+        for e in periods:     # a graha's periods of a kind never overlap: two that do are one
+            had = kept[-1] if kept else None
+            if had and had["kind"] == e["kind"] and had["bodies"] == e["bodies"] and e["t"] <= had["t_end"]:
+                if e["t_end"] > had["t_end"]:
+                    kept[-1] = {**had, "t_end": e["t_end"], "iso_end": e["iso_end"], "open_end": e["open_end"],
+                                "sign_to": e["sign_to"]}
+                continue
+            kept.append(e)
+        for e in kept:     # an open end stops at the span's edge, as a search over the span alone has it
+            if e["open_start"] and e["t"] < start_ms:
+                e = {**e, "t": start_ms}
+            if e["open_end"] and e["t_end"] > end_ms:
+                e = {**e, "t_end": end_ms}
+            out.append(e)
+    out.sort(key=lambda e: e["t"])
     return out

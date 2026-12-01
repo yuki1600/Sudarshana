@@ -2,6 +2,8 @@
 import dataclasses
 import functools
 import json
+import threading
+from collections import OrderedDict
 from datetime import datetime, timedelta
 from typing import Literal, Optional
 
@@ -638,9 +640,40 @@ def finance_search(q: str, limit: int = 8):
     return to_jsonable(FN.search_symbols(q, limit))
 
 
+_FINANCE_BLOCKS: "OrderedDict[tuple, list]" = OrderedDict()     # (chart, settings, group, tithis, block) -> its rows
+_FINANCE_LOCK = threading.Lock()
+
+
 def finance_events(birth, settings, start_ms: int, end_ms: int, kinds: Optional[list] = None, tithis: Optional[list] = None):
-    b, cfg, _, s = _raw(*_key(birth, settings))
-    return to_jsonable(FN.events(b, cfg, start_ms, end_ms, kinds, tithis, s.combustion_classical))
+    """The Finance tab's overlays, found a block of days at a time and kept: a pan, a zoom or a new bar finds only the
+    blocks it hasn't seen (a year's view with its pan buffer took ~3 s every time), the blocks missing side by side
+    in one search."""
+    key = _key(birth, settings)
+
+    def fetch(group: tuple, first: int, last: int) -> list:
+        tk = tuple(tithis or ()) if group == ("phase",) else ()
+        k = lambda block: (*key, group, tk, block)  # noqa: E731
+        with _FINANCE_LOCK:
+            have = {b: _FINANCE_BLOCKS[k(b)] for b in range(first, last + 1) if k(b) in _FINANCE_BLOCKS}
+            for b in have:
+                _FINANCE_BLOCKS.move_to_end(k(b))
+        missing = [b for b in range(first, last + 1) if b not in have]
+        if missing:
+            bj, cfg, _, s = _raw(*key)
+            runs = [[missing[0]]]
+            for b in missing[1:]:
+                runs[-1].append(b) if b == runs[-1][-1] + 1 else runs.append([b])
+            for run in runs:
+                found = FN.blocks_events(bj, cfg, run[0], run[-1], group, list(tk) or None, s.combustion_classical)
+                have.update(found)
+                with _FINANCE_LOCK:
+                    for b, rows in found.items():
+                        _FINANCE_BLOCKS[k(b)] = rows
+                    while len(_FINANCE_BLOCKS) > 4096:
+                        _FINANCE_BLOCKS.popitem(last=False)
+        return [e for b in range(first, last + 1) for e in have[b]]
+
+    return to_jsonable(FN.events_from_blocks(fetch, start_ms, end_ms, kinds))
 
 
 @functools.lru_cache(maxsize=32)

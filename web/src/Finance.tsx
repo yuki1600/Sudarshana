@@ -267,14 +267,22 @@ function describe(e: FinanceEvent, zone?: string): { title: string; lines: strin
 // a label's width as drawn (11px in the page's font): the lanes' packing needs it before anything is drawn
 let measurer: CanvasRenderingContext2D | null | undefined;
 let family = "";
+/** each label's width once: a drag lays the lanes out on every frame */
+const measured = new Map<string, number>();
 function textW(text: string, bold = false) {
   if (measurer === undefined) {
     measurer = document.createElement("canvas").getContext("2d");
     family = getComputedStyle(document.body).fontFamily || "sans-serif";
   }
   if (!measurer) return text.length * 6.4;
-  measurer.font = `${bold ? 700 : 500} 11px ${family}`;
-  return measurer.measureText(text).width;
+  const key = `${bold ? 1 : 0}${text}`;
+  let w = measured.get(key);
+  if (w == null) {
+    if (measured.size > 5000) measured.clear();
+    measurer.font = `${bold ? 700 : 500} 11px ${family}`;
+    measured.set(key, (w = measurer.measureText(text).width));
+  }
+  return w;
 }
 
 /** A label's pieces: the graha's abbreviation in its colour, the rest in ink, a time muted; ``full``: with the time */
@@ -367,18 +375,22 @@ function PriceChart({
 
   // the lanes: each event's row, packed so nothing overlaps, as many rows as they need: the price shrinks to make room,
   // and only when it would get under PRICE_MIN of the height do the lanes give up rows
+  // each event's label widths (with its time, and without), worked out once for its events, not on every frame of a drag
+  const labelW = useMemo(() => new Map(events.map((e) => [e, isPeriod(e)
+    ? [textW(eventAbbr(e, grahas), true) + 8, 0]
+    : [partsW(flagParts(e, true, zone)), partsW(flagParts(e, false, zone))]])), [events, grahas, zone]);
   const lanes = useMemo(() => {
     const x = (t: number) => PAD.l + ((axis.at(t) - from) / slots) * plotW;
     const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
       if (isPeriod(e)) {
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
-        return { e, x0, x1: Math.max(x1, x0 + 2), at: x0, widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
+        return { e, x0, x1: Math.max(x1, x0 + 2), at: x0, widths: labelW.get(e)! };
       }
-      return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true, zone)), partsW(flagParts(e, false, zone))] };
+      return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: labelW.get(e)! };
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * (1 - PRICE_MIN) - AXIS - TOP));
     return { packed, heights };
-  }, [inView, axis, from, slots, plotW, left, right, height, grahas, zone]);
+  }, [inView, labelW, axis, from, slots, plotW, left, right, height]);
 
   const laneY: number[] = [];
   let y = TOP;
