@@ -2562,22 +2562,20 @@ main>.pane>.finance {
   border-radius: .25rem;
 }
 
-/* away from the latest bars: a small round arrow at the chart's right edge, back to them */
+/* away from the latest bars: a round arrow at the price's bottom right, back to them */
 .finance-latest {
   position: absolute;
   z-index: 2;
-  top: 50%;
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
   color: var(--accent);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 50%;
-  transform: translateY(-50%);
-  opacity: .75;
+  opacity: .85;
 }
 
 .finance-latest:hover {
@@ -2586,8 +2584,8 @@ main>.pane>.finance {
 }
 
 .finance-latest svg {
-  width: 1rem;
-  height: 1rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .finance-grid {

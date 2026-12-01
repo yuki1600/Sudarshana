@@ -30,6 +30,10 @@ YAHOO_INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d
 INTERVAL_MS = {"1m": 60_000, "2m": 120_000, "5m": 300_000, "15m": 900_000, "30m": 1_800_000, "60m": 3_600_000,
                "90m": 5_400_000, "1h": 3_600_000, "1d": 86_400_000, "5d": 5 * 86_400_000, "1wk": 7 * 86_400_000,
                "1mo": 30 * 86_400_000}
+# how far back Yahoo keeps bars of each intraday interval (a day short of its limit, to stay clear of it): asked for
+# earlier, it refuses the whole request
+YAHOO_KEEPS_MS = {"1m": 29 * 86_400_000, "2m": 59 * 86_400_000, "5m": 59 * 86_400_000, "15m": 59 * 86_400_000,
+                  "30m": 59 * 86_400_000, "90m": 59 * 86_400_000, "60m": 729 * 86_400_000, "1h": 729 * 86_400_000}
 # fixed window length for each Yahoo/CCXT range label (pan slides this window; duration stays put)
 RANGE_MS = {
     "1d": 86_400_000,
@@ -112,6 +116,11 @@ def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Op
     if interval not in YAHOO_INTERVALS:
         raise ValueError("interval must be one of: %s" % ", ".join(sorted(YAHOO_INTERVALS)))
     start_ms, end = _window_bounds(range_, end_ms, buffer)
+    keeps = YAHOO_KEEPS_MS.get(interval)
+    if keeps:     # only as far back as Yahoo keeps these bars; a window wholly before that: the earliest it keeps
+        earliest = int(time.time() * 1000) - keeps
+        if start_ms < earliest:
+            start_ms, end = earliest, max(end, min(earliest + (end - start_ms), int(time.time() * 1000)))
     url = YAHOO_CHART.format(symbol=quote(symbol, safe="^=."))
     p1 = max(0, start_ms // 1000)
     p2 = max(p1 + 1, end // 1000 + 1)  # Yahoo's period2 is exclusive
@@ -122,7 +131,8 @@ def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Op
         raise ValueError("Yahoo has no data for %s." % symbol)
     if r.status_code == 429:
         raise ValueError("Yahoo rate-limited the request; try again shortly.")
-    r.raise_for_status()
+    if r.status_code >= 400:
+        raise ValueError("Yahoo refused the request (%s)." % r.status_code)
     payload = r.json()
     result = (payload.get("chart") or {}).get("result")
     if not result:

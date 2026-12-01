@@ -288,7 +288,7 @@ type YView = { mid: number; half: number };
 
 function PriceChart({
   bars, lo: from, hi: to, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
-  yView, setYView, markR, markGap, onPan, onZoom, width, height, intraday, zone,
+  yView, setYView, markR, markGap, onPan, onZoom, width, height, intraday, zone, onLatest,
 }: {
   /** the bars in view, and a part of a bar either side when the view starts or ends between bars */
   bars: FinanceBar[];
@@ -321,6 +321,8 @@ function PriceChart({
   intraday: boolean;
   /** the zone its times are told in (an IANA name); none, this browser's */
   zone?: string;
+  /** away from the latest bars: back to them (the arrow at the price's bottom right) */
+  onLatest?: () => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<
@@ -795,6 +797,10 @@ function PriceChart({
         <button type="button" className="finance-auto" style={{ top: baseY - 28 }} data-tip="Fit the price again (or double-click the price axis)"
           onClick={() => setYView(null)}>Auto</button>
       )}
+      {onLatest && (
+        <button type="button" className="finance-latest" style={{ top: baseY - 46, right: PAD.r + 10 }}
+          aria-label="To the latest bar" data-tip="To the latest bar" onClick={onLatest}><Icon name="latest" /></button>
+      )}
       {hover && said && (
         <div className="finance-callout" style={{
           left: Math.min(Math.max(hover.x, 165), width - 165),     // half the callout's widest, either side
@@ -1197,13 +1203,9 @@ export function Finance() {
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
               yView={yView} setYView={setYView} onPan={panBy} onZoom={zoomBy}
               markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
-              width={width} height={height} intraday={intraday} zone={zone}
+              width={width} height={height} intraday={intraday} zone={zone} onLatest={away ? toLatest : undefined}
             />
           ) : null}
-          {shownBars.length >= 2 && width > 0 && height > 0 && away && (
-            <button type="button" className="finance-latest" style={{ right: PAD.r + 8 }} aria-label="To the latest bar"
-              data-tip="To the latest bar" onClick={toLatest}><Icon name="latest" /></button>
-          )}
           {shownBars.length >= 2 && width > 0 && height > 0 ? null : (
             <p className="empty">{ohlc.isPending ? "Fetching prices…" : "Enter a Yahoo ticker (AAPL, RELIANCE.NS) or a CCXT pair (BTC/USDT)."}</p>
           )}
