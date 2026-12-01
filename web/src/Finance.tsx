@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
 import { barAxis, barTicks, DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
@@ -273,10 +273,15 @@ interface Hit { e: FinanceEvent; x: number; y: number; above: boolean }
 type YView = { mid: number; half: number };
 
 function PriceChart({
-  bars, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
-  view, setView, yView, setYView, markR, markGap, windowMs, onSlide, width, height, intraday, zone,
+  bars, lo: from, hi: to, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
+  yView, setYView, markR, markGap, onPan, onZoom, width, height, intraday, zone,
 }: {
+  /** the bars in view, and a part of a bar either side when the view starts or ends between bars */
   bars: FinanceBar[];
+  /** where the view starts and ends, in bars of ``bars`` (fractional: a drag moves it smoothly, a bar at a time or less) */
+  lo: number;
+  hi: number;
+  /** every bar loaded, for the change across a hovered stretch */
   fullBars: FinanceBar[];
   /** the events to draw: the chosen kinds, of the chosen grahas */
   events: FinanceEvent[];
@@ -287,18 +292,16 @@ function PriceChart({
   setHoverBar: (b: FinanceBar | null) => void;
   selection: { a: number; b: number } | null;
   setSelection: (s: { a: number; b: number } | null) => void;
-  view: { a: number; b: number } | null;
-  setView: (v: { a: number; b: number } | null) => void;
   /** the price scale as dragged or scrolled on its axis; null: fitted to the price in view */
   yView: YView | null;
   setYView: (v: YView | null) => void;
   /** a Moon mark's radius (an eclipse's 2px more), and its distance from the candles around it */
   markR: number;
   markGap: number;
-  /** The span in view (ms): the timeframe's, or the zoomed view's — a drag across the plot moves this much */
-  windowMs: number;
-  /** Commit a slide: positive dtMs moves the window later, negative earlier. */
-  onSlide: (dtMs: number) => void;
+  /** a drag: the view moves ``bars`` later (earlier when negative) */
+  onPan: (bars: number) => void;
+  /** a scroll: the view ``scale`` times narrower, about the point ``frac`` of the way across it */
+  onZoom: (scale: number, frac: number) => void;
   width: number;
   height: number;
   intraday: boolean;
@@ -317,12 +320,12 @@ function PriceChart({
   const [hover, setHover] = useState<Hit | null>(null);
   const plotW = Math.max(40, width - PAD.l - PAD.r);
   const left = PAD.l, right = PAD.l + plotW;
-  const t0 = bars[0].t, t1 = bars[bars.length - 1].t;
   // time runs in bars, each the same width, so the hours and days a market is shut take no room
   const axis = useMemo(() => barAxis(bars.map((b) => b.t)), [bars]);
-  const slots = Math.max(bars.length - 1, 1);
-  const xAt = (t: number) => PAD.l + (axis.at(t) / slots) * plotW;
-  const tAt = (x: number) => axis.time(((x - PAD.l) / plotW) * slots);
+  const slots = Math.max(to - from, 1e-6);
+  const xAt = (t: number) => PAD.l + ((axis.at(t) - from) / slots) * plotW;
+  const tAt = (x: number) => axis.time(from + ((x - PAD.l) / plotW) * slots);
+  const t0 = axis.time(from), t1 = axis.time(to);
 
   const inView = useMemo(
     () => events.filter((e) => (isPeriod(e) ? e.t <= t1 && e.t_end! >= t0 : e.t >= t0 && e.t <= t1)),
@@ -331,7 +334,7 @@ function PriceChart({
 
   // the lanes: each event's row, packed so nothing overlaps, the lanes giving up rows if the price would get under 45%
   const lanes = useMemo(() => {
-    const x = (t: number) => PAD.l + (axis.at(t) / slots) * plotW;
+    const x = (t: number) => PAD.l + ((axis.at(t) - from) / slots) * plotW;
     const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
       if (isPeriod(e)) {
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
@@ -345,7 +348,7 @@ function PriceChart({
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
     return { packed, heights };
-  }, [inView, axis, slots, plotW, left, right, height, grahas, zone]);
+  }, [inView, axis, from, slots, plotW, left, right, height, grahas, zone]);
 
   const laneY: number[] = [];
   let y = TOP;
@@ -381,9 +384,9 @@ function PriceChart({
     return out;
   }, [inView, bars, intraday]);
 
-  const highs = bars.map((b) => b.h ?? b.c);
-  const lows = bars.map((b) => b.l ?? b.c);
-  const lo = Math.min(...lows), hi = Math.max(...highs);
+  // the price fitted to the bars whose middle is in view (a bar half in at an edge doesn't rescale it)
+  const fitted = bars.filter((_, i) => i >= from - 0.5 && i <= to + 0.5);
+  const lo = Math.min(...fitted.map((b) => b.l ?? b.c)), hi = Math.max(...fitted.map((b) => b.h ?? b.c));
   const room = marks.length ? markGap + 2 * (markR + 2) + 2 : 0;     // the fitted price leaves room for the marks
   const pad = Math.max((hi - lo) * 0.06, (room * (hi - lo)) / Math.max(plotH - 2 * room, 1)) || hi * 0.02 || 1;
   const auto0 = lo - pad, auto1 = hi + pad;
@@ -395,8 +398,8 @@ function PriceChart({
   };
   const yAt = (c: number) => padT + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
   const yTicks = niceTicks(y0, y1);
-  const tTicks = barTicks(bars.map((b) => b.t), plotW, xAt, 90, zone);
-  const candleW = Math.max(2, Math.min(10, (plotW / Math.max(bars.length, 1)) * 0.65));
+  const tTicks = barTicks(bars.map((b) => b.t), (plotW * Math.max(bars.length - 1, 1)) / slots, xAt, 90, zone);
+  const candleW = Math.max(2, Math.min(10, (plotW / (slots + 1)) * 0.65));
 
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
@@ -441,8 +444,11 @@ function PriceChart({
   const onAxis = (x: number, y: number) => x > right && y >= padT && y <= baseY;
 
   // Keep latest inputs in a ref so pointer handlers never go stale mid-drag.
-  const panRef = useRef({ tool, windowMs, plotW, width, height, plotH, onSlide, setView, yView, setYView, scaled, onAxis });
-  panRef.current = { tool, windowMs, plotW, width, height, plotH, onSlide, setView, yView, setYView, scaled, onAxis };
+  const panRef = useRef({ tool, slots, plotW, width, height, plotH, onPan, onZoom, setSelection, yView, setYView, scaled, onAxis });
+  panRef.current = { tool, slots, plotW, width, height, plotH, onPan, onZoom, setSelection, yView, setYView, scaled, onAxis };
+  // a drag's moves, gathered and applied once a frame
+  const panAcc = useRef({ bars: 0, frame: 0 });
+  useEffect(() => () => cancelAnimationFrame(panAcc.current.frame), []);
 
   const endDrag = () => { drag.current = null; setPanning(false); setScaling(false); };
 
@@ -476,7 +482,7 @@ function PriceChart({
       return;
     }
     if (d?.mode === "pan" && d.pointerId === e.pointerId) {
-      const { windowMs: wms, plotW: pw, width: w, height: h, plotH: ph, onSlide: slide, yView: yv, setYView: setY } = panRef.current;
+      const { slots: s, plotW: pw, width: w, height: h, plotH: ph, yView: yv, setYView: setY } = panRef.current;
       const rect = e.currentTarget.getBoundingClientRect();
       // a price scale set by hand moves up and down with the drag too
       if (d.startMid != null && yv) setY({ mid: d.startMid + (((e.clientY - d.startY) / rect.height) * h / ph) * 2 * yv.half, half: yv.half });
@@ -485,8 +491,13 @@ function PriceChart({
       d.moved = true;
       d.lastX = e.clientX;
       const dxView = (dxPx / rect.width) * w;
-      // Drag right → earlier data; visible span stays windowMs (slides inside the prefetch buffer).
-      slide(-(dxView / pw) * wms);
+      // drag right → earlier bars, the bars under the pointer staying under it
+      const acc = panAcc.current;
+      acc.bars -= (dxView / pw) * s;
+      acc.frame ||= requestAnimationFrame(() => {
+        const by = acc.bars; acc.bars = 0; acc.frame = 0;
+        panRef.current.onPan(by);
+      });
       setHover(null);
       return;
     }
@@ -513,8 +524,6 @@ function PriceChart({
 
   // Native wheel listener (React's is passive — can't preventDefault). Scroll down = zoom in, up = out; over the price
   // axis, the price's scale (down stretches it)
-  const zoomRef = useRef({ fullBars, view, setView, setSelection, width, height, plotW, tAt });
-  zoomRef.current = { fullBars, view, setView, setSelection, width, height, plotW, tAt };
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
@@ -522,7 +531,7 @@ function PriceChart({
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const rect = el.getBoundingClientRect();
-      const { width: w, height: h } = zoomRef.current;
+      const { width: w, height: h } = panRef.current;
       if (panRef.current.onAxis(((e.clientX - rect.left) / rect.width) * w, ((e.clientY - rect.top) / rect.height) * h)) {
         yAcc *= Math.exp(-e.deltaY * 0.003);
         yFrame ||= requestAnimationFrame(() => {
@@ -535,25 +544,11 @@ function PriceChart({
       acc *= Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.003));
       anchorX = e.clientX;
       frame ||= requestAnimationFrame(() => {
-        const { fullBars: all, view: v, setView: setV, setSelection: setSel, width: w, plotW: pw, tAt: timeAt } = zoomRef.current;
+        const { width: w, plotW: pw, onZoom: zoom, setSelection: setSel } = panRef.current;
         const scale = acc; acc = 1; frame = 0;
-        if (all.length < 2 || !(scale > 1.0001 || scale < 0.9999)) return;
-        const full0 = all[0].t, full1 = all[all.length - 1].t;
-        const fullSpan = full1 - full0 || 1;
-        const cur0 = v ? Math.min(v.a, v.b) : full0;
-        const cur1 = v ? Math.max(v.a, v.b) : full1;
-        const curSpan = cur1 - cur0 || fullSpan;
-        const minSpan = Math.max(fullSpan * 0.02, (fullSpan / Math.max(all.length - 1, 1)) * 4);
-        const nextSpan = Math.min(fullSpan, Math.max(minSpan, curSpan / scale));
-        const rect = el.getBoundingClientRect();
-        const x = ((anchorX - rect.left) / rect.width) * w;
-        const frac = pw > 0 ? Math.max(0, Math.min(1, (x - PAD.l) / pw)) : 0.5;
-        const pivot = Math.min(cur1, Math.max(cur0, timeAt(PAD.l + frac * pw)));     // the time under the pointer
-        let a = pivot - nextSpan * frac;
-        let b = a + nextSpan;
-        if (a < full0) { a = full0; b = Math.min(full1, a + nextSpan); }
-        if (b > full1) { b = full1; a = Math.max(full0, b - nextSpan); }
-        setV(a <= full0 + 1 && b >= full1 - 1 ? null : { a, b });
+        if (!(scale > 1.0001 || scale < 0.9999)) return;
+        const x = ((anchorX - el.getBoundingClientRect().left) / el.getBoundingClientRect().width) * w;
+        zoom(scale, pw > 0 ? Math.max(0, Math.min(1, (x - PAD.l) / pw)) : 0.5);
         setSel(null);
       });
     };
@@ -963,11 +958,11 @@ export function Finance() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hoverBar, setHoverBar] = useState<FinanceBar | null>(null);
   const [selection, setSelection] = useState<{ a: number; b: number } | null>(null);
-  /** Zoom window inside the visible timeframe; null = show the full selected timeframe. */
-  const [view, setView] = useState<{ a: number; b: number } | null>(null);
+  /** How many bars wide the view is, zoomed; null: the timeframe's width */
+  const [zoomBars, setZoomBars] = useState<number | null>(null);
   /** End of the prefetch buffer (ms); null = live. Refetch only when pan nears a buffer edge. */
   const [bufferEndMs, setBufferEndMs] = useState<number | null>(null);
-  /** End of the visible fixed-length window inside the buffer. */
+  /** The moment at the view's right edge (kept as a time, so a new buffer finds it again); null: the latest bar */
   const [windowEnd, setWindowEnd] = useState<number | null>(null);
   const prefetchTimer = useRef(0);
   /** The price scale set on its axis, kept over a refresh for this symbol and range; another symbol or range fits again */
@@ -990,7 +985,7 @@ export function Finance() {
 
   useEffect(() => { setDraft(symbol); }, [symbol]);
   useEffect(() => {
-    setSelection(null); setHoverBar(null); setView(null);
+    setSelection(null); setHoverBar(null); setZoomBars(null);
     setBufferEndMs(null); setWindowEnd(null);
   }, [symbol, rangeId]);     // a new symbol or timeframe starts afresh; Line or Candles keeps the zoom
 
@@ -1005,73 +1000,56 @@ export function Finance() {
   const bars = ohlc.data?.bars ?? [];
   const intraday = ["5m", "15m", "60m", "1m", "1h"].includes(preset.interval);
 
-  // Keep the visible window pinned to the latest bar until the user pans.
-  useEffect(() => {
-    if (bars.length < 2) return;
-    const buf0 = bars[0].t, buf1 = bars[bars.length - 1].t;
-    setWindowEnd((cur) => {
-      if (cur == null) return buf1;
-      const minEnd = buf0 + Math.min(preset.ms, buf1 - buf0);
-      return Math.min(buf1, Math.max(minEnd, cur));
-    });
-  }, [bars, preset.ms]);
+  // The view in bars of the buffer: the timeframe's width in bars (counted once, on the latest bars, so it stays the same
+  // as the view moves), how wide the view is (zoomed or not), and where it ends. Kept as a time and a width, so a drag
+  // moves it a part of a bar at a time and a new buffer arriving mid-drag doesn't move it.
+  const bufAxis = useMemo(() => barAxis(bars.map((b) => b.t)), [bars]);
+  const widthKept = useRef<{ key: string; n: number } | null>(null);
+  const frameN = (() => {
+    if (widthKept.current?.key === yKey) return widthKept.current.n;
+    if (bars.length < 2) return 2;
+    const last = bars[bars.length - 1].t;
+    const n = Math.max(2, bars.filter((b) => b.t > last - preset.ms).length - 1);
+    if (!ohlc.isPlaceholderData) widthKept.current = { key: yKey, n };
+    return n;
+  })();
+  const span = Math.min(zoomBars ?? frameN, Math.max(bars.length - 1, 1));
+  const endIdx = bars.length < 2 ? 0
+    : windowEnd == null ? bars.length - 1 : Math.min(bars.length - 1, Math.max(span, bufAxis.at(windowEnd)));
+  const loIdx = Math.max(0, endIdx - span);
+  const first0 = Math.floor(loIdx), last0 = Math.min(bars.length - 1, Math.ceil(endIdx));
+  const shownBars = useMemo(() => bars.slice(first0, last0 + 1), [bars, first0, last0]);
+  /** the timeframe ending where the view ends, for the change shown at the top */
+  const frameBars = useMemo(() => bars.slice(Math.max(0, Math.floor(endIdx - frameN)), last0 + 1), [bars, endIdx, frameN, last0]);
 
-  // a drag: zoomed in, the zoomed view moves inside the timeframe, the timeframe moving on only when it reaches an edge
-  const slideWindow = (dtMs: number) => {
-    if (bars.length < 2) return;
-    if (view && frameBars.length >= 2) {
-      const lo = Math.min(view.a, view.b), hi = Math.max(view.a, view.b), span = hi - lo;
-      const f0 = frameBars[0].t, f1 = frameBars[frameBars.length - 1].t;
-      if (lo + dtMs >= f0 && hi + dtMs <= f1) {
-        startTransition(() => setView({ a: lo + dtMs, b: hi + dtMs }));
-        return;
-      }
-      const over = dtMs > 0 ? hi + dtMs - f1 : lo + dtMs - f0;     // past the edge: the timeframe takes that much
-      const next = moveWindow(over);
-      startTransition(() => setView(over > 0 ? { a: next - span, b: next } : { a: next - preset.ms, b: next - preset.ms + span }));
-      return;
-    }
-    moveWindow(dtMs);
-  };
-
-  /** Slides the timeframe by ``dtMs`` within the prefetch buffer (fetching more near its edges); its new end */
-  const moveWindow = (dtMs: number) => {
+  /** Moves the view's end to ``end`` (bars of the buffer): at the latest bar it follows the live bars again. Near the
+   *  buffer's edges a recentred buffer is fetched. */
+  const endAt = (end: number, width: number) => {
+    const n = bars.length;
+    const next = Math.min(n - 1, Math.max(Math.min(width, n - 1), end));
+    const nextT = bufAxis.time(next);
+    setWindowEnd(next >= n - 1 - 1e-6 && bufferEndMs == null ? null : nextT);
+    const nearLeft = next - width <= frameN * 0.35;
+    const nearRight = bufferEndMs != null && next >= n - 1 - frameN * 0.1;
+    if (!nearLeft && !nearRight) return;
     const live = Date.now();
-    const buf0 = bars[0].t, buf1 = bars[bars.length - 1].t;
-    const cur = windowEnd ?? buf1;
-    const minEnd = buf0 + Math.min(preset.ms, buf1 - buf0);
-    const next = Math.min(live, buf1, Math.max(minEnd, cur + dtMs));
-    startTransition(() => setWindowEnd(next));
-
-    // Prefetch a recentered buffer before the visible window hits either edge.
-    const margin = preset.ms * 0.35;
-    const nearLeft = next - preset.ms <= buf0 + margin;
-    const nearRight = next >= buf1 - margin * 0.25;
-    if (!nearLeft && !nearRight) return next;
-    const bufEnd = Math.min(live, Math.round(next + preset.ms * 0.5));
+    const bufEnd = Math.min(live, Math.round(nextT + preset.ms * 0.5));
     const keyed = live - bufEnd < 60_000 ? null : bufEnd;
     window.clearTimeout(prefetchTimer.current);
     prefetchTimer.current = window.setTimeout(() => {
       setBufferEndMs((prev) => (prev === keyed ? prev : keyed));
     }, 160);
-    return next;
   };
-
-  /** Fixed-length timeframe slice inside the prefetch buffer (what pan keeps constant). */
-  const frameBars = useMemo(() => {
-    if (bars.length < 2) return bars;
-    const end = windowEnd ?? bars[bars.length - 1].t;
-    const start = end - preset.ms;
-    const slice = bars.filter((b) => b.t >= start && b.t <= end);
-    return slice.length >= 2 ? slice : bars;
-  }, [bars, windowEnd, preset.ms]);
-
-  const shownBars = useMemo(() => {
-    if (!view || frameBars.length < 2) return frameBars;
-    const lo = Math.min(view.a, view.b), hi = Math.max(view.a, view.b);
-    const zoomed = frameBars.filter((b) => b.t >= lo && b.t <= hi);
-    return zoomed.length >= 2 ? zoomed : frameBars;
-  }, [frameBars, view]);
+  const panBy = (by: number) => { if (bars.length >= 2) endAt(endIdx + by, span); };
+  /** A scroll: the view ``scale`` times narrower (4 bars at the least, the timeframe at the most), the bar ``frac`` of
+   *  the way across staying where it is */
+  const zoomBy = (scale: number, frac: number) => {
+    if (bars.length < 2) return;
+    const width = Math.min(frameN, Math.max(4, span / scale), bars.length - 1);
+    const pivot = loIdx + frac * span;
+    setZoomBars(width >= frameN - 1e-6 ? null : width);
+    endAt(pivot - frac * width + width, width);
+  };
 
   // Events cover the whole prefetch buffer so pan doesn't refetch on every drag frame.
   const bufferSpan = bars.length >= 2 ? { start: bars[0].t, end: bars[bars.length - 1].t } : null;
@@ -1159,10 +1137,10 @@ export function Finance() {
         <div ref={box} className="finance-chart">
           {shownBars.length >= 2 && width > 0 && height > 0 ? (
             <PriceChart
-              bars={shownBars} fullBars={frameBars} events={events} style={style === "candle" ? "candle" : "line"}
+              bars={shownBars} lo={loIdx - first0} hi={endIdx - first0} fullBars={bars} events={events} style={style === "candle" ? "candle" : "line"}
               tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
-              view={view} setView={setView} yView={yView} setYView={setYView} windowMs={view ? Math.abs(view.b - view.a) : preset.ms} onSlide={slideWindow}
+              yView={yView} setYView={setYView} onPan={panBy} onZoom={zoomBy}
               markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
               width={width} height={height} intraday={intraday} zone={zone}
             />

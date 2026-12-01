@@ -132,8 +132,11 @@ the parts they are built from.
   whatever grahas are chosen. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from
   the candles (8 to 48px): the chart's settings, the gear beside the % tool.
 - Scrolling zooms the time, and the zoom stays until it is zoomed back out (or another symbol or timeframe is chosen): a
-  click on the chart keeps it, as does Line or Candles, and a drag while zoomed in moves the zoomed view at its own pace,
-  the timeframe sliding on only when the view reaches its edge.
+  click on the chart keeps it, as does Line or Candles. Dragging and zooming go by bars, as the axis does: the view is a
+  number of bars wide (the timeframe's, counted once on the latest bars, or fewer zoomed in) and a drag moves it a part
+  of a bar at a time, once a frame, the bars under the pointer staying under it, at any timeframe; earlier bars are
+  fetched before the view reaches them, and their arriving never moves it. Dragged back to the latest bar, it follows
+  the live bars again.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.
