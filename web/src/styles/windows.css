@@ -2703,6 +2703,10 @@ main>.pane>.finance {
 .finance-aspect text {
   font: 700 11px var(--font);
   pointer-events: none;
+  paint-order: stroke;      /* over the grid on the candles, kept legible */
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .finance-aspect line {

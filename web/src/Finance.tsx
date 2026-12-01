@@ -53,13 +53,15 @@ const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [
 ];
 /** Drawn on the candles, not in a lane: the Moon's phases (while Mo is chosen too) and the eclipses (whatever grahas are) */
 const ON_CANDLES = new Set<string>(["phase", "eclipse"]);
-/** The lanes over the price (sign entries) and under it (retrogression, combustion, conjunctions and oppositions); the
- *  names short enough for the price axis's column */
+/** Drawn on the candles too, like the Moon's marks: a conjunction over its candle, an opposition under it */
+const isAspect = (e: FinanceEvent) => e.kind === "conjunction" || e.kind === "opposition";
+const ASPECT_H = 12;    // an aspect's icon and names, top to bottom
+/** The lanes over the price (sign entries) and under it (retrogression, combustion); the names short enough for the price
+ *  axis's column */
 const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind[] }[] = [
   { name: "Signs", top: true, rows: 9, kinds: ["ingress"] },
   { name: "Retro", top: false, rows: 9, kinds: ["station"] },
   { name: "Combust", top: false, rows: 9, kinds: ["combustion"] },
-  { name: "Aspects", top: false, rows: 9, kinds: ["conjunction", "opposition"] },
 ];
 /** The share of the chart's height the price keeps at least: the lanes take as many rows as they need until then */
 const PRICE_MIN = 0.4;
@@ -372,10 +374,6 @@ function PriceChart({
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
         return { e, x0, x1: Math.max(x1, x0 + 2), at: x0, widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
       }
-      if (e.kind !== "ingress") {     // an aspect's icon and names, centred on its moment (kept inside the right edge)
-        const w = aspectW(e), x0 = Math.min(x(e.t) - w / 2, right - w);
-        return { e, x0, x1: x0, at: x(e.t), widths: [w] };
-      }
       return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true, zone)), partsW(flagParts(e, false, zone))] };
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * (1 - PRICE_MIN) - AXIS - TOP));
@@ -419,7 +417,9 @@ function PriceChart({
   // the price fitted to the bars whose middle is in view (a bar half in at an edge doesn't rescale it)
   const fitted = bars.filter((_, i) => i >= from - 0.5 && i <= to + 0.5);
   const lo = Math.min(...fitted.map((b) => b.l ?? b.c)), hi = Math.max(...fitted.map((b) => b.h ?? b.c));
-  const room = marks.length ? markGap + 2 * (markR + 2) + 2 : 0;     // the fitted price leaves room for the marks
+  // the fitted price leaves room for the marks: a Moon's, and an aspect's beyond it
+  const aspectsOn = inView.some(isAspect);
+  const room = marks.length || aspectsOn ? markGap + (marks.length ? 2 * (markR + 2) + 2 : 0) + (aspectsOn ? ASPECT_H + 4 : 0) : 0;
   const pad = Math.max((hi - lo) * 0.06, (room * (hi - lo)) / Math.max(plotH - 2 * room, 1)) || hi * 0.02 || 1;
   const auto0 = lo - pad, auto1 = hi + pad;
   const y0 = yView ? yView.mid - yView.half : auto0, y1 = yView ? yView.mid + yView.half : auto1;
@@ -439,15 +439,49 @@ function PriceChart({
   // a mark over its candle, markGap clear of the highest high around it (under the lowest low for the marks below): its
   // candle, two either side, and any more that crowd in under the mark when zoomed out. Placed by price, so it moves and
   // stretches with the price
-  const markY = (m: { i: number; bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
-    const r = m.e.kind === "eclipse" ? markR + 2 : markR, x = xAt(m.bar.t);
-    const near = (k: number) => Math.abs(k - m.i) <= 2 || Math.abs(xAt(bars[k].t) - x) <= r + candleW / 2 + 4;
-    const value = (b: FinanceBar) => (style === "line" ? b.c : m.above ? b.h ?? b.c : b.l ?? b.c);
-    let edge = value(m.bar);
-    for (let k = m.i - 1; k >= 0 && near(k); k--) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
-    for (let k = m.i + 1; k < bars.length && near(k); k++) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
-    return m.above ? yAt(edge) - markGap - r : yAt(edge) + markGap + r;
+  // (``half``: the mark's half width)
+  const edgeY = (i: number, above: boolean, half: number) => {
+    const x = xAt(bars[i].t);
+    const near = (k: number) => Math.abs(k - i) <= 2 || Math.abs(xAt(bars[k].t) - x) <= half + candleW / 2 + 4;
+    const value = (b: FinanceBar) => (style === "line" ? b.c : above ? b.h ?? b.c : b.l ?? b.c);
+    let edge = value(bars[i]);
+    for (let k = i - 1; k >= 0 && near(k); k--) edge = above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
+    for (let k = i + 1; k < bars.length && near(k); k++) edge = above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
+    return yAt(edge);
   };
+  const markY = (m: { i: number; bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
+    const r = m.e.kind === "eclipse" ? markR + 2 : markR;
+    return m.above ? edgeY(m.i, true, r) - markGap - r : edgeY(m.i, false, r) + markGap + r;
+  };
+
+  // the conjunctions over their candles and the oppositions under them, markGap clear of the price around them as the
+  // Moon's marks are, and moved out past a Moon's mark or another aspect they would touch
+  const aspects = (() => {
+    const taken = marks.map((m) => {
+      const r = m.e.kind === "eclipse" ? markR + 2 : markR, x = xAt(m.bar.t), y = markY(m);
+      return { x0: x - r, x1: x + r, y0: y - r, y1: y + r, above: m.above };
+    });
+    const out: { e: FinanceEvent; x: number; y: number; w: number; above: boolean }[] = [];
+    const h = ASPECT_H / 2;
+    for (const e of inView) {
+      if (!isAspect(e)) continue;
+      const i = barAt(bars, e.t, intraday);
+      if (i < 0) continue;
+      const above = e.kind === "conjunction", x = xAt(bars[i].t), w = aspectW(e);
+      let y = above ? edgeY(i, true, w / 2) - markGap - h : edgeY(i, false, w / 2) + markGap + h;
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const o of taken) {
+          if (o.above !== above || o.x0 >= x + w / 2 + 2 || o.x1 <= x - w / 2 - 2 || o.y0 >= y + h + 2 || o.y1 <= y - h - 2) continue;
+          y = above ? o.y0 - 2 - h : o.y1 + 2 + h;
+          moved = true;
+        }
+      }
+      taken.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y + h, above });
+      out.push({ e, x, y, w, above });
+    }
+    return out;
+  })();
 
   // what the pointer can land on: each flag, band and dot, and each Moon mark
   const hits: { x0: number; x1: number; y0: number; y1: number; hit: Hit }[] = [];
@@ -464,6 +498,10 @@ function PriceChart({
     const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
     const r = markR + 4;
     hits.push({ x0: x - r, x1: x + r, y0: my - r, y1: my + r, hit: { e: m.e, x, y: my + (up ? -r - 2 : r + 2), above: up } });
+  });
+  aspects.forEach((a) => {
+    const up = a.above ? a.y > 90 : a.y > height - 90, h = ASPECT_H / 2 + 2;
+    hits.push({ x0: a.x - a.w / 2, x1: a.x + a.w / 2, y0: a.y - h, y1: a.y + h, hit: { e: a.e, x: a.x, y: a.y + (up ? -h : h), above: up } });
   });
 
   const point = (clientX: number, clientY: number, el: Element) => {
@@ -732,9 +770,33 @@ function PriceChart({
             })();
           })}
 
+          {aspects.map(({ e, x: cx, y: cy }) => {
+            const [a, b] = e.bodies.map(grahaStyle), on = hot === e;
+            const names = (
+              <>
+                <text x={cx - ASPECT_W / 2 - ASPECT_GAP} y={cy} dy=".35em" textAnchor="end" style={{ fill: a.color }}>{a.abbr}</text>
+                <text x={cx + ASPECT_W / 2 + ASPECT_GAP} y={cy} dy=".35em" style={{ fill: b.color }}>{b.abbr}</text>
+              </>
+            );
+            return e.kind === "conjunction" ? (
+              <g key={`a${e.t}-${e.bodies.join()}`} className={`finance-aspect${on ? " hot" : ""}`}>
+                <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a.color }} />
+                <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b.color }} />
+                {names}
+              </g>
+            ) : (
+              <g key={`a${e.t}-${e.bodies.join()}`} className={`finance-aspect opposition${on ? " hot" : ""}`}>
+                <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
+                <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a.color }} />
+                <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b.color }} />
+                {names}
+              </g>
+            );
+          })}
+
           </g>
 
-          {/* the lanes: sign flags, retrogression and combustion bands, the aspects' icons */}
+          {/* the lanes: sign flags, retrogression and combustion bands */}
           {lanes.packed.map((placed, i) => placed.map((p, k) => {
             const e = p.item.e, c = isPeriod(e) ? bandColor(e) : eventColor(e, grahas), on = hot === e;
             const vars = { "--ev": c } as React.CSSProperties;
@@ -756,30 +818,6 @@ function PriceChart({
                   {openL && <polygon className="open" points={`${bx0 + 1},${ry + ROW / 2} ${bx0 + 5},${ry + 5} ${bx0 + 5},${ry + ROW - 5}`} />}
                   {openR && <polygon className="open" points={`${bx1 - 1},${ry + ROW / 2} ${bx1 - 5},${ry + 5} ${bx1 - 5},${ry + ROW - 5}`} />}
                   {p.fit === 0 && <text className={p.side === "in" ? "inside" : undefined} x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
-                </g>
-              );
-            }
-            if (e.kind !== "ingress") {
-              const cx = (p.from + p.to) / 2, cy = ry + ROW / 2;
-              const [a, b] = e.bodies.map(grahaStyle);
-              const names = (
-                <>
-                  <text x={cx - ASPECT_W / 2 - ASPECT_GAP} y={cy} dy=".35em" textAnchor="end" style={{ fill: a.color }}>{a.abbr}</text>
-                  <text x={cx + ASPECT_W / 2 + ASPECT_GAP} y={cy} dy=".35em" style={{ fill: b.color }}>{b.abbr}</text>
-                </>
-              );
-              return e.kind === "conjunction" ? (
-                <g key={`a${i}-${k}`} className={`finance-aspect${on ? " hot" : ""}`}>
-                  <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a.color }} />
-                  <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b.color }} />
-                  {names}
-                </g>
-              ) : (
-                <g key={`a${i}-${k}`} className={`finance-aspect opposition${on ? " hot" : ""}`}>
-                  <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
-                  <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a.color }} />
-                  <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b.color }} />
-                  {names}
                 </g>
               );
             }

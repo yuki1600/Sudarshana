@@ -108,7 +108,9 @@ the parts they are built from.
   while the pointer is over it, and a click keeps it open. Every time on the chart (ticks, flags, hovers) follows the
   zone picked.
 - The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
-  Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
+  Combust), the date ticks last, so the two periods sit together. Conjunctions and oppositions are no lane: they sit on
+  the candles as the Moon's marks do, a conjunction over its candle and an opposition under it, the same gap clear of the
+  price around them, moved out past a Moon's mark or another aspect they would touch. Each lane is
   drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column
   (short enough for it), Retro in its bands' red and the rest in ink; the Events drop-down names them in full (Retrogression, Combustion), in the order they are drawn.
 - A sign entry is a flag, a pill with no stem: the graha's abbreviation in its colour, then `→ Vi`, then the date and time
