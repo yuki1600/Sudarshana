@@ -24,8 +24,6 @@ const YAHOO_KEEPS: Record<string, { ms: number; tip: string }> = {
   "15m": { ms: 59 * 86_400_000, tip: "Yahoo keeps 15-minute bars for the last 60 days" },
   "60m": { ms: 729 * 86_400_000, tip: "Yahoo keeps hourly bars for the last two years" },
 };
-/** How long the scrolling must pause, at a timeframe's full width, before a zoom out goes on to the next timeframe up */
-const ZOOM_PAUSE_MS = 500;
 /** How many timeframe-lengths to prefetch so pan slides locally without waiting on the network. */
 const PAN_BUFFER = 3;
 /** Distinct finance colours + stroke patterns (Rahu/Ketu share a tint elsewhere in the app). */
@@ -1036,19 +1034,21 @@ export function Finance() {
   const { width, height } = size;
 
   useEffect(() => { setDraft(symbol); }, [symbol]);
-  /** The moment in the middle of the view when another timeframe was picked away from the latest bars: the new timeframe
-   *  opens centred on it */
-  const centerOn = useRef<number | null>(null);
+  /** Where the view goes once the next timeframe's bars come: centred on ``center`` (null: ending at the latest bar),
+   *  ``spanMs`` wide (null: the timeframe's width). Null: a fresh view at the latest bars. */
+  const pending = useRef<{ center: number | null; spanMs: number | null } | null>(null);
   /** bumped by a date picked, so the view centres on it even when no new bars are needed */
   const [goSeq, setGoSeq] = useState(0);
-  /** Opens the view on ``centerOn`` at ``ms`` (a timeframe's span) wide, fetching the bars around it; none: the latest bars */
+  /** Opens the view on ``pending``, fetching the bars around it (``ms``: the timeframe's span); a zoom handing over to
+   *  another timeframe keeps the view as it was until the new bars come */
   const openOn = (ms: number) => {
-    setSelection(null); setHoverBar(null); setZoomBars(null);
-    const c = centerOn.current;
-    if (c == null) { setBufferEndMs(null); setWindowEnd(null); return; }
-    const live = Date.now(), bufEnd = Math.min(live, Math.round(c + ms));
+    setSelection(null); setHoverBar(null);
+    const p = pending.current;
+    if (!p?.spanMs) setZoomBars(null);
+    if (p?.center == null) { setBufferEndMs(null); setWindowEnd(null); return; }
+    const live = Date.now(), bufEnd = Math.min(live, Math.round(p.center + ms));
     setBufferEndMs(live - bufEnd < 60_000 ? null : bufEnd);
-    setWindowEnd(Math.min(live, c + ms / 2));     // near enough until its bars come, then centred on them
+    setWindowEnd(Math.min(live, p.center + (p.spanMs ?? ms) / 2));     // near enough until its bars come, then exact
   };
   useEffect(() => openOn(preset.ms), [symbol, rangeId]);     // a new symbol starts afresh at the latest bars, a timeframe where the view was; Line or Candles keeps the zoom
 
@@ -1106,12 +1106,19 @@ export function Finance() {
       setBufferEndMs((prev) => (prev === keyed ? prev : keyed));
     }, 160);
   };
-  // the new timeframe's bars come: the view centred on the moment it was centred on, the timeframe's width
+  // the new timeframe's bars come: the view centred where it was asked, as wide in time as asked (the timeframe's width
+  // at the most), or ending at the latest bar
   useEffect(() => {
-    const c = centerOn.current;
-    if (c == null || ohlc.isPlaceholderData || ohlc.data?.interval !== preset.interval || bars.length < 2) return;
-    centerOn.current = null;
-    const n = bars.length, end = Math.min(n - 1, Math.max(span, bufAxis.at(c) + span / 2));
+    const p = pending.current;
+    if (p == null || ohlc.isPlaceholderData || ohlc.data?.interval !== preset.interval || bars.length < 2) return;
+    pending.current = null;
+    const n = bars.length, full = Math.min(frameN, n - 1), last = bars[n - 1].t;
+    const lo = p.spanMs == null ? null : bufAxis.at(p.center == null ? last - p.spanMs : p.center - p.spanMs / 2);
+    const hi = p.spanMs == null ? null : p.center == null ? n - 1 : bufAxis.at(p.center + p.spanMs / 2);
+    const width = lo == null || hi == null ? full : Math.min(full, Math.max(4, hi - lo));
+    setZoomBars(width >= frameN - 1e-6 ? null : width);
+    if (p.center == null) { setWindowEnd(null); return; }
+    const end = Math.min(n - 1, Math.max(width, bufAxis.at(p.center) + width / 2));
     setWindowEnd(end >= n - 1 - 1e-6 && bufferEndMs == null ? null : bufAxis.time(end));
   }, [bars, ohlc.isPlaceholderData, goSeq]);
   /** The moment in the middle of the view, away from the latest bars; null at them */
@@ -1122,7 +1129,7 @@ export function Finance() {
   /** Another timeframe: away from the latest bars, it opens on the middle of the view */
   const pickRange = (id: string) => {
     if (id === preset.id) return;
-    centerOn.current = viewMid;
+    pending.current = viewMid == null ? null : { center: viewMid, spanMs: null };
     setRangeId(id);
   };
   /** A date picked (yyyy-mm-dd): the view centred on its noon by the chart's clock, in this timeframe if it has bars
@@ -1131,7 +1138,7 @@ export function Finance() {
     const [y, m, d] = value.split("-").map(Number);
     if (!y || !m || !d) return;
     const t = Math.min(Date.now(), fromClock(Date.UTC(y, m - 1, d, 12), zone));
-    centerOn.current = t;
+    pending.current = { center: t, spanMs: null };
     const r = keeps(preset, t) ? preset : RANGES.find((x) => keeps(x, t)) ?? preset;
     if (r.id !== preset.id) { setRangeId(r.id); return; }
     openOn(preset.ms);
@@ -1145,26 +1152,41 @@ export function Finance() {
   /** Back to the latest bars, live, at the timeframe's width */
   const toLatest = () => { setSelection(null); setZoomBars(null); setBufferEndMs(null); setWindowEnd(null); };
   const away = windowEnd != null || bufferEndMs != null;
-  const panBy = (by: number) => { if (bars.length >= 2) endAt(endIdx + by, span); };
-  /** The last moment a zoom out pressed on the timeframe's full width (null: it isn't there): the scroll stops there, and
-   *  a zoom out after a pause in the scrolling goes on to the next timeframe up */
-  const atWall = useRef<number | null>(null);
-  useEffect(() => { atWall.current = null; }, [symbol, rangeId]);
-  /** A scroll: the view ``scale`` times narrower (4 bars at the least, the timeframe at the most), the bar ``frac`` of
-   *  the way across staying where it is */
+  /** Hands the view over to timeframe ``r``, showing [t0, t1] (ending at the latest bar when ``live``), the view kept as
+   *  it is until its bars come */
+  const handOver = (r: (typeof RANGES)[number], t0: number, t1: number, live: boolean) => {
+    pending.current = { center: live ? null : (t0 + t1) / 2, spanMs: t1 - t0 };
+    setZoomBars(span);
+    setRangeId(r.id);
+  };
+  const above = (t: number) => RANGES.slice(RANGES.indexOf(preset) + 1).find((r) => keeps(r, t));
+  /** A drag: the view ``by`` bars later; dragged back past the earliest bars Yahoo keeps for this timeframe, it goes on
+   *  in the next timeframe up that has bars there */
+  const panBy = (by: number) => {
+    if (bars.length < 2 || pending.current) return;
+    const kept = YAHOO_KEEPS[preset.interval];
+    if (by < 0 && kept && ohlc.data?.source === "yahoo" && loIdx <= 0.01 && bars[0].t <= Date.now() - kept.ms + 5 * DAY) {
+      const t0 = bufAxis.time(loIdx), t1 = bufAxis.time(endIdx), up = above(t0 - DAY);
+      if (up) { handOver(up, t0, t1, false); return; }
+    }
+    endAt(endIdx + by, span);
+  };
+  /** A scroll: the view ``scale`` times narrower, the bar ``frac`` of the way across staying where it is. Past the
+   *  timeframe's width it goes on in the next timeframe up; narrower than the next one down's span, in that one (when
+   *  Yahoo has its bars there); 4 bars at the least on the finest */
   const zoomBy = (scale: number, frac: number) => {
-    if (bars.length < 2) return;
-    const now = performance.now(), full = span >= Math.min(frameN, bars.length - 1) - 1e-6;
-    if (scale >= 1 || !full) atWall.current = null;
-    else if (atWall.current == null || now - atWall.current < ZOOM_PAUSE_MS) { atWall.current = now; return; }
-    else {
-      atWall.current = null;
-      const up = RANGES.slice(RANGES.indexOf(preset) + 1).find((r) => keeps(r, viewMid));
-      if (up) pickRange(up.id);
-      return;
+    if (bars.length < 2 || pending.current) return;     // a timeframe on its way: the scroll waits for its bars
+    const t0 = bufAxis.time(loIdx), t1 = bufAxis.time(endIdx), spanMs = (t1 - t0) / scale;
+    const at = t0 + frac * (t1 - t0), from = at - frac * spanMs, mid = from + spanMs / 2;
+    if (scale < 1 && span / scale > Math.min(frameN, bars.length - 1) + 1e-6) {
+      const up = above(mid);
+      if (up) { handOver(up, from, from + spanMs, windowEnd == null); return; }
+    }
+    if (scale > 1) {
+      const down = RANGES.slice(0, RANGES.indexOf(preset)).reverse().find((r) => keeps(r, mid));
+      if (down && spanMs <= down.ms) { handOver(down, from, from + spanMs, false); return; }
     }
     const width = Math.min(frameN, Math.max(4, span / scale), bars.length - 1);
-    if (scale < 1 && width >= Math.min(frameN, bars.length - 1) - 1e-6) atWall.current = now;     // reached it: held there
     const pivot = loIdx + frac * span;
     setZoomBars(width >= frameN - 1e-6 ? null : width);
     endAt(pivot - frac * width + width, width);

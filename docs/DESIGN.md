@@ -139,8 +139,11 @@ the parts they are built from.
   click on the chart keeps it, as does Line or Candles. Dragging and zooming go by bars, as the axis does: the view is a
   number of bars wide (the timeframe's, counted once on the latest bars, or fewer zoomed in) and a drag moves it a part
   of a bar at a time, once a frame, the bars under the pointer staying under it, at any timeframe; earlier bars are
-  fetched before the view reaches them, and their arriving never moves it. Zooming out stops at the timeframe's full width; once the
-  scrolling has paused there (half a second), a zoom out goes on to the next timeframe up, centred where the view was. Dragged back to the latest bar, it follows
+  fetched before the view reaches them, and their arriving never moves it. The timeframes run into each other: zoomed out past
+  one's full width the view goes on in the next one up, showing the same stretch of time; zoomed in narrower than the next
+  one down's span (a day for H, a week for D, a month for W, then 3M and 6M), it goes on in that one when Yahoo has its bars
+  there; on the finest it can, 4 bars at the least. Dragged back past the earliest intraday bars Yahoo keeps, it goes on in
+  the next timeframe up that has bars there. The view stays as it is while the next timeframe's bars come. Dragged back to the latest bar, it follows
   the live bars again. Picking another timeframe while away from the latest bars (dragged back or zoomed) keeps the place:
   the new timeframe opens centred on the moment in the middle of the view, at its own width (a new symbol starts at the
   latest bars). While away, a round arrow sits at the bottom right of the price (on the chart, not the price axis): a
