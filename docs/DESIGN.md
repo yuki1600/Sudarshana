@@ -96,12 +96,14 @@ the parts they are built from.
 
 ## Finance chart
 
-- The chart uses its whole height: lanes over the price (Signs, then Combust next to it), the price, and lanes under it
-  (Retro next to it, then Aspects: conjunctions and oppositions), the date ticks last. Each lane is drawn only while its
-  kind is on and has something in view, its name small and uppercase in the price axis's column.
+- The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
+  Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
+  drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column
+  (short enough for it); the chips name them in full (Retrogression, Combustion), in the order they are drawn.
 - A sign entry is a flag, a pill with no stem: the graha's abbreviation in its colour, then `→ Vi`, then the date and time
-  muted (`17 Sep 07:42`). A conjunction or opposition is an icon, no text: its two grahas as dots in their colours,
-  overlapping for a conjunction, apart on a line for an opposition; what it is, where and when on hover. A period is a
+  muted (`17 Sep 07:42`). A conjunction or opposition is an icon with its grahas' names, `Ju ●● Sa`: the two grahas as
+  dots in their colours, overlapping for a conjunction, apart on a line for an opposition, each one's abbreviation in its
+  colour on its side, the icon centred on the moment; where and when on hover. A period is a
   solid band, retrogression red and combustion black, labelled with its graha's abbreviation only, the lane naming the
   event; a notch at an end that runs past the view. Anything that would touch goes to the next row (row 1 nearest the
   price); a flag drops its time before it gives up its label, and what still has no room is a dot (a thin line for a

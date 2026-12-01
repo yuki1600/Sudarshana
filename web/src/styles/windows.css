@@ -2639,6 +2639,11 @@ main>.pane>.finance {
   stroke-width: 1.25;
 }
 
+.finance-aspect text {
+  font: 700 11px var(--font);
+  pointer-events: none;
+}
+
 .finance-aspect line {
   stroke: var(--muted);
   stroke-width: 1.5;

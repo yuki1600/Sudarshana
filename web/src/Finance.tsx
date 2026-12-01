@@ -36,20 +36,21 @@ const GRAHAS: { id: string; abbr: string; color: string; dash: string }[] = [
 ];
 const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [     // in the order they are drawn, top to bottom
   { id: "ingress", label: "Sign entry" },
-  { id: "combustion", label: "Combustion" },
   { id: "phase", label: "Moon phases" },
   { id: "eclipse", label: "Eclipse" },
-  { id: "station", label: "Retrograde" },
+  { id: "station", label: "Retrogression" },
+  { id: "combustion", label: "Combustion" },
   { id: "conjunction", label: "Conjunction" },
   { id: "opposition", label: "Opposition" },
 ];
 /** Drawn on the candles, not in a lane: the Moon's phases (while Mo is chosen too) and the eclipses (whatever grahas are) */
 const ON_CANDLES = new Set<string>(["phase", "eclipse"]);
-/** The lanes over the price (sign entries, combustion) and under it (retrogression, conjunctions and oppositions) */
+/** The lanes over the price (sign entries) and under it (retrogression, combustion, conjunctions and oppositions); the
+ *  names short enough for the price axis's column */
 const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind[] }[] = [
   { name: "Signs", top: true, rows: 3, kinds: ["ingress"] },
-  { name: "Combust", top: true, rows: 2, kinds: ["combustion"] },
   { name: "Retro", top: false, rows: 3, kinds: ["station"] },
+  { name: "Combust", top: false, rows: 2, kinds: ["combustion"] },
   { name: "Aspects", top: false, rows: 3, kinds: ["conjunction", "opposition"] },
 ];
 const TOP = 4;          // above the top lanes
@@ -231,14 +232,19 @@ function flagParts(e: FinanceEvent, full: boolean): Part[] {
 }
 
 /** A conjunction's or opposition's icon, ASPECT_W wide: its two grahas as dots in their colours, overlapping for a
- *  conjunction, apart on a line for an opposition; what it is and when on hover */
+ *  conjunction, apart on a line for an opposition, each graha's abbreviation in its colour on its side (the icon centred
+ *  on the moment); what it is, where and when on hover */
 const ASPECT_W = 20;
+const ASPECT_GAP = 3;     // between the icon and a name
+const aspectSide = (e: FinanceEvent) => Math.max(...e.bodies.slice(0, 2).map((b) => textW(grahaStyle(b).abbr, true)));
+const aspectW = (e: FinanceEvent) => ASPECT_W + 2 * (aspectSide(e) + ASPECT_GAP);
 
 /** A period's band colour: retrogression red, combustion black */
 const bandColor = (e: FinanceEvent) => (e.kind === "station" ? "var(--weak)" : "var(--ink)");
 const partsW = (parts: Part[]) => parts.reduce((w, p) => w + textW(p.text, !!p.color), 0) + 2 * FLAG_PAD + 2;
 
-interface LaneEvent extends LaneItem { e: FinanceEvent }
+/** ``at``: a moment's x, where its dot goes when it has no room (an aspect's item starts left of it) */
+interface LaneEvent extends LaneItem { e: FinanceEvent; at: number }
 /** A hovered event and where its callout goes */
 interface Hit { e: FinanceEvent; x: number; y: number; above: boolean }
 /** The price scale set by hand: its middle and half its height, in price; null fits the price in view */
@@ -302,13 +308,13 @@ function PriceChart({
     const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
       if (isPeriod(e)) {
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
-        return { e, x0, x1: Math.max(x1, x0 + 2), widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
+        return { e, x0, x1: Math.max(x1, x0 + 2), at: x0, widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
       }
-      if (e.kind !== "ingress") {     // an aspect's icon, centred on its moment (kept inside the right edge)
-        const x0 = Math.min(x(e.t) - ASPECT_W / 2, right - ASPECT_W);
-        return { e, x0, x1: x0, widths: [ASPECT_W] };
+      if (e.kind !== "ingress") {     // an aspect's icon and names, centred on its moment (kept inside the right edge)
+        const w = aspectW(e), x0 = Math.min(x(e.t) - w / 2, right - w);
+        return { e, x0, x1: x0, at: x(e.t), widths: [w] };
       }
-      return { e, x0: x(e.t), x1: x(e.t), widths: [partsW(flagParts(e, true)), partsW(flagParts(e, false))] };
+      return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true)), partsW(flagParts(e, false))] };
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
     return { packed, heights };
@@ -387,8 +393,8 @@ function PriceChart({
     const top = LANES[i].top;
     const yy = p.fit < 0 ? dotsY(i) - DOTS / 2 : rowTop(i, p.row);
     const h = p.fit < 0 ? DOTS : ROW;
-    const x = isPeriod(p.item.e) ? (Math.max(left, p.item.x0) + Math.min(right, p.item.x1)) / 2 : p.item.x0;
-    const [x0, x1] = p.fit < 0 ? (isPeriod(p.item.e) ? [p.item.x0, p.item.x1] : [p.item.x0 - 4, p.item.x0 + 4]) : [p.from, p.to];
+    const x = isPeriod(p.item.e) ? (Math.max(left, p.item.x0) + Math.min(right, p.item.x1)) / 2 : p.item.at;
+    const [x0, x1] = p.fit < 0 ? (isPeriod(p.item.e) ? [p.item.x0, p.item.x1] : [p.item.at - 4, p.item.at + 4]) : [p.from, p.to];
     hits.push({ x0: x0 - 2, x1: x1 + 2, y0: yy, y1: yy + h, hit: { e: p.item.e, x, y: top ? padT : baseY, above: !top } });
   }));
   marks.forEach((m) => {
@@ -656,7 +662,7 @@ function PriceChart({
               const cy = dotsY(i);
               return isPeriod(e)
                 ? <line key={`d${i}-${k}`} className={`finance-dot-span${on ? " hot" : ""}`} style={vars} x1={p.item.x0} x2={p.item.x1} y1={cy} y2={cy} />
-                : <circle key={`d${i}-${k}`} className={`finance-dot${on ? " hot" : ""}`} style={vars} cx={p.item.x0} cy={cy} r={2.5} />;
+                : <circle key={`d${i}-${k}`} className={`finance-dot${on ? " hot" : ""}`} style={vars} cx={p.item.at} cy={cy} r={2.5} />;
             }
             const ry = rowTop(i, p.row);
             if (isPeriod(e)) {
@@ -674,18 +680,26 @@ function PriceChart({
               );
             }
             if (e.kind !== "ingress") {
-              const cx = p.from + ASPECT_W / 2, cy = ry + ROW / 2;
-              const [a, b] = e.bodies.map((g) => grahaStyle(g).color);
+              const cx = (p.from + p.to) / 2, cy = ry + ROW / 2;
+              const [a, b] = e.bodies.map(grahaStyle);
+              const names = (
+                <>
+                  <text x={cx - ASPECT_W / 2 - ASPECT_GAP} y={cy} dy=".35em" textAnchor="end" style={{ fill: a.color }}>{a.abbr}</text>
+                  <text x={cx + ASPECT_W / 2 + ASPECT_GAP} y={cy} dy=".35em" style={{ fill: b.color }}>{b.abbr}</text>
+                </>
+              );
               return e.kind === "conjunction" ? (
                 <g key={`a${i}-${k}`} className={`finance-aspect${on ? " hot" : ""}`}>
-                  <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a }} />
-                  <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b }} />
+                  <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a.color }} />
+                  <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b.color }} />
+                  {names}
                 </g>
               ) : (
                 <g key={`a${i}-${k}`} className={`finance-aspect opposition${on ? " hot" : ""}`}>
                   <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
-                  <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a }} />
-                  <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b }} />
+                  <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a.color }} />
+                  <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b.color }} />
+                  {names}
                 </g>
               );
             }
