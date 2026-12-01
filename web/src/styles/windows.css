@@ -2714,17 +2714,24 @@ main>.pane>.finance {
   fill-opacity: .1;
 }
 
-/* the Moon's marks on the candles: the tithi above hollow, the one below filled; an eclipse ringed in gold */
-.finance-moon.above {
-  fill: var(--panel);
-  stroke: var(--ink);
-  stroke-width: 2;
+/* the Moon's marks on the candles, each lit as far as its tithi has come (Purnima white, Amavasya black); an eclipse
+   ringed in gold */
+.finance-moon .dark {
+  fill: #000;
 }
 
-.finance-moon.below {
-  fill: var(--ink);
-  stroke: var(--panel);
-  stroke-width: 1;
+.finance-moon .lit {
+  fill: #fff;
+}
+
+.finance-moon .rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.finance-moon.phase.hot .rim {
+  stroke-width: 2.5;
 }
 
 .finance-moon.eclipse circle {
@@ -2733,15 +2740,15 @@ main>.pane>.finance {
 }
 
 .finance-moon.eclipse.above circle {
-  fill: var(--panel);
+  fill: #fff;
 }
 
 .finance-moon.eclipse.below circle {
-  fill: var(--ink);
+  fill: #000;
 }
 
 .finance-moon.eclipse circle.core {
-  fill: var(--ink);
+  fill: #000;
   stroke: none;
 }
 

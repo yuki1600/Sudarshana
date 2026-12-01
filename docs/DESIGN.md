@@ -104,12 +104,14 @@ the parts they are built from.
   graha's colour labelled with its abbreviation only, the lane naming the event; a triangle at an end that runs past the
   view. Flags and bands that would touch go to the next row (row 1 nearest the price); a flag drops its time before it
   gives up its label, and what still has no room is a dot (a thin line for a period), hoverable all the same.
-- The Moon's marks sit straight over their candle, 16px (by default) clear of the highest high around it (the candle, two either side,
-  more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and never touch a
-  candle: the tithi chosen for above (Purnima by default) a hollow circle; the one for below (Amavasya) a filled circle
-  under the lowest low around it; an eclipse in place of its Full or New Moon's mark, ringed in gold.
-  Which tithis, the marks' size (Small, Medium, Large) and their distance from the candles (8 to 48px): the chart's
-  settings, a gear beside the % tool and the same panel from the gear beside the Moon phases chip.
+- The Moon's marks sit straight over their candle, 16px (by default) clear of the highest high around it (the candle, two
+  either side, more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and
+  never touch a candle; the tithi chosen for above (Purnima by default) over the candles, the one for below (Amavasya)
+  under the lowest low around it. Each is a small Moon lit as far as its tithi has come, a fifteenth a tithi: white lit
+  part, black dark part, the lit side on the right through the bright half and on the left through the dark (Purnima all
+  white, Amavasya all black); the hover gives the % lit. An eclipse goes in place of its Full or New Moon's mark, ringed
+  in gold. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from the candles (8 to
+  48px): the chart's settings, a gear beside the % tool and the same panel from the gear beside the Moon phases chip.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.

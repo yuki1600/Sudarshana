@@ -56,7 +56,7 @@ const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
 /** The Moon marks' sizes (a phase's radius; an eclipse's is 2px more) and distances from the candles around them, in the
  *  chart's settings */
-const MARK_SIZES: [string, string][] = [["5", "Small"], ["7", "Medium"], ["9", "Large"]];
+const MARK_SIZES: [string, string][] = [["7", "Small"], ["9", "Medium"], ["12", "Large"]];
 const MARK_GAPS = ["8", "16", "24", "32", "48"];
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
@@ -173,6 +173,18 @@ function eventAbbr(e: FinanceEvent, grahas: Set<string>) {
 
 const isPeriod = (e: FinanceEvent) => e.t_end != null;
 
+/** How much of the Moon a tithi's mark shows lit: a fifteenth more each tithi of the bright half (Purnima all of it), a
+ *  fifteenth less each of the dark half (Amavasya none) */
+const litShare = (n: number) => (n <= 15 ? n : 30 - n) / 15;
+
+/** The lit part of a Moon drawn at (x, y), radius r, ``share`` of its disc lit: the lit limb a half circle (on the right
+ *  while waxing, the left while waning) closed by the terminator, a half ellipse whose width gives the share */
+function litPath(x: number, y: number, r: number, share: number, waxing: boolean) {
+  const c = 1 - 2 * share, rx = r * Math.abs(c);
+  const limb = waxing ? 1 : 0, term = waxing === c > 0 ? 0 : 1;
+  return `M${x},${y - r} A${r},${r} 0 0 ${limb} ${x},${y + r} A${rx},${r} 0 0 ${term} ${x},${y - r} Z`;
+}
+
 /** What a hover says of an event: its title and lines, every moment with its date, time and zone */
 function describe(e: FinanceEvent): { title: string; lines: string[] } {
   const at = (ms: number) => `${fullWhen(ms)} ${zoneAt(ms)}`.trim();
@@ -189,7 +201,8 @@ function describe(e: FinanceEvent): { title: string; lines: string[] } {
   }
   if (e.kind === "phase") {
     const name = tithiName(e.tithi ?? 15);
-    return { title: e.label, lines: [`${name} ends ${at(e.t)}`, ...(e.t_start != null ? [`began ${fullWhen(e.t_start)}`] : [])] };
+    return { title: e.label, lines: [`${name} ends ${at(e.t)}`, ...(e.t_start != null ? [`began ${fullWhen(e.t_start)}`] : []),
+      `the Moon ${Math.round(litShare(e.tithi ?? 15) * 100)}% lit`] };
   }
   if (e.kind === "conjunction" || e.kind === "opposition") {
     return { title: e.detail || e.label, lines: [at(e.t), ...(e.sign ? [`in ${signName(e.sign)} ${Math.floor(e.deg ?? 0)}°`] : [])] };
@@ -614,9 +627,17 @@ function PriceChart({
                 <circle cx={x} cy={my} r={markR + 2} />
                 {m.above && <circle className="core" cx={x} cy={my} r={(markR + 2) * 0.4} />}
               </g>
-            ) : (
-              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={markR} />
-            );
+            ) : (() => {
+              const n = m.e.tithi ?? 15, share = litShare(n);
+              return (
+                <g key={`${m.e.t}-${m.above}`} className={`finance-moon phase${on ? " hot" : ""}`}>
+                  <circle className="dark" cx={x} cy={my} r={markR} />
+                  {share >= 1 ? <circle className="lit" cx={x} cy={my} r={markR} />
+                    : share > 0 && <path className="lit" d={litPath(x, my, markR, share, n < 15)} />}
+                  <circle className="rim" cx={x} cy={my} r={markR} />
+                </g>
+              );
+            })();
           })}
 
           </g>
@@ -711,7 +732,7 @@ function ChartSettings({ openKey, down, className }: { openKey: string; down?: b
   const [open, setOpen] = useKept<boolean>(openKey, false);
   const [above, setAbove] = useSaved<string>("financeTithiAbove", "15");
   const [below, setBelow] = useSaved<string>("financeTithiBelow", "30");
-  const [size, setSize] = useSaved<string>("financeMarkSize", "7");
+  const [size, setSize] = useSaved<string>("financeMoonSize", "9");
   const [gap, setGap] = useSaved<string>("financeMarkGap", "16");
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -823,7 +844,7 @@ export function Finance() {
   const [tithiAbove] = useSaved<string>("financeTithiAbove", "15");
   const [tithiBelow] = useSaved<string>("financeTithiBelow", "30");
   const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
-  const [markSize] = useSaved<string>("financeMarkSize", "7");
+  const [markSize] = useSaved<string>("financeMoonSize", "9");
   const [markGap] = useSaved<string>("financeMarkGap", "16");
   const preset = RANGES.find((r) => r.id === rangeId) ?? RANGES[RANGES.length - 1];
   const box = useRef<HTMLDivElement>(null);
@@ -1017,7 +1038,7 @@ export function Finance() {
               tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
               view={view} setView={setView} yView={yView} setYView={setYView} windowMs={preset.ms} onSlide={slideWindow}
-              markR={Number(markSize) || 7} markGap={Number(markGap) || 16}
+              markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
               width={width} height={height} intraday={intraday}
             />
           ) : (
