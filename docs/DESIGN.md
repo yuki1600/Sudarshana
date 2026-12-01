@@ -118,7 +118,9 @@ the parts they are built from.
   solid band, retrogression red and combustion black, labelled with its graha's abbreviation only, the lane naming the
   event; a notch at an end that runs past the view. Anything that would touch goes to the next row (row 1 nearest the
   price); a flag drops its time before it gives up its label, and what still has no room is a dot (a thin line for a
-  period), hoverable all the same. The events are told on hover only, never as text tags under the chart.
+  period), hoverable all the same. Each lane takes as many rows as its events need and the price shrinks to make room;
+  only when the price would get under 40% of the chart's height do the lanes give up rows (the one with the most first).
+  The events are told on hover only, never as text tags under the chart.
 - Hovering a period or a sign entry washes its stretch over the price in its colour (a sign entry's: its stay in the
   sign, until the graha's next entry) and writes the price's change across it at the top, `+3.42%`, green or red as the
   % tool's, over all the loaded bars, not only those in view. It starts from the latest open or close at or before the

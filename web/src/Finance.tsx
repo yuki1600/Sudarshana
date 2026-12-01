@@ -56,11 +56,13 @@ const ON_CANDLES = new Set<string>(["phase", "eclipse"]);
 /** The lanes over the price (sign entries) and under it (retrogression, combustion, conjunctions and oppositions); the
  *  names short enough for the price axis's column */
 const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind[] }[] = [
-  { name: "Signs", top: true, rows: 3, kinds: ["ingress"] },
-  { name: "Retro", top: false, rows: 3, kinds: ["station"] },
-  { name: "Combust", top: false, rows: 2, kinds: ["combustion"] },
-  { name: "Aspects", top: false, rows: 3, kinds: ["conjunction", "opposition"] },
+  { name: "Signs", top: true, rows: 9, kinds: ["ingress"] },
+  { name: "Retro", top: false, rows: 9, kinds: ["station"] },
+  { name: "Combust", top: false, rows: 9, kinds: ["combustion"] },
+  { name: "Aspects", top: false, rows: 9, kinds: ["conjunction", "opposition"] },
 ];
+/** The share of the chart's height the price keeps at least: the lanes take as many rows as they need until then */
+const PRICE_MIN = 0.4;
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
 /** The Moon marks' sizes (a phase's radius; an eclipse's is 2px more) and distances from the candles around them, in the
@@ -361,7 +363,8 @@ function PriceChart({
     [events, t0, t1],
   );
 
-  // the lanes: each event's row, packed so nothing overlaps, the lanes giving up rows if the price would get under 45%
+  // the lanes: each event's row, packed so nothing overlaps, as many rows as they need: the price shrinks to make room,
+  // and only when it would get under PRICE_MIN of the height do the lanes give up rows
   const lanes = useMemo(() => {
     const x = (t: number) => PAD.l + ((axis.at(t) - from) / slots) * plotW;
     const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
@@ -375,7 +378,7 @@ function PriceChart({
       }
       return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true, zone)), partsW(flagParts(e, false, zone))] };
     }));
-    const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
+    const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * (1 - PRICE_MIN) - AXIS - TOP));
     return { packed, heights };
   }, [inView, axis, from, slots, plotW, left, right, height, grahas, zone]);
 
