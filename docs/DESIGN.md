@@ -104,10 +104,10 @@ the parts they are built from.
   graha's colour labelled with its abbreviation only, the lane naming the event; a triangle at an end that runs past the
   view. Flags and bands that would touch go to the next row (row 1 nearest the price); a flag drops its time before it
   gives up its label, and what still has no room is a dot (a thin line for a period), hoverable all the same.
-- The Moon's marks sit in a row an inch in from the price's top edge, each straight over its candle (just clear of a candle
-  that reaches past the row): the tithi chosen for above (Purnima by default) a hollow circle; the one for below (Amavasya)
-  a filled circle in a row an inch in from the bottom edge; an eclipse in place of its Full or New Moon's mark, ringed in
-  gold. Hovering one draws its line down to the candle.
+- The Moon's marks sit straight over their candle, 16px clear of the highest high around it (the candle, two either side,
+  more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and never touch a
+  candle: the tithi chosen for above (Purnima by default) a hollow circle; the one for below (Amavasya) a filled circle
+  under the lowest low around it; an eclipse in place of its Full or New Moon's mark, ringed in gold.
   Which tithis: the options button beside the Moon phases chip.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot

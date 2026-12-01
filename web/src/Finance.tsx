@@ -54,8 +54,8 @@ const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind
 ];
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
-const MARK = 34;        // room over the highest high and under the lowest low for a Moon mark just clear of its candle
-const MARK_IN = 106;    // the Moon marks' rows: an inch (96px) in from the price's top and bottom edges
+const MARK_GAP = 16;    // between a Moon mark's edge and the nearest candle around it
+const MARK = 36;        // room over the highest high and under the lowest low for such a mark (the gap and an eclipse's 18px)
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
 const DAY = 86_400_000;
@@ -134,7 +134,8 @@ function dayStart(ms: number) {
   return d.getTime();
 }
 
-/** The bar a moment falls in: the last one starting at or before it (for daily bars, by the day); none past the last bar's span */
+/** The bar a moment falls in, by its index: the last one starting at or before it (for daily bars, by the day); -1 before the
+ *  first bar or past the last bar's span */
 function barAt(bars: FinanceBar[], t: number, intraday: boolean) {
   const start = (b: FinanceBar) => (intraday ? b.t : dayStart(b.t));
   let lo = 0, hi = bars.length - 1, at = -1;
@@ -142,9 +143,9 @@ function barAt(bars: FinanceBar[], t: number, intraday: boolean) {
     const m = (lo + hi) >> 1;
     if (start(bars[m]) <= t) { at = m; lo = m + 1; } else hi = m - 1;
   }
-  if (at < 0) return null;
+  if (at < 0) return -1;
   const step = bars.length > 1 ? (bars[bars.length - 1].t - bars[0].t) / (bars.length - 1) : DAY;
-  return at === bars.length - 1 && t - start(bars[at]) > Math.max(step, intraday ? 0 : DAY) ? null : bars[at];
+  return at === bars.length - 1 && t - start(bars[at]) > Math.max(step, intraday ? 0 : DAY) ? -1 : at;
 }
 
 /** Body the event is “about” — combustion is the planet, not the Sun. */
@@ -309,16 +310,16 @@ function PriceChart({
 
   // the Moon's marks on the candles: the chosen tithis, an eclipse in place of its New or Full Moon's mark
   const marks = useMemo(() => {
-    const out: { bar: FinanceBar; e: FinanceEvent; above: boolean }[] = [];
+    const out: { i: number; bar: FinanceBar; e: FinanceEvent; above: boolean }[] = [];
     const at = new Map<string, number>();
     for (const e of inView) {
       if (!ON_CANDLES.has(e.kind)) continue;
       const above = e.kind === "phase" ? e.place !== "below" : e.eclipse === "lunar";
-      const bar = barAt(bars, e.t, intraday);
-      if (!bar) continue;
-      const key = `${bar.t}${above}`, i = at.get(key);
-      if (i == null) { at.set(key, out.length); out.push({ bar, e, above }); }
-      else if (e.kind === "eclipse") out[i] = { bar, e, above };
+      const i = barAt(bars, e.t, intraday);
+      if (i < 0) continue;
+      const bar = bars[i], key = `${bar.t}${above}`, had = at.get(key);
+      if (had == null) { at.set(key, out.length); out.push({ i, bar, e, above }); }
+      else if (e.kind === "eclipse") out[had] = { i, bar, e, above };
     }
     return out;
   }, [inView, bars, intraday]);
@@ -343,12 +344,17 @@ function PriceChart({
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
-  // a row an inch in from the price's top edge for the marks above (from its bottom edge for those below), each over its
-  // candle; a candle reaching past the row keeps its mark just clear of it. Less than an inch on a short chart
-  const markY = (m: { bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
-    const rowIn = Math.min(MARK_IN, plotH * 0.35), gap = m.e.kind === "eclipse" ? 22 : 19;
-    const hi = style === "line" ? m.bar.c : m.bar.h ?? m.bar.c, lo = style === "line" ? m.bar.c : m.bar.l ?? m.bar.c;
-    return m.above ? Math.min(padT + rowIn, yAt(hi) - gap) : Math.max(baseY - rowIn, yAt(lo) + gap);
+  // a mark over its candle, MARK_GAP clear of the highest high around it (under the lowest low for the marks below): its
+  // candle, two either side, and any more that crowd in under the mark when zoomed out. Placed by price, so it moves and
+  // stretches with the price
+  const markY = (m: { i: number; bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
+    const r = m.e.kind === "eclipse" ? 9 : 7, x = xAt(m.bar.t);
+    const near = (k: number) => Math.abs(k - m.i) <= 2 || Math.abs(xAt(bars[k].t) - x) <= r + candleW / 2 + 4;
+    const value = (b: FinanceBar) => (style === "line" ? b.c : m.above ? b.h ?? b.c : b.l ?? b.c);
+    let edge = value(m.bar);
+    for (let k = m.i - 1; k >= 0 && near(k); k--) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
+    for (let k = m.i + 1; k < bars.length && near(k); k++) edge = m.above ? Math.max(edge, value(bars[k])) : Math.min(edge, value(bars[k]));
+    return m.above ? yAt(edge) - MARK_GAP - r : yAt(edge) + MARK_GAP + r;
   };
 
   // what the pointer can land on: each flag, band and dot, and each Moon mark
