@@ -54,7 +54,7 @@ const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind
 ];
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
-const MARK = 22;        // room over the highest high and under the lowest low for the Moon's marks
+const MARK = 32;        // room over the highest high and under the lowest low for the Moon's marks
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
 const DAY = 86_400_000;
@@ -330,7 +330,7 @@ function PriceChart({
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
   const markY = (m: { bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
-    const off = m.e.kind === "eclipse" ? 12 : 9;
+    const off = m.e.kind === "eclipse" ? 20 : 17;     // clear of the wick, the mark's gap from the high or low
     if (style === "line") return yAt(m.bar.c) + (m.above ? -off - 2 : off + 2);
     return m.above ? yAt(m.bar.h ?? m.bar.c) - off : yAt(m.bar.l ?? m.bar.c) + off;
   };
