@@ -104,7 +104,9 @@ the parts they are built from.
 - One row under the chart: the hovered bar's date and time, then the time zone they are told in (a picker: where it is
   listed, the default, or the user's own; crypto is listed in UTC), its OHLC and volume; then at the row's end the
   Events drop-down (a check for each kind: Sign entry, Eclipse, Retrogression, Combustion, Conjunction, Opposition) and
-  the graha chips. Every time on the chart (ticks, flags, hovers) follows the zone picked.
+  the graha chips, all on one line at one height (the grahas scroll sideways when it runs short). The Events list opens
+  while the pointer is over it, and a click keeps it open. Every time on the chart (ticks, flags, hovers) follows the
+  zone picked.
 - The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
   Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
   drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column

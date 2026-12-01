@@ -842,23 +842,31 @@ function ChartSettings({ openKey, down, className }: { openKey: string; down?: b
   );
 }
 
-/** The events drawn, chosen in one drop-down: a check for each kind, in the order they are drawn. Open over a refresh. */
+/** The events drawn, chosen in one drop-down: a check for each kind, in the order they are drawn. It opens while the
+ *  pointer is over it (a moment's grace to reach the list), and a click keeps it open, over a refresh too. */
 function EventsMenu({ kinds, toggle }: { kinds: Set<string>; toggle: (id: string) => void }) {
-  const [open, setOpen] = useKept<boolean>("financeEventsOpen", false);
+  const [pinned, setPinned] = useKept<boolean>("financeEventsOpen", false);
+  const [hovered, setHovered] = useState(false);
+  const leave = useRef(0);
+  const open = pinned || hovered;
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
-    const out = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const close = () => { setPinned(false); setHovered(false); };
+    const out = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     document.addEventListener("mousedown", out);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(leave.current), []);
   const on = EVENT_KINDS.filter((k) => kinds.has(k.id)).length;
   return (
-    <span className="finance-settings finance-events" ref={box}>
+    <span className="finance-settings finance-events" ref={box}
+      onMouseEnter={() => { window.clearTimeout(leave.current); setHovered(true); }}
+      onMouseLeave={() => { leave.current = window.setTimeout(() => setHovered(false), 250); }}>
       <button type="button" className="finance-gear finance-events-button" aria-expanded={open} aria-haspopup="dialog"
-        onClick={() => setOpen(!open)}>Events <span className="muted">{on}</span><span aria-hidden="true">▾</span></button>
+        onClick={() => setPinned(!pinned)}>Events <span className="muted">{on}</span><span aria-hidden="true">▾</span></button>
       {open && (
         <div className="finance-settings-panel finance-checks" role="dialog" aria-label="Events">
           {EVENT_KINDS.map((k) => (

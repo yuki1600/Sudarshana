@@ -2833,11 +2833,15 @@ main>.pane>.finance {
   font-size: calc(.75rem * var(--list-scale, 1));
 }
 
+/* one line, everything in it the same height; when it runs short the grahas scroll sideways (no scrollbar shown), the
+   row itself never clips, so the Events list opens over the chart */
 .finance-ohlc {
+  --row-h: 1.75rem;
   flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  white-space: nowrap;
   gap: .375rem .75rem;
   padding: .375rem .75rem;
   border-top: 1px solid var(--line);
@@ -2850,16 +2854,46 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
+.finance-ohlc .astro-chips {
+  flex-wrap: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.finance-ohlc .astro-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.finance-ohlc>* {
+  flex-shrink: 0;
+}
+
+.finance-ohlc>.astro-chips {
+  flex-shrink: 1;
+}
+
+.finance-ohlc .finance-zone,
+.finance-ohlc .finance-events-button,
+.finance-ohlc .astro-chips button {
+  box-sizing: border-box;
+  height: var(--row-h);
+  padding-block: 0;
+  font-size: calc(.75rem * var(--list-scale, 1));
+  line-height: 1;
+}
+
 .finance-when {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: .375rem .75rem;
 }
 
 /* the time zone the times are told in, after the date: where it is listed, or yours */
 .finance-zone {
-  padding: .0625rem .25rem;
+  padding: 0 .25rem;
   border: 1px solid var(--line);
   border-radius: .375rem;
   background: var(--panel);
