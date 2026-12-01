@@ -2692,7 +2692,7 @@ main>.pane>.finance {
 .finance-moon.above {
   fill: var(--panel);
   stroke: var(--ink);
-  stroke-width: 1.5;
+  stroke-width: 2;
 }
 
 .finance-moon.below {
@@ -2703,7 +2703,7 @@ main>.pane>.finance {
 
 .finance-moon.eclipse circle {
   stroke: var(--gold);
-  stroke-width: 2.5;
+  stroke-width: 3;
 }
 
 .finance-moon.eclipse.above circle {
@@ -2721,7 +2721,7 @@ main>.pane>.finance {
 
 .finance-moon.hot,
 .finance-moon.hot circle {
-  stroke-width: 2.5;
+  stroke-width: 3.5;
 }
 
 .finance-grahas button {

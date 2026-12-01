@@ -54,7 +54,7 @@ const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind
 ];
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
-const MARK = 28;        // room over the highest high and under the lowest low for a Moon mark just clear of its candle
+const MARK = 34;        // room over the highest high and under the lowest low for a Moon mark just clear of its candle
 const MARK_IN = 106;    // the Moon marks' rows: an inch (96px) in from the price's top and bottom edges
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
@@ -333,7 +333,7 @@ function PriceChart({
   // a row an inch in from the price's top edge for the marks above (from its bottom edge for those below), each over its
   // candle; a candle reaching past the row keeps its mark just clear of it. Less than an inch on a short chart
   const markY = (m: { bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
-    const rowIn = Math.min(MARK_IN, plotH * 0.35), gap = m.e.kind === "eclipse" ? 19 : 17;
+    const rowIn = Math.min(MARK_IN, plotH * 0.35), gap = m.e.kind === "eclipse" ? 22 : 19;
     const hi = style === "line" ? m.bar.c : m.bar.h ?? m.bar.c, lo = style === "line" ? m.bar.c : m.bar.l ?? m.bar.c;
     return m.above ? Math.min(padT + rowIn, yAt(hi) - gap) : Math.max(baseY - rowIn, yAt(lo) + gap);
   };
@@ -351,7 +351,7 @@ function PriceChart({
   marks.forEach((m) => {
     const x = xAt(m.bar.t), my = markY(m);
     const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
-    hits.push({ x0: x - 8, x1: x + 8, y0: my - 8, y1: my + 8, hit: { e: m.e, x, y: my + (up ? -10 : 10), above: up } });
+    hits.push({ x0: x - 11, x1: x + 11, y0: my - 11, y1: my + 11, hit: { e: m.e, x, y: my + (up ? -13 : 13), above: up } });
   });
 
   const point = (clientX: number, clientY: number, el: Element) => {
@@ -549,11 +549,11 @@ function PriceChart({
             const x = xAt(m.bar.t), my = markY(m), on = hot === m.e;
             return m.e.kind === "eclipse" ? (
               <g key={`${m.e.t}-e`} className={`finance-moon eclipse ${m.above ? "above" : "below"}${on ? " hot" : ""}`}>
-                <circle cx={x} cy={my} r={6} />
-                {m.above && <circle className="core" cx={x} cy={my} r={2.25} />}
+                <circle cx={x} cy={my} r={9} />
+                {m.above && <circle className="core" cx={x} cy={my} r={3.5} />}
               </g>
             ) : (
-              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={4.5} />
+              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={7} />
             );
           })}
 
