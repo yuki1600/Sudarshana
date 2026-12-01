@@ -226,14 +226,16 @@ function textW(text: string, bold = false) {
 /** A label's pieces: the graha's abbreviation in its colour, the rest in ink, a time muted; ``full``: with the time */
 type Part = { text: string; color?: string; muted?: boolean };
 function flagParts(e: FinanceEvent, full: boolean): Part[] {
-  const when: Part[] = full ? [{ text: ` ${shortWhen(e.t)}`, muted: true }] : [];
-  if (e.kind === "ingress") {
-    const g = grahaStyle(e.bodies[0]);
-    return [{ text: g.abbr, color: g.color }, { text: ` → ${e.sign ?? ""}` }, ...when];
-  }
-  const [a, b] = e.bodies.map(grahaStyle);
-  return [{ text: a.abbr, color: a.color }, { text: e.kind === "opposition" ? " ☍ " : " ☌ " }, { text: b.abbr, color: b.color }, ...when];
+  const g = grahaStyle(e.bodies[0]);
+  return [{ text: g.abbr, color: g.color }, { text: ` → ${e.sign ?? ""}` }, ...(full ? [{ text: ` ${shortWhen(e.t)}`, muted: true }] : [])];
 }
+
+/** A conjunction's or opposition's icon, ASPECT_W wide: its two grahas as dots in their colours, overlapping for a
+ *  conjunction, apart on a line for an opposition; what it is and when on hover */
+const ASPECT_W = 20;
+
+/** A period's band colour: retrogression red, combustion black */
+const bandColor = (e: FinanceEvent) => (e.kind === "station" ? "var(--weak)" : "var(--ink)");
 const partsW = (parts: Part[]) => parts.reduce((w, p) => w + textW(p.text, !!p.color), 0) + 2 * FLAG_PAD + 2;
 
 interface LaneEvent extends LaneItem { e: FinanceEvent }
@@ -301,6 +303,10 @@ function PriceChart({
       if (isPeriod(e)) {
         const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
         return { e, x0, x1: Math.max(x1, x0 + 2), widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
+      }
+      if (e.kind !== "ingress") {     // an aspect's icon, centred on its moment (kept inside the right edge)
+        const x0 = Math.min(x(e.t) - ASPECT_W / 2, right - ASPECT_W);
+        return { e, x0, x1: x0, widths: [ASPECT_W] };
       }
       return { e, x0: x(e.t), x1: x(e.t), widths: [partsW(flagParts(e, true)), partsW(flagParts(e, false))] };
     }));
@@ -535,7 +541,7 @@ function PriceChart({
   })();
 
   const hot = hover?.e;
-  const hotColor = hot ? (ON_CANDLES.has(hot.kind) ? "var(--ink)" : eventColor(hot, grahas)) : "";
+  const hotColor = hot ? (ON_CANDLES.has(hot.kind) ? "var(--ink)" : isPeriod(hot) ? bandColor(hot) : eventColor(hot, grahas)) : "";
   const said = hot && describe(hot);
 
   const text = (parts: Part[], x: number, yMid: number) => (
@@ -642,15 +648,9 @@ function PriceChart({
 
           </g>
 
-          {/* the lanes: stems first, so a flag or band drawn later covers the stems that cross it */}
-          {lanes.packed.map((placed, i) => placed.filter((p) => p.fit >= 0 && !isPeriod(p.item.e)).map((p, k) => {
-            const top = LANES[i].top, ry = rowTop(i, p.row);
-            const c = p.item.e.kind === "ingress" ? eventColor(p.item.e, grahas) : "var(--muted)";
-            return <line key={`s${i}-${k}`} className="finance-stem" style={{ "--ev": c } as React.CSSProperties}
-              x1={p.item.x0} x2={p.item.x0} y1={top ? ry + ROW - 2 : ry + 2} y2={top ? padT : baseY} />;
-          }))}
+          {/* the lanes: sign flags, retrogression and combustion bands, the aspects' icons */}
           {lanes.packed.map((placed, i) => placed.map((p, k) => {
-            const e = p.item.e, c = eventColor(e, grahas), on = hot === e;
+            const e = p.item.e, c = isPeriod(e) ? bandColor(e) : eventColor(e, grahas), on = hot === e;
             const vars = { "--ev": c } as React.CSSProperties;
             if (p.fit < 0) {
               const cy = dotsY(i);
@@ -669,13 +669,29 @@ function PriceChart({
                   <rect x={bx0} y={ry + 3} width={bx1 - bx0} height={ROW - 6} rx={2} />
                   {openL && <polygon className="open" points={`${bx0 + 1},${ry + ROW / 2} ${bx0 + 5},${ry + 5} ${bx0 + 5},${ry + ROW - 5}`} />}
                   {openR && <polygon className="open" points={`${bx1 - 1},${ry + ROW / 2} ${bx1 - 5},${ry + 5} ${bx1 - 5},${ry + ROW - 5}`} />}
-                  {p.fit === 0 && <text x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
+                  {p.fit === 0 && <text className={p.side === "in" ? "inside" : undefined} x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
+                </g>
+              );
+            }
+            if (e.kind !== "ingress") {
+              const cx = p.from + ASPECT_W / 2, cy = ry + ROW / 2;
+              const [a, b] = e.bodies.map((g) => grahaStyle(g).color);
+              return e.kind === "conjunction" ? (
+                <g key={`a${i}-${k}`} className={`finance-aspect${on ? " hot" : ""}`}>
+                  <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a }} />
+                  <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b }} />
+                </g>
+              ) : (
+                <g key={`a${i}-${k}`} className={`finance-aspect opposition${on ? " hot" : ""}`}>
+                  <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
+                  <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a }} />
+                  <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b }} />
                 </g>
               );
             }
             const parts = flagParts(e, p.fit === 0);
             return (
-              <g key={`f${i}-${k}`} className={`finance-flag${e.kind === "ingress" ? "" : " aspect"}${on ? " hot" : ""}`} style={vars}>
+              <g key={`f${i}-${k}`} className={`finance-flag${on ? " hot" : ""}`} style={vars}>
                 <rect x={p.from} y={ry + 2} width={p.to - p.from} height={ROW - 4} rx={3} />
                 {text(parts, p.from, ry + ROW / 2)}
               </g>
@@ -947,9 +963,6 @@ export function Finance() {
 
   // Events cover the whole prefetch buffer so pan doesn't refetch on every drag frame.
   const bufferSpan = bars.length >= 2 ? { start: bars[0].t, end: bars[bars.length - 1].t } : null;
-  const span = shownBars.length >= 2
-    ? { start: shownBars[0].t, end: shownBars[shownBars.length - 1].t }
-    : null;
 
   // with no graha chosen only the eclipses are drawn, so only they are asked for
   const kindList = useMemo(() => ([...kinds] as FinanceEventKind[]).filter((k) => grahas.size > 0 || k === "eclipse"), [kinds, grahas.size > 0]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -970,13 +983,6 @@ export function Finance() {
   const change = last && first ? last.c - first.c : 0;
   const pct = last && first && first.c ? (change / first.c) * 100 : 0;
   const active = hoverBar ?? shownBars[shownBars.length - 1] ?? last;
-
-  // the footer's tags: what runs at the bar under the pointer (a retrogression, a combustion) and what happens near it
-  const nearEvents = useMemo(() => {
-    if (!active || !span) return [];
-    const tol = (span.end - span.start) * 0.01 + (intraday ? 30 * 60_000 : 12 * 3600_000);
-    return events.filter((e) => (isPeriod(e) ? e.t <= active.t && e.t_end! >= active.t : Math.abs(e.t - active.t) <= tol)).slice(0, 4);
-  }, [active, events, span, intraday]);
 
   const toggleCsv = (value: string, set: (v: string) => void, id: string) => {
     const next = new Set(value.split(",").filter(Boolean));
@@ -1056,13 +1062,6 @@ export function Finance() {
               <span>L <strong>{fmtPrice(active.l ?? active.c)}</strong></span>
               <span>C <strong>{fmtPrice(active.c)}</strong></span>
               {active.v != null && <span className="muted">Vol {active.v.toLocaleString()}</span>}
-              {nearEvents.map((e, i) => {
-                const said = describe(e);
-                return (
-                  <span key={i} className="finance-tag" style={{ "--ev": eventColor(e, grahas) } as React.CSSProperties}
-                    data-tip={said.lines.join(" · ")}>{eventAbbr(e, grahas)}: {e.kind === "phase" ? e.label : e.detail || e.label}</span>
-                );
-              })}
             </>
           ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom · drag the price axis to stretch or squeeze it</span>}
           <div role="group" aria-label="Event types" className="astro-chips finance-kinds">

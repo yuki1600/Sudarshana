@@ -2496,13 +2496,6 @@ main>.pane>.finance {
   color: #dc2626;
 }
 
-.finance-tag {
-  padding: 1px .375rem;
-  border-radius: .25rem;
-  background: color-mix(in srgb, var(--ev, var(--ink)) 18%, var(--panel));
-  color: color-mix(in srgb, var(--ev, var(--ink)) 75%, var(--ink));
-}
-
 .finance-tool button {
   display: inline-flex;
   align-items: center;
@@ -2633,22 +2626,27 @@ main>.pane>.finance {
   fill: #dc2626;
 }
 
-/* a moment's flag: its stem to the price's edge, its pill (the graha's abbreviation in its colour, the time muted) */
-.finance-stem {
-  stroke: var(--ev);
-  stroke-opacity: .5;
-  stroke-width: 1;
-}
-
+/* a sign entry's flag: a pill, the graha's abbreviation in its colour, the time muted */
 .finance-flag rect {
   fill: color-mix(in srgb, var(--ev) 14%, var(--panel));
   stroke: var(--ev);
   stroke-width: 1;
 }
 
-.finance-flag.aspect rect {
-  fill: var(--panel);
-  stroke: var(--line);
+/* a conjunction's or opposition's icon: its grahas' dots, overlapping or apart on a line */
+.finance-aspect circle {
+  stroke: var(--panel);
+  stroke-width: 1.25;
+}
+
+.finance-aspect line {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.finance-aspect.hot circle {
+  stroke: var(--ink);
+  stroke-width: 1.75;
 }
 
 .finance-flag text {
@@ -2665,21 +2663,29 @@ main>.pane>.finance {
   fill: var(--muted);
 }
 
-/* a period's band, its graha's abbreviation in it; a triangle at an end that runs on past the view */
+/* a period's band, solid: retrogression red, combustion black; its graha's abbreviation in it (beside it when narrow); a
+   notch at an end that runs on past the view */
 .finance-span rect {
-  fill: color-mix(in srgb, var(--ev) 30%, var(--panel));
-  stroke: var(--ev);
-  stroke-width: 1;
+  fill: var(--ev);
 }
 
 .finance-span text {
-  fill: color-mix(in srgb, var(--ev) 60%, var(--ink));
+  fill: var(--ink);
   font: 700 11px var(--font);
   pointer-events: none;
 }
 
+.finance-span text.inside {
+  fill: var(--panel);
+}
+
 .finance-span .open {
-  fill: var(--ev);
+  fill: var(--panel);
+}
+
+.finance-span.hot rect {
+  stroke: var(--ink);
+  stroke-width: 1.5;
 }
 
 /* what had no room for a label: a dot, or a thin line for a period */
@@ -2692,8 +2698,7 @@ main>.pane>.finance {
   stroke-width: 3;
 }
 
-.finance-flag.hot rect,
-.finance-span.hot rect {
+.finance-flag.hot rect {
   stroke-width: 2;
 }
 

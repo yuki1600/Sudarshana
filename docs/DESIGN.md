@@ -99,11 +99,13 @@ the parts they are built from.
 - The chart uses its whole height: lanes over the price (Signs, then Combust next to it), the price, and lanes under it
   (Retro next to it, then Aspects: conjunctions and oppositions), the date ticks last. Each lane is drawn only while its
   kind is on and has something in view, its name small and uppercase in the price axis's column.
-- A moment is a flag: a stem to the price's edge and a pill, the graha's abbreviation in its colour, then `→ Vi` or
-  `☌ Me` / `☍ Sa`, then the date and time muted (`17 Sep 07:42`). A period (retrogression, combustion) is a band in the
-  graha's colour labelled with its abbreviation only, the lane naming the event; a triangle at an end that runs past the
-  view. Flags and bands that would touch go to the next row (row 1 nearest the price); a flag drops its time before it
-  gives up its label, and what still has no room is a dot (a thin line for a period), hoverable all the same.
+- A sign entry is a flag, a pill with no stem: the graha's abbreviation in its colour, then `→ Vi`, then the date and time
+  muted (`17 Sep 07:42`). A conjunction or opposition is an icon, no text: its two grahas as dots in their colours,
+  overlapping for a conjunction, apart on a line for an opposition; what it is, where and when on hover. A period is a
+  solid band, retrogression red and combustion black, labelled with its graha's abbreviation only, the lane naming the
+  event; a notch at an end that runs past the view. Anything that would touch goes to the next row (row 1 nearest the
+  price); a flag drops its time before it gives up its label, and what still has no room is a dot (a thin line for a
+  period), hoverable all the same. The events are told on hover only, never as text tags under the chart.
 - The Moon's marks sit straight over their candle, 16px (by default) clear of the highest high around it (the candle, two
   either side, more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and
   never touch a candle; the tithi chosen for above (Purnima by default) over the candles, the one for below (Amavasya)
