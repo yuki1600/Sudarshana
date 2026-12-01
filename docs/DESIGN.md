@@ -104,8 +104,9 @@ the parts they are built from.
   graha's colour labelled with its abbreviation only, the lane naming the event; a triangle at an end that runs past the
   view. Flags and bands that would touch go to the next row (row 1 nearest the price); a flag drops its time before it
   gives up its label, and what still has no room is a dot (a thin line for a period), hoverable all the same.
-- The Moon's marks sit on the candle: the tithi chosen for above (Purnima by default) a hollow circle over its high, the one
-  for below (Amavasya) a filled circle under its low; an eclipse in place of its Full or New Moon's mark, ringed in gold.
+- The Moon's marks sit in a row along the price's top edge, each straight over its candle: the tithi chosen for above
+  (Purnima by default) a hollow circle; the one for below (Amavasya) a filled circle in a row along the bottom edge; an
+  eclipse in place of its Full or New Moon's mark, ringed in gold. Hovering one draws its line down to the candle.
   Which tithis: the options button beside the Moon phases chip.
 - No lines through the price until something is hovered: then a dashed line at a moment, a light wash over a period, and
   a callout with every time in full (date, time and the zone).
