@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
-import { barAxis, barTicks, DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
+import { barAxis, barTicks, DOTS, fitLanes, fromClock, GAP, laneRows, MONTHS, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
 import { SIGN_NAMES, SIGNS } from "./format";
 import { useKept, useSaved } from "./hooks";
 import { Icon } from "./Icons";
@@ -17,6 +17,13 @@ const RANGES: { id: string; label: string; range: string; interval: string; ms: 
   { id: "6M", label: "6M", range: "6mo", interval: "1d", ms: 180 * 86_400_000 },
   { id: "Y", label: "Y", range: "1y", interval: "1d", ms: 365 * 86_400_000 },
 ];
+/** How far back Yahoo keeps intraday bars (a day short, as the server asks): H and D 60 days, W two years; a timeframe
+ *  is greyed while the view is older than that */
+const YAHOO_KEEPS: Record<string, { ms: number; tip: string }> = {
+  "5m": { ms: 59 * 86_400_000, tip: "Yahoo keeps 5-minute bars for the last 60 days" },
+  "15m": { ms: 59 * 86_400_000, tip: "Yahoo keeps 15-minute bars for the last 60 days" },
+  "60m": { ms: 729 * 86_400_000, tip: "Yahoo keeps hourly bars for the last two years" },
+};
 /** How many timeframe-lengths to prefetch so pan slides locally without waiting on the network. */
 const PAN_BUFFER = 3;
 /** Distinct finance colours + stroke patterns (Rahu/Ketu share a tint elsewhere in the app). */
@@ -81,6 +88,12 @@ function fmtPrice(n: number | null | undefined, currency?: string | null) {
   const digits = abs >= 1000 ? 2 : abs >= 1 ? 2 : 4;
   const s = n.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits });
   return currency ? `${s} ${currency}` : s;
+}
+
+/** Today, yyyy-mm-dd, by this browser's clock */
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /** The footer's moment in ``zone`` (none: this browser's) */
@@ -636,7 +649,7 @@ function PriceChart({
           </g>
         ))}
         {LANES.map((l, i) => lanes.heights[i] > 0 && (
-          <text key={l.name} className="finance-lane-name" x={width - 6} y={l.top ? geo[i].y + geo[i].rows * ROW + (geo[i].dots ? DOTS : 0) - ROW / 2 : geo[i].y + (geo[i].dots ? DOTS : 0) + ROW / 2} dy=".35em" textAnchor="end">{l.name}</text>
+          <text key={l.name} className="finance-lane-name" style={l.name === "Retro" ? { fill: "var(--weak)" } : undefined} x={width - 6} y={l.top ? geo[i].y + geo[i].rows * ROW + (geo[i].dots ? DOTS : 0) - ROW / 2 : geo[i].y + (geo[i].dots ? DOTS : 0) + ROW / 2} dy=".35em" textAnchor="end">{l.name}</text>
         ))}
 
         <g clipPath="url(#finance-plot-clip)">
@@ -1024,14 +1037,18 @@ export function Finance() {
   /** The moment in the middle of the view when another timeframe was picked away from the latest bars: the new timeframe
    *  opens centred on it */
   const centerOn = useRef<number | null>(null);
-  useEffect(() => {
+  /** bumped by a date picked, so the view centres on it even when no new bars are needed */
+  const [goSeq, setGoSeq] = useState(0);
+  /** Opens the view on ``centerOn`` at ``ms`` (a timeframe's span) wide, fetching the bars around it; none: the latest bars */
+  const openOn = (ms: number) => {
     setSelection(null); setHoverBar(null); setZoomBars(null);
     const c = centerOn.current;
     if (c == null) { setBufferEndMs(null); setWindowEnd(null); return; }
-    const live = Date.now(), bufEnd = Math.min(live, Math.round(c + preset.ms));
+    const live = Date.now(), bufEnd = Math.min(live, Math.round(c + ms));
     setBufferEndMs(live - bufEnd < 60_000 ? null : bufEnd);
-    setWindowEnd(Math.min(live, c + preset.ms / 2));     // near enough until its bars come, then centred on them
-  }, [symbol, rangeId]);     // a new symbol starts afresh at the latest bars, a timeframe where the view was; Line or Candles keeps the zoom
+    setWindowEnd(Math.min(live, c + ms / 2));     // near enough until its bars come, then centred on them
+  };
+  useEffect(() => openOn(preset.ms), [symbol, rangeId]);     // a new symbol starts afresh at the latest bars, a timeframe where the view was; Line or Candles keeps the zoom
 
   const ohlc = useQuery({
     queryKey: ["finance-ohlc", symbol, preset.range, preset.interval, bufferEndMs, PAN_BUFFER],
@@ -1043,6 +1060,9 @@ export function Finance() {
 
   const bars = ohlc.data?.bars ?? [];
   const intraday = ["5m", "15m", "60m", "1m", "1h"].includes(preset.interval);
+  const listedZone = safeZone(ohlc.data?.timezone) ?? "UTC";
+  const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = zonePick === "mine" ? undefined : listedZone;
 
   // The view in bars of the buffer: the timeframe's width in bars (counted once, on the latest bars, so it stays the same
   // as the view moves), how wide the view is (zoomed or not), and where it ends. Kept as a time and a width, so a drag
@@ -1091,13 +1111,35 @@ export function Finance() {
     centerOn.current = null;
     const n = bars.length, end = Math.min(n - 1, Math.max(span, bufAxis.at(c) + span / 2));
     setWindowEnd(end >= n - 1 - 1e-6 && bufferEndMs == null ? null : bufAxis.time(end));
-  }, [bars, ohlc.isPlaceholderData]);
+  }, [bars, ohlc.isPlaceholderData, goSeq]);
+  /** The moment in the middle of the view, away from the latest bars; null at them */
+  const viewMid = (windowEnd != null || zoomBars != null) && bars.length >= 2 ? bufAxis.time((loIdx + endIdx) / 2) : null;
+  /** Whether a timeframe has bars at ``t`` (Yahoo keeps intraday bars only so far back; the latest bars always) */
+  const keeps = (r: (typeof RANGES)[number], t: number | null) =>
+    t == null || ohlc.data?.source !== "yahoo" || !YAHOO_KEEPS[r.interval] || t >= Date.now() - YAHOO_KEEPS[r.interval].ms;
   /** Another timeframe: away from the latest bars, it opens on the middle of the view */
   const pickRange = (id: string) => {
     if (id === preset.id) return;
-    centerOn.current = (windowEnd != null || zoomBars != null) && bars.length >= 2 ? bufAxis.time((loIdx + endIdx) / 2) : null;
+    centerOn.current = viewMid;
     setRangeId(id);
   };
+  /** A date picked (yyyy-mm-dd): the view centred on its noon by the chart's clock, in this timeframe if it has bars
+   *  then, else the finest that does */
+  const goToDate = (value: string) => {
+    const [y, m, d] = value.split("-").map(Number);
+    if (!y || !m || !d) return;
+    const t = Math.min(Date.now(), fromClock(Date.UTC(y, m - 1, d, 12), zone));
+    centerOn.current = t;
+    const r = keeps(preset, t) ? preset : RANGES.find((x) => keeps(x, t)) ?? preset;
+    if (r.id !== preset.id) { setRangeId(r.id); return; }
+    openOn(preset.ms);
+    setGoSeq((n) => n + 1);
+  };
+  /** the date in the middle of the view, for the date picker (today at the latest bars) */
+  const midDate = (() => {
+    const c = zoneClock(viewMid ?? Date.now(), zone);
+    return `${c.getUTCFullYear()}-${pad2(c.getUTCMonth() + 1)}-${pad2(c.getUTCDate())}`;
+  })();
   /** Back to the latest bars, live, at the timeframe's width */
   const toLatest = () => { setSelection(null); setZoomBars(null); setBufferEndMs(null); setWindowEnd(null); };
   const away = windowEnd != null || bufferEndMs != null;
@@ -1138,9 +1180,6 @@ export function Finance() {
   const change = last && first ? last.c - first.c : 0;
   const pct = last && first && first.c ? (change / first.c) * 100 : 0;
   const active = hoverBar ?? shownBars[shownBars.length - 1] ?? last;
-  const listedZone = safeZone(ohlc.data?.timezone) ?? "UTC";
-  const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const zone = zonePick === "mine" ? undefined : listedZone;
 
   const toggleCsv = (value: string, set: (v: string) => void, id: string) => {
     const next = new Set(value.split(",").filter(Boolean));
@@ -1164,9 +1203,15 @@ export function Finance() {
           </form>
           <div role="group" aria-label="Range" className="finance-seg">
             {RANGES.map((r) => (
-              <button key={r.id} type="button" aria-pressed={preset.id === r.id} onClick={() => pickRange(r.id)}>{r.label}</button>
+              <button key={r.id} type="button" aria-pressed={preset.id === r.id} onClick={() => { if (keeps(r, viewMid)) pickRange(r.id); }}
+                aria-disabled={!keeps(r, viewMid)} data-tip={keeps(r, viewMid) ? undefined : YAHOO_KEEPS[r.interval].tip}>{r.label}</button>
             ))}
           </div>
+          <label className="finance-date" data-tip="Go to a date">
+            <Icon name="Timeline" />
+            <input type="date" value={midDate} max={midDate > todayIso() ? midDate : todayIso()} aria-label="Go to a date"
+              onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => { if (e.target.value) goToDate(e.target.value); }} />
+          </label>
           <div role="group" aria-label="Chart style" className="finance-seg">
             <button type="button" aria-pressed={style === "line"} onClick={() => setStyle("line")}>Line</button>
             <button type="button" aria-pressed={style === "candle"} onClick={() => setStyle("candle")}>Candles</button>

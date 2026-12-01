@@ -96,7 +96,7 @@ export function zoneOffset(t: number, zone?: string): number {
 /** A moment as the zone's clock shows it, read with the getUTC… methods */
 export const zoneClock = (t: number, zone?: string) => new Date(t + zoneOffset(t, zone));
 /** The moment a zone's clock (as from zoneClock) shows */
-const fromClock = (w: number, zone?: string) => w - zoneOffset(w - zoneOffset(w, zone), zone);
+export const fromClock = (w: number, zone?: string) => w - zoneOffset(w - zoneOffset(w, zone), zone);
 
 /** A moment in a flag: `17 Sep 07:42`, in the chart's zone (the axis's). */
 export function shortWhen(ms: number, zone?: string): string {

@@ -2470,6 +2470,41 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
+.finance-seg button[aria-disabled="true"] {
+  color: var(--line);
+  cursor: not-allowed;
+}
+
+/* the date picker beside the timeframes: a calendar, the date field over it unseen (a click opens the calendar) */
+.finance-date {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 1.875rem;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  cursor: pointer;
+}
+
+.finance-date:hover {
+  color: var(--accent);
+}
+
+.finance-date svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.finance-date input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .finance-meta {
   display: flex;
   flex-wrap: wrap;
@@ -2618,7 +2653,7 @@ main>.pane>.finance {
 }
 
 .finance-lane-name {
-  fill: var(--muted);
+  fill: var(--ink);
   font: 600 9px var(--font);
   letter-spacing: .06em;
   text-transform: uppercase;

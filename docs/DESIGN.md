@@ -110,7 +110,7 @@ the parts they are built from.
 - The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
   Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
   drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column
-  (short enough for it); the Events drop-down names them in full (Retrogression, Combustion), in the order they are drawn.
+  (short enough for it), Retro in its bands' red and the rest in ink; the Events drop-down names them in full (Retrogression, Combustion), in the order they are drawn.
 - A sign entry is a flag, a pill with no stem: the graha's abbreviation in its colour, then `→ Vi`, then the date and time
   muted (`17 Sep 07:42`). A conjunction or opposition is an icon with its grahas' names, `Ju ●● Sa`: the two grahas as
   dots in their colours, overlapping for a conjunction, apart on a line for an opposition, each one's abbreviation in its
@@ -144,7 +144,10 @@ the parts they are built from.
   the new timeframe opens centred on the moment in the middle of the view, at its own width (a new symbol starts at the
   latest bars). While away, a round arrow sits at the bottom right of the price (on the chart, not the price axis): a
   click goes back to the latest bars, live, at the timeframe's width. Yahoo keeps 5- and 15-minute bars for 60 days and
-  hourly bars for two years: a place older than that opens on the earliest bars it keeps.
+  hourly bars for two years: while the view is older than that, those timeframes are greyed (the hover says
+  why), and a place older still opens on the earliest bars it keeps. Beside the timeframes, a calendar: a date picked
+  centres the view on that day (its noon by the chart's clock), in the timeframe shown if it has bars then, else the finest
+  that does.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.
