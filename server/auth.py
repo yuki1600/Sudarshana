@@ -90,6 +90,8 @@ def _db():
         c.execute("ALTER TABLE users ADD COLUMN admin INTEGER")
     if "email_verified" not in cols:   # 1 once a sign-in provider has vouched for the email; NULL for one only typed in
         c.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER")
+    if "status" not in [r["name"] for r in c.execute("PRAGMA table_info(feedback)")]:   # the owner's verdict on it, and when
+        c.executescript("ALTER TABLE feedback ADD COLUMN status TEXT NOT NULL DEFAULT 'new'; ALTER TABLE feedback ADD COLUMN status_at INTEGER;")
     if c.execute("PRAGMA user_version").fetchone()[0] < 1:   # sessions held the cookies' tokens: keep only their SHA-256
         c.execute("BEGIN IMMEDIATE")   # one thread migrates; another waits here, then finds it done
         if c.execute("PRAGMA user_version").fetchone()[0] < 1:
@@ -763,6 +765,7 @@ def delete_shared(sid: int, request: Request):
 # the account it came from and a few numbers about it.
 
 FEEDBACK_MOST = 20   # comments one account may send in WINDOW
+FEEDBACK_STATUS = ("new", "hold", "done", "rejected")   # what the owner made of a comment; "new" until then
 
 
 class FeedbackIn(BaseModel):
@@ -801,7 +804,7 @@ def list_feedback(request: Request):
     if not u["admin"]:
         raise HTTPException(403, "Only the owner reads feedback.")
     with _db() as c:
-        rows = c.execute("SELECT f.id, f.name, f.email, f.comment, f.created, f.user_id, u.name AS account_name, u.username, "
+        rows = c.execute("SELECT f.id, f.name, f.email, f.comment, f.created, f.status, f.status_at, f.user_id, u.name AS account_name, u.username, "
                          "u.email AS account_email, u.created AS joined, u.password_hash IS NOT NULL AS has_pw, u.email_verified, "
                          "(SELECT max(created) FROM sessions WHERE user_id = u.id) AS last_seen, "
                          "(SELECT count(*) FROM charts WHERE user_id = u.id) AS saved, "
@@ -820,8 +823,27 @@ def list_feedback(request: Request):
                        "joined": r["joined"], "lastSeen": r["last_seen"], "signIn": "Password" if r["has_pw"] else "Social sign-in",
                        "verified": bool(r["email_verified"]), "saved": r["saved"], "open": open_now, "recent": recent,
                        "sharedOut": r["shared_out"], "sharedIn": r["shared_in"], "facts": r["facts"], "sent": r["sent"]}
-        out.append({"id": r["id"], "name": r["name"], "email": r["email"], "comment": r["comment"], "created": r["created"], "account": account})
+        out.append({"id": r["id"], "name": r["name"], "email": r["email"], "comment": r["comment"], "created": r["created"],
+                    "status": r["status"], "statusAt": r["status_at"], "account": account})
     return out
+
+
+class FeedbackStatusIn(BaseModel):
+    status: str
+
+
+@router.put("/feedback/{fid}")
+def set_feedback_status(fid: int, body: FeedbackStatusIn, request: Request):
+    """The owner marks a comment on hold, done or rejected (or new again); when is kept for the log."""
+    u = _signed_in(request)
+    if not u["admin"]:
+        raise HTTPException(403, "Only the owner reads feedback.")
+    if body.status not in FEEDBACK_STATUS:
+        raise HTTPException(422, "Unknown status.")
+    with _db() as c:
+        if not c.execute("UPDATE feedback SET status = ?, status_at = ? WHERE id = ?", (body.status, int(time.time()), fid)).rowcount:
+            raise HTTPException(404, "No such feedback.")
+    return {}
 
 
 @router.delete("/feedback/{fid}")

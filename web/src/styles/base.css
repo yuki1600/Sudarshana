@@ -2566,3 +2566,23 @@ table.points.amsa-table th:not(:last-child), table.points.amsa-table td:not(:las
 .fb-stats div { border: 1px solid var(--line); border-radius: .375rem; padding: .1875rem .5rem; display: flex; gap: .375rem; align-items: baseline; }
 .fb-stats dt { color: var(--muted); font-size: .75rem; }
 .fb-stats dd { margin: 0; font-weight: 600; }
+
+/* The owner's two views (Feedback log, Feedback as others see it); each comment's status as a dot and its word: amber on
+   hold, green done, red rejected, none for new; the done and rejected ones, at the bottom, are dimmed */
+.fb-view { margin: 0 0 .75rem; }
+.fb-mark { font-size: .8125rem; color: var(--muted); display: inline-flex; align-items: center; gap: .3125rem; }
+.fb-mark:not(.fb-new)::before, .fb-counts button:not(.fb-all, .fb-new) span::before, .fb-status button::before {
+  content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--dot); flex: none;
+}
+.fb-hold { --dot: var(--middling); }
+.fb-done { --dot: var(--strong); }
+.fb-rejected { --dot: var(--weak); }
+.fb-mark.fb-rejected { color: color-mix(in srgb, var(--weak) 70%, var(--ink)); }
+.fb-is-done, .fb-is-rejected { opacity: .6; }
+.fb-status { margin-bottom: .5rem; }
+.fb-status button { font-size: .8125rem; display: inline-flex; align-items: center; gap: .3125rem; }
+.fb-counts { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: .75rem; }
+.fb-counts button { display: flex; align-items: baseline; gap: .5rem; border: 1px solid var(--line); border-radius: .375rem; padding: .25rem .625rem; background: none; color: var(--ink); }
+.fb-counts button span { display: inline-flex; align-items: center; gap: .3125rem; color: var(--muted); font-size: .75rem; }
+.fb-counts button b { font-weight: 600; }
+.fb-counts button[aria-checked="true"] { border-color: var(--here); box-shadow: inset 0 0 0 1px var(--here); }

@@ -557,7 +557,10 @@ export type RoddenChart = [number, string, string, number, number, number, numbe
 export interface Account { name: string; email: string; username: string; home: Home | null; hasPassword: boolean; termsAccepted: boolean; admin: boolean; avatar: string | null; themes: SavedTheme[] }
 /** A comment sent with the Feedback tab: the name and email the person typed (either may be empty), and, for the owner's
  *  list, the account it came from with a few numbers about it (null once that account is deleted). */
-export interface FeedbackItem { id: number; name: string; email: string; comment: string; created: number; account: FeedbackAccount | null }
+export interface FeedbackItem { id: number; name: string; email: string; comment: string; created: number;
+  status: FeedbackStatus; statusAt: number | null; account: FeedbackAccount | null }
+/** What the owner made of a comment ("new" until marked), set and counted in the Feedback log. */
+export type FeedbackStatus = "new" | "hold" | "done" | "rejected";
 export interface FeedbackAccount { name: string; username: string; email: string; joined: number; lastSeen: number | null; signIn: string; verified: boolean;
   saved: number; open: number; recent: number; sharedOut: number; sharedIn: number; facts: number; sent: number }
 /** A theme the user made from their settings and saved with the account (Settings > Create theme). */
@@ -603,6 +606,7 @@ export const api = {
   sendFeedback: (name: string, email: string, comment: string) => authPost<object>("/api/auth/feedback", { name, email, comment }),
   /** every comment sent, with its account: the owner's alone */
   feedback: () => call<FeedbackItem[]>("/api/auth/feedback"),
+  setFeedbackStatus: (id: number, status: FeedbackStatus) => call<object>(`/api/auth/feedback/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }),
   deleteFeedback: (id: number) => call<object>(`/api/auth/feedback/${id}`, { method: "DELETE" }),
   sky: () => call<Record<string, { lon: number; retrograde: boolean }>>("/api/sky"),
   basics: (birth: Birth, name: string) => post<Basics>("/api/basics", { birth, name }),

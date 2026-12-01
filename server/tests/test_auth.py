@@ -300,7 +300,13 @@ class TestAuth(unittest.TestCase):
         self.c.request("DELETE", "/api/auth/account", json={"password": "lotus-feet"})
         self.c.post("/api/auth/login", json={"email": "Boss", "password": "owner-pass"})
         [f] = self.c.get("/api/auth/feedback").json()
-        self.assertEqual((f["comment"], f["account"]), ("Lovely", None))   # the comment outlives its account
+        self.assertEqual((f["comment"], f["account"], f["status"], f["statusAt"]), ("Lovely", None, "new", None))   # the comment outlives its account
+        self.assertEqual(self.c.put(f"/api/auth/feedback/{f['id']}", json={"status": "maybe"}).status_code, 422)
+        self.assertEqual(self.c.put(f"/api/auth/feedback/{f['id'] + 99}", json={"status": "done"}).status_code, 404)
+        self.assertEqual(self.c.put(f"/api/auth/feedback/{f['id']}", json={"status": "hold"}).status_code, 200)
+        [f] = self.c.get("/api/auth/feedback").json()
+        self.assertEqual(f["status"], "hold")
+        self.assertIsNotNone(f["statusAt"])
         self.c.delete(f"/api/auth/feedback/{f['id']}")
         self.assertEqual(self.c.get("/api/auth/feedback").json(), [])
 
