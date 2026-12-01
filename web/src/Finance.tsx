@@ -185,15 +185,29 @@ function stretchOf(e: FinanceEvent, events: FinanceEvent[]): { from: number; to:
   return { from: e.t, to: next };
 }
 
-/** The price's change over [from, to] in %, as far as there are bars: from the close before the bar it starts in (the
- *  first bar's open when it starts before them) to the close of the bar it ends in (the last bar's when it runs past them) */
-function changeOver(bars: FinanceBar[], from: number, to: number, intraday: boolean): number | null {
-  if (bars.length < 2 || to < bars[0].t || from > bars[bars.length - 1].t) return null;
-  const i = from < bars[0].t ? -1 : barAt(bars, from, intraday);
-  const j = to >= bars[bars.length - 1].t ? bars.length - 1 : barAt(bars, to, intraday);
-  if (j < 0 || (i < 0 && from >= bars[0].t)) return null;
-  const start = i <= 0 ? bars[0].o ?? bars[0].c : bars[i - 1].c, end = bars[j].c;
-  return start ? ((end - start) / start) * 100 : null;
+/** The index of the last bar opening at or before ``t``; -1 before the first */
+function lastOpened(bars: FinanceBar[], t: number) {
+  let lo = 0, hi = bars.length - 1, at = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (bars[m].t <= t) { at = m; lo = m + 1; } else hi = m - 1;
+  }
+  return at;
+}
+
+/** The price's change over [from, to] in %, and the two bars it is taken on. Start: the latest open or close at or before
+ *  it, so the open of the bar it starts in (mid-session), or the close of the last bar before it (when it starts while
+ *  the market is shut); the first bar's open when it starts before the bars. End: the close of the bar it ends in, or of
+ *  the last bar before it when it ends while the market is shut; the latest close while it is still running. */
+type Change = { pct: number; from: FinanceBar; fromOpen: boolean; to: FinanceBar };
+function changeOver(bars: FinanceBar[], from: number, to: number): Change | null {
+  if (!bars.length || from > bars[bars.length - 1].e) return null;
+  const j = lastOpened(bars, to);
+  if (j < 0) return null;
+  const i = lastOpened(bars, from), a = bars[Math.max(i, 0)];
+  const fromOpen = (i < 0 || from < a.e) && a.o != null;
+  const start = fromOpen ? a.o! : a.c, end = bars[j].c;
+  return start ? { pct: ((end - start) / start) * 100, from: a, fromOpen, to: bars[j] } : null;
 }
 
 /** How much of the Moon a tithi's mark shows lit: a fifteenth more each tithi of the bright half (Purnima all of it), a
@@ -575,9 +589,17 @@ function PriceChart({
   const wash = stretch && (() => {
     const x0 = Math.max(left, xAt(stretch.from)), x1 = Math.min(right, xAt(Math.min(stretch.to, t1 + (t1 - t0))));
     if (x1 <= x0) return null;
-    const pct = changeOver(fullBars, stretch.from, stretch.to, intraday);
-    return { x0, x1, pct };
+    const change = changeOver(fullBars, stretch.from, stretch.to);
+    return { x0, x1, pct: change?.pct ?? null, change };
   })();
+  // the two bars the change is taken on, each column lit and a dot on the price used (the start's open or close, the
+  // end's close), drawn while in view
+  const slotW = plotW / slots;
+  const washEnds = !wash?.change ? [] : [
+    { key: "a", bar: wash.change.from, price: wash.change.fromOpen ? wash.change.from.o! : wash.change.from.c,
+      label: `From the ${wash.change.fromOpen ? "open" : "close"}, ${fmtPrice(wash.change.fromOpen ? wash.change.from.o : wash.change.from.c)}` },
+    { key: "b", bar: wash.change.to, price: wash.change.to.c, label: `To the close, ${fmtPrice(wash.change.to.c)}` },
+  ].filter((m) => bars.length && m.bar.t >= bars[0].t && m.bar.t <= bars[bars.length - 1].t);
 
   const text = (parts: Part[], x: number, yMid: number) => (
     <text x={x + FLAG_PAD} y={yMid} dy=".35em">
@@ -630,6 +652,10 @@ function PriceChart({
             <rect className="finance-wash" style={{ "--ev": hotColor } as React.CSSProperties}
               x={wash.x0} width={Math.max(2, wash.x1 - wash.x0)} y={padT} height={plotH} />
           )}
+          {washEnds.map((m) => (
+            <rect key={`col${m.key}`} className="finance-end-bar" style={{ "--ev": hotColor } as React.CSSProperties}
+              x={xAt(m.bar.t) - slotW / 2} width={slotW} y={padT} height={plotH} />
+          ))}
 
           <g clipPath="url(#finance-price-clip)">
           {style === "line" ? (
@@ -660,6 +686,11 @@ function PriceChart({
               </text>
             </g>
           )}
+
+          {washEnds.map((m) => (
+            <circle key={`dot${m.key}`} className="finance-end-dot" style={{ "--ev": hotColor } as React.CSSProperties}
+              cx={xAt(m.bar.t)} cy={yAt(m.price)} r={4}><title>{m.label}</title></circle>
+          ))}
 
           {marks.map((m) => {
             const x = xAt(m.bar.t), my = markY(m), on = hot === m.e;

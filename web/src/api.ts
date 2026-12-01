@@ -512,7 +512,8 @@ export interface TimelineYear {
   eclipses: (SkyPlace & { at: string; kind: "solar" | "lunar"; type: string; node: "Rahu" | "Ketu" })[];
 }
 
-export interface FinanceBar { t: number; o: number | null; h: number | null; l: number | null; c: number; v: number | null }
+/** ``t`` the bar's open, ``e`` its end (its session's close for a daily bar, or the close cutting an intraday bar short) */
+export interface FinanceBar { t: number; e: number; o: number | null; h: number | null; l: number | null; c: number; v: number | null }
 export interface FinanceOhlc {
   source: "yahoo" | "ccxt";
   symbol: string;

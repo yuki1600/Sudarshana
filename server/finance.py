@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any, Optional
 from urllib.parse import quote
 
@@ -25,6 +26,10 @@ MINUTE = 1.0 / 1440.0
 REACH = 400.0       # days a period going at the window's edge is followed out to find its real start or end
 YAHOO_RANGES = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
 YAHOO_INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo"}
+# each interval's length, for where a bar ends
+INTERVAL_MS = {"1m": 60_000, "2m": 120_000, "5m": 300_000, "15m": 900_000, "30m": 1_800_000, "60m": 3_600_000,
+               "90m": 5_400_000, "1h": 3_600_000, "1d": 86_400_000, "5d": 5 * 86_400_000, "1wk": 7 * 86_400_000,
+               "1mo": 30 * 86_400_000}
 # fixed window length for each Yahoo/CCXT range label (pan slides this window; duration stays put)
 RANGE_MS = {
     "1d": 86_400_000,
@@ -78,6 +83,28 @@ def _window_bounds(range_: str, end_ms: Optional[int], buffer: int = 1) -> tuple
     return end - span, end
 
 
+def _bar_ends(bars: list[dict], interval: str, zone: str, regular: Optional[dict]) -> None:
+    """Each bar's end, ``e`` (unix ms): its interval on, cut at its session's close (the regular session's closing time
+    by the exchange's clock, from Yahoo's current trading period), so a daily bar ends at the day's close; a market open
+    round the clock (no session, or one of 23 hours or more) ends each bar its interval on"""
+    step = INTERVAL_MS.get(interval, 86_400_000)
+    close = None
+    try:
+        tz = ZoneInfo(zone)
+        if regular and regular.get("end") and regular.get("start") and regular["end"] - regular["start"] < 23 * 3600:
+            close = datetime.fromtimestamp(regular["end"], tz).time()
+    except (ZoneInfoNotFoundError, ValueError, TypeError, OverflowError):
+        close = None
+    for b in bars:
+        e = b["t"] + step
+        if close is not None:
+            at = datetime.fromtimestamp(b["t"] / 1000.0, tz)
+            shut = int(datetime.combine(at.date(), close, tz).timestamp() * 1000)
+            if shut > b["t"]:
+                e = min(e, shut)
+        b["e"] = e
+
+
 def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Optional[int] = None,
                buffer: int = 1) -> dict[str, Any]:
     if range_ not in YAHOO_RANGES:
@@ -116,13 +143,15 @@ def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Op
             "c": c[i],
             "v": v[i] if i < len(v) else None,
         })
+    zone = meta.get("exchangeTimezoneName") or "UTC"
+    _bar_ends(bars, interval, zone, (meta.get("currentTradingPeriod") or {}).get("regular"))
     return {
         "source": "yahoo",
         "symbol": meta.get("symbol") or symbol,
         "name": meta.get("longName") or meta.get("shortName") or symbol,
         "currency": meta.get("currency"),
         "exchange": meta.get("exchangeName") or meta.get("fullExchangeName"),
-        "timezone": meta.get("exchangeTimezoneName") or "UTC",     # where it is listed (America/New_York)
+        "timezone": zone,     # where it is listed (America/New_York)
         "range": range_,
         "interval": interval,
         "end_ms": end,
@@ -153,6 +182,7 @@ def ccxt_ohlc(symbol: str, exchange: Optional[str] = None, range_: str = "1y", i
         raise ValueError("CCXT %s: %s" % (name, e)) from e
     bars = [{"t": int(row[0]), "o": row[1], "h": row[2], "l": row[3], "c": row[4], "v": row[5]}
             for row in raw if int(row[0]) <= end]
+    _bar_ends(bars, interval, "UTC", None)     # crypto trades round the clock: a bar ends its interval on
     return {
         "source": "ccxt",
         "symbol": symbol,

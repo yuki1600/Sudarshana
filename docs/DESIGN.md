@@ -121,7 +121,11 @@ the parts they are built from.
   period), hoverable all the same. The events are told on hover only, never as text tags under the chart.
 - Hovering a period or a sign entry washes its stretch over the price in its colour (a sign entry's: its stay in the
   sign, until the graha's next entry) and writes the price's change across it at the top, `+3.42%`, green or red as the
-  % tool's: from the close before the stretch to the close it ends on, over all the loaded bars, not only those in view.
+  % tool's, over all the loaded bars, not only those in view. It starts from the latest open or close at or before the
+  stretch: the open of the bar it starts in when that is mid-session, the close before when it starts while the market is
+  shut. It ends on the close of the bar it ends in (the last close before, when it ends while the market is shut). The two
+  bars it uses are lit in the stretch's colour, each with a dot on the price taken (the start's open or close, the end's
+  close).
 - The Moon's marks sit straight over their candle, 16px (by default) clear of the highest high around it (the candle, two
   either side, more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and
   never touch a candle; the tithi chosen for above (Purnima by default) over the candles, the one for below (Amavasya)

@@ -2724,6 +2724,18 @@ main>.pane>.finance {
   fill-opacity: .1;
 }
 
+/* the two bars a hovered stretch's % is taken on: the column lit, a dot on the price used */
+.finance-end-bar {
+  fill: var(--ev);
+  fill-opacity: .22;
+}
+
+.finance-end-dot {
+  fill: var(--ev);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
 /* the Moon's marks on the candles, each lit as far as its tithi has come (Purnima white, Amavasya black); an eclipse
    ringed in gold */
 .finance-moon .dark {
