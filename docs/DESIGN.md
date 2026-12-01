@@ -140,7 +140,10 @@ the parts they are built from.
   number of bars wide (the timeframe's, counted once on the latest bars, or fewer zoomed in) and a drag moves it a part
   of a bar at a time, once a frame, the bars under the pointer staying under it, at any timeframe; earlier bars are
   fetched before the view reaches them, and their arriving never moves it. Dragged back to the latest bar, it follows
-  the live bars again.
+  the live bars again. Picking another timeframe while away from the latest bars (dragged back or zoomed) keeps the place:
+  the new timeframe opens centred on the moment in the middle of the view, at its own width (a new symbol starts at the
+  latest bars). While away, a small round arrow sits at the chart's right edge, half way up, beside the price axis: a
+  click goes back to the latest bars, live, at the timeframe's width.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.

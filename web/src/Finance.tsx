@@ -1015,10 +1015,17 @@ export function Finance() {
   const { width, height } = size;
 
   useEffect(() => { setDraft(symbol); }, [symbol]);
+  /** The moment in the middle of the view when another timeframe was picked away from the latest bars: the new timeframe
+   *  opens centred on it */
+  const centerOn = useRef<number | null>(null);
   useEffect(() => {
     setSelection(null); setHoverBar(null); setZoomBars(null);
-    setBufferEndMs(null); setWindowEnd(null);
-  }, [symbol, rangeId]);     // a new symbol or timeframe starts afresh; Line or Candles keeps the zoom
+    const c = centerOn.current;
+    if (c == null) { setBufferEndMs(null); setWindowEnd(null); return; }
+    const live = Date.now(), bufEnd = Math.min(live, Math.round(c + preset.ms));
+    setBufferEndMs(live - bufEnd < 60_000 ? null : bufEnd);
+    setWindowEnd(Math.min(live, c + preset.ms / 2));     // near enough until its bars come, then centred on them
+  }, [symbol, rangeId]);     // a new symbol starts afresh at the latest bars, a timeframe where the view was; Line or Candles keeps the zoom
 
   const ohlc = useQuery({
     queryKey: ["finance-ohlc", symbol, preset.range, preset.interval, bufferEndMs, PAN_BUFFER],
@@ -1071,6 +1078,23 @@ export function Finance() {
       setBufferEndMs((prev) => (prev === keyed ? prev : keyed));
     }, 160);
   };
+  // the new timeframe's bars come: the view centred on the moment it was centred on, the timeframe's width
+  useEffect(() => {
+    const c = centerOn.current;
+    if (c == null || ohlc.isPlaceholderData || ohlc.data?.interval !== preset.interval || bars.length < 2) return;
+    centerOn.current = null;
+    const n = bars.length, end = Math.min(n - 1, Math.max(span, bufAxis.at(c) + span / 2));
+    setWindowEnd(end >= n - 1 - 1e-6 && bufferEndMs == null ? null : bufAxis.time(end));
+  }, [bars, ohlc.isPlaceholderData]);
+  /** Another timeframe: away from the latest bars, it opens on the middle of the view */
+  const pickRange = (id: string) => {
+    if (id === preset.id) return;
+    centerOn.current = (windowEnd != null || zoomBars != null) && bars.length >= 2 ? bufAxis.time((loIdx + endIdx) / 2) : null;
+    setRangeId(id);
+  };
+  /** Back to the latest bars, live, at the timeframe's width */
+  const toLatest = () => { setSelection(null); setZoomBars(null); setBufferEndMs(null); setWindowEnd(null); };
+  const away = windowEnd != null || bufferEndMs != null;
   const panBy = (by: number) => { if (bars.length >= 2) endAt(endIdx + by, span); };
   /** A scroll: the view ``scale`` times narrower (4 bars at the least, the timeframe at the most), the bar ``frac`` of
    *  the way across staying where it is */
@@ -1134,7 +1158,7 @@ export function Finance() {
           </form>
           <div role="group" aria-label="Range" className="finance-seg">
             {RANGES.map((r) => (
-              <button key={r.id} type="button" aria-pressed={preset.id === r.id} onClick={() => setRangeId(r.id)}>{r.label}</button>
+              <button key={r.id} type="button" aria-pressed={preset.id === r.id} onClick={() => pickRange(r.id)}>{r.label}</button>
             ))}
           </div>
           <div role="group" aria-label="Chart style" className="finance-seg">
@@ -1175,7 +1199,12 @@ export function Finance() {
               markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
               width={width} height={height} intraday={intraday} zone={zone}
             />
-          ) : (
+          ) : null}
+          {shownBars.length >= 2 && width > 0 && height > 0 && away && (
+            <button type="button" className="finance-latest" style={{ right: PAD.r + 8 }} aria-label="To the latest bar"
+              data-tip="To the latest bar" onClick={toLatest}><Icon name="latest" /></button>
+          )}
+          {shownBars.length >= 2 && width > 0 && height > 0 ? null : (
             <p className="empty">{ohlc.isPending ? "Fetching prices…" : "Enter a Yahoo ticker (AAPL, RELIANCE.NS) or a CCXT pair (BTC/USDT)."}</p>
           )}
           {eventsQ.isError && <p role="alert" className="error banner finance-error">{eventsQ.error.message}</p>}

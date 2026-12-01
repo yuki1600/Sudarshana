@@ -2562,6 +2562,34 @@ main>.pane>.finance {
   border-radius: .25rem;
 }
 
+/* away from the latest bars: a small round arrow at the chart's right edge, back to them */
+.finance-latest {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  transform: translateY(-50%);
+  opacity: .75;
+}
+
+.finance-latest:hover {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+.finance-latest svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .finance-grid {
   stroke: var(--chart-line);
   stroke-opacity: .22;

@@ -32,6 +32,7 @@ const PATHS = {
   insights: "M12 2.5Q13 11 21.5 12Q13 13 12 21.5Q11 13 2.5 12Q11 11 12 2.5z",   // a four-point sparkle
   prev: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
+  latest: "M4 12h12M11 6l6 6-6 6M20 5v14",   // an arrow to a line: on to the latest bar
   undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   down: "M5 9l7 7 7-7",
   natal: "M7 19V5l10 14V5",
