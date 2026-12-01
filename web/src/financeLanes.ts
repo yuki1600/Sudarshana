@@ -71,10 +71,37 @@ export function fitLanes<T extends LaneItem>(lanes: { items: T[]; maxRows: numbe
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** A moment in a flag: `17 Sep 07:42`, in this browser's zone (the axis's). */
-export function shortWhen(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+/** A zone's offset from UTC at a moment, in ms (what UTC needs added for the zone's clock). ``zone``: an IANA name
+ *  (America/New_York); none, this browser's. Kept by the quarter hour, within which no zone's offset changes. */
+const zoneFormats = new Map<string, Intl.DateTimeFormat | null>();
+const zoneOffsets = new Map<string, number>();
+export function zoneOffset(t: number, zone?: string): number {
+  if (!zone) return -new Date(t).getTimezoneOffset() * 60_000;
+  const key = `${zone}|${Math.floor(t / 900_000)}`, kept = zoneOffsets.get(key);
+  if (kept != null) return kept;
+  if (!zoneFormats.has(zone)) {
+    try {
+      zoneFormats.set(zone, new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }));
+    } catch { zoneFormats.set(zone, null); }     // a zone this browser doesn't know: its own
+  }
+  const f = zoneFormats.get(zone);
+  if (!f) return -new Date(t).getTimezoneOffset() * 60_000;
+  const p = Object.fromEntries(f.formatToParts(new Date(t)).map((x) => [x.type, Number(x.value)]));
+  const off = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(t / 60_000) * 60_000;
+  if (zoneOffsets.size > 20_000) zoneOffsets.clear();
+  zoneOffsets.set(key, off);
+  return off;
+}
+
+/** A moment as the zone's clock shows it, read with the getUTC… methods */
+export const zoneClock = (t: number, zone?: string) => new Date(t + zoneOffset(t, zone));
+/** The moment a zone's clock (as from zoneClock) shows */
+const fromClock = (w: number, zone?: string) => w - zoneOffset(w - zoneOffset(w, zone), zone);
+
+/** A moment in a flag: `17 Sep 07:42`, in the chart's zone (the axis's). */
+export function shortWhen(ms: number, zone?: string): string {
+  const d = zoneClock(ms, zone);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 
 type Unit = "h" | "d" | "w" | "m" | "y";
@@ -86,36 +113,39 @@ const STEPS: [Unit, number, number][] = [
 ];
 
 /** Date ticks for [t0, t1] drawn ``width`` px wide, at least ``minPx`` apart: on the hour, at midnight, on Mondays, on
- *  the 1st of a month or on 1 January, whichever step first leaves the room. Labels: `14:00`, `17 Sep`, `Sep`, `2027`. */
-export function timeTicks(t0: number, t1: number, width: number, minPx = 90): { t: number; label: string }[] {
+ *  the 1st of a month or on 1 January (by ``zone``'s clock; none, this browser's), whichever step first leaves the room.
+ *  Labels: `14:00`, `17 Sep`, `Sep`, `2027`. */
+export function timeTicks(t0: number, t1: number, width: number, minPx = 90, zone?: string): { t: number; label: string }[] {
   const span = t1 - t0;
   if (!(span > 0) || !(width > 0)) return [];
   const [unit, n] = STEPS.find(([, , ms]) => (ms / span) * width >= minPx) ?? STEPS[STEPS.length - 1];
-  const d = new Date(t0);
-  d.setMinutes(0, 0, 0);
-  if (unit !== "h") d.setHours(0);
-  if (unit === "w") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));     // back to Monday
-  if (unit === "m" || unit === "y") d.setDate(1);
-  if (unit === "y") d.setMonth(0);
-  const on = () => unit === "h" ? d.getHours() % n === 0 : unit === "m" ? d.getMonth() % n === 0 : unit === "y" ? d.getFullYear() % n === 0 : true;
+  const d = zoneClock(t0, zone);     // the zone's clock, read and stepped with the UTC methods
+  d.setUTCMinutes(0, 0, 0);
+  if (unit !== "h") d.setUTCHours(0);
+  if (unit === "w") d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));     // back to Monday
+  if (unit === "m" || unit === "y") d.setUTCDate(1);
+  if (unit === "y") d.setUTCMonth(0);
+  const on = () => unit === "h" ? d.getUTCHours() % n === 0 : unit === "m" ? d.getUTCMonth() % n === 0 : unit === "y" ? d.getUTCFullYear() % n === 0 : true;
   const next = () => {
-    if (unit === "h") d.setHours(d.getHours() + 1);
-    else if (unit === "d") d.setDate(d.getDate() + 1);
-    else if (unit === "w") d.setDate(d.getDate() + 7);
-    else if (unit === "m") d.setMonth(d.getMonth() + 1);
-    else d.setFullYear(d.getFullYear() + 1);
+    if (unit === "h") d.setUTCHours(d.getUTCHours() + 1);
+    else if (unit === "d") d.setUTCDate(d.getUTCDate() + 1);
+    else if (unit === "w") d.setUTCDate(d.getUTCDate() + 7);
+    else if (unit === "m") d.setUTCMonth(d.getUTCMonth() + 1);
+    else d.setUTCFullYear(d.getUTCFullYear() + 1);
   };
   const out: { t: number; label: string }[] = [];
   let skip = 0;      // days stepped by 2 count from the first tick
-  for (let i = 0; i < 2000 && d.getTime() <= t1 && out.length < 200; i++, next()) {
-    if (d.getTime() < t0 || !on()) continue;
+  for (let i = 0; i < 2000 && out.length < 200; i++, next()) {
+    const t = fromClock(d.getTime(), zone);
+    if (t > t1) break;
+    if (t < t0 || !on()) continue;
     if (unit === "d" && n > 1 && skip++ % n) continue;
-    const day = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-    const label = unit === "h" ? (d.getHours() === 0 ? day : `${pad2(d.getHours())}:00`)
+    const day = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+    const label = unit === "h" ? (d.getUTCHours() === 0 ? day : `${pad2(d.getUTCHours())}:00`)
       : unit === "d" || unit === "w" ? day
-      : unit === "m" ? (d.getMonth() === 0 ? String(d.getFullYear()) : MONTHS[d.getMonth()])
-      : String(d.getFullYear());
-    out.push({ t: d.getTime(), label });
+      : unit === "m" ? (d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : MONTHS[d.getUTCMonth()])
+      : String(d.getUTCFullYear());
+    out.push({ t, label });
   }
   return out;
 }
@@ -148,13 +178,13 @@ export function barAxis(ts: number[]): { at: (t: number) => number; time: (i: nu
 /** Date ticks for bars drawn ``width`` px wide on a bar axis: timeTicks at the density the bars give an hour of trading,
  *  placed by ``xOf``, then thinned to ``minPx`` apart, the ticks that name a day (or month, year) kept before the hours, so
  *  a session's first tick after a night shut still says which day it is. */
-export function barTicks(ts: number[], width: number, xOf: (t: number) => number, minPx = 90): { t: number; label: string; x: number }[] {
+export function barTicks(ts: number[], width: number, xOf: (t: number) => number, minPx = 90, zone?: string): { t: number; label: string; x: number }[] {
   const n = ts.length;
   if (n < 2 || !(width > 0)) return [];
   const { step } = barAxis(ts);
   const pxPerMs = width / (n - 1) / step;
   const t0 = ts[0], t1 = ts[n - 1];
-  const all = timeTicks(t0, t1, (t1 - t0) * pxPerMs, minPx).map((k) => ({ ...k, x: xOf(k.t) }));
+  const all = timeTicks(t0, t1, (t1 - t0) * pxPerMs, minPx, zone).map((k) => ({ ...k, x: xOf(k.t) }));
   const named = (l: string) => !l.includes(":");
   const kept: typeof all = [];
   for (const k of [...all.filter((k) => named(k.label)), ...all.filter((k) => !named(k.label))]) {
@@ -162,6 +192,6 @@ export function barTicks(ts: number[], width: number, xOf: (t: number) => number
   }
   kept.sort((a, b) => a.x - b.x);
   // an hour's tick on another day than the tick before it (a session opening after a night shut) names its day
-  const dayOf = (t: number) => { const d = new Date(t); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+  const dayOf = (t: number) => { const d = zoneClock(t, zone); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
   return kept.map((k, i) => (i && !named(k.label) && dayOf(k.t) !== dayOf(kept[i - 1].t) ? { ...k, label: dayOf(k.t) } : k));
 }

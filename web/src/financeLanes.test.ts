@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barAxis, barTicks, fitLanes, laneHeight, laneRows, packRows, ROW, timeTicks, type LaneItem } from "./financeLanes.ts";
+import { barAxis, barTicks, fitLanes, laneHeight, laneRows, packRows, ROW, shortWhen, timeTicks, zoneOffset, type LaneItem } from "./financeLanes.ts";
 
 const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to && b.from < a.to;
 
@@ -74,4 +74,14 @@ test("on the bar axis each bar takes the same width, a night or weekend shut non
   const ticks = barTicks(ts, 1300, (t) => (ax.at(t) / 13) * 1300);
   for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i].x - ticks[i - 1].x >= 90 * 0.75, "ticks don't crowd");
   assert.ok(ticks.some((k) => !k.label.includes(":")), "the second day is named");
+});
+
+test("ticks and flags follow the zone asked for", () => {
+  const t = Date.UTC(2026, 8, 17, 13, 30);     // 09:30 in New York (EDT), 19:00 in Kolkata
+  assert.equal(shortWhen(t, "America/New_York"), "17 Sep 09:30");
+  assert.equal(shortWhen(t, "Asia/Kolkata"), "17 Sep 19:00");
+  assert.equal(zoneOffset(t, "UTC"), 0);
+  const ticks = timeTicks(Date.UTC(2026, 8, 17, 0), Date.UTC(2026, 8, 20, 0), 1200, 90, "America/New_York");
+  const midnight = ticks.find((k) => !k.label.includes(":"))!;
+  assert.equal(shortWhen(midnight.t, "America/New_York").slice(-5), "00:00", "a day's tick at New York's midnight");
 });

@@ -519,6 +519,8 @@ export interface FinanceOhlc {
   name: string;
   currency?: string | null;
   exchange?: string | null;
+  /** the IANA zone it is listed in (America/New_York; UTC for crypto) */
+  timezone?: string | null;
   range: string;
   interval: string;
   bars: FinanceBar[];

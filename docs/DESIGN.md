@@ -99,11 +99,16 @@ the parts they are built from.
 - The timeframes are H (a day of 5-minute bars), D (a week of 15-minute bars), W (a month of hourly bars), 3M, 6M and Y.
   Time runs in bars: each bar takes the same width, so the nights and weekends a market is shut take no room and the
   candles never bunch; the events, bands and date ticks are placed on the same axis, a session's first tick after a shut
-  naming its day.
+  naming its day. The date ticks' lines through the price are a darker grey than the price's grid, so where a day (or week,
+  month) starts reads at a glance.
+- One row under the chart: the hovered bar's date and time, then the time zone they are told in (a picker: where it is
+  listed, the default, or the user's own; crypto is listed in UTC), its OHLC and volume; then at the row's end the
+  Events drop-down (a check for each kind: Sign entry, Eclipse, Retrogression, Combustion, Conjunction, Opposition) and
+  the graha chips. Every time on the chart (ticks, flags, hovers) follows the zone picked.
 - The chart uses its whole height: the Signs lane over the price, the price, and lanes under it (Retro next to it, then
   Combust, then Aspects: conjunctions and oppositions), the date ticks last, so the two periods sit together. Each lane is
   drawn only while its kind is on and has something in view, its name small and uppercase in the price axis's column
-  (short enough for it); the chips name them in full (Retrogression, Combustion), in the order they are drawn.
+  (short enough for it); the Events drop-down names them in full (Retrogression, Combustion), in the order they are drawn.
 - A sign entry is a flag, a pill with no stem: the graha's abbreviation in its colour, then `→ Vi`, then the date and time
   muted (`17 Sep 07:42`). A conjunction or opposition is an icon with its grahas' names, `Ju ●● Sa`: the two grahas as
   dots in their colours, overlapping for a conjunction, apart on a line for an opposition, each one's abbreviation in its
@@ -121,7 +126,7 @@ the parts they are built from.
   under the lowest low around it. Each is a small Moon lit as far as its tithi has come, a fifteenth a tithi: white lit
   part, black dark part, the lit side on the right through the bright half and on the left through the dark (Purnima all
   white, Amavasya all black); the hover gives the % lit. An eclipse goes in place of its Full or New Moon's mark, ringed
-  in gold. The Moon's marks show while both the Moon phases chip and Mo are on; the eclipses while the Eclipse chip is,
+  in gold. The Moon's marks show whenever Mo is chosen (there is no Moon phases choice); the eclipses while Eclipse is checked,
   whatever grahas are chosen. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from
   the candles (8 to 48px): the chart's settings, the gear beside the % tool.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze

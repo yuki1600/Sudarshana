@@ -122,6 +122,7 @@ def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Op
         "name": meta.get("longName") or meta.get("shortName") or symbol,
         "currency": meta.get("currency"),
         "exchange": meta.get("exchangeName") or meta.get("fullExchangeName"),
+        "timezone": meta.get("exchangeTimezoneName") or "UTC",     # where it is listed (America/New_York)
         "range": range_,
         "interval": interval,
         "end_ms": end,
@@ -158,6 +159,7 @@ def ccxt_ohlc(symbol: str, exchange: Optional[str] = None, range_: str = "1y", i
         "name": symbol,
         "currency": symbol.split("/")[-1] if "/" in symbol else None,
         "exchange": name,
+        "timezone": "UTC",     # crypto trades round the clock; its exchanges keep UTC
         "range": range_,
         "interval": interval,
         "end_ms": end,

@@ -2582,7 +2582,7 @@ main>.pane>.finance {
 /* the date ticks' lines through the price */
 .finance-tick {
   stroke: var(--chart-line);
-  stroke-opacity: .12;
+  stroke-opacity: .34;
   stroke-width: 1;
 }
 
@@ -2850,12 +2850,45 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
-.finance-kinds {
+.finance-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .75rem;
+}
+
+/* the time zone the times are told in, after the date: where it is listed, or yours */
+.finance-zone {
+  padding: .0625rem .25rem;
+  border: 1px solid var(--line);
+  border-radius: .375rem;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+}
+
+/* the Events drop-down, then the grahas, at the row's end */
+.finance-events {
   margin-left: auto;
 }
 
-.finance-kinds button[aria-pressed="true"] {
+.finance-events-button {
+  gap: .375rem;
+  color: var(--ink);
+  font: inherit;
   font-weight: 600;
+}
+
+.finance-checks label {
+  justify-content: flex-start;
+  gap: .5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.finance-checks input {
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 /* the chart's settings (the tithis marked, the marks' size and distance) behind a gear beside the % tool */
@@ -2930,18 +2963,6 @@ main>.pane>.finance {
 .finance-settings-panel select {
   min-width: 11rem;
   font: inherit;
-}
-
-.finance-grahas-row {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem .75rem;
-  padding: .375rem .75rem;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-  font-size: calc(.75rem * var(--list-scale, 1));
 }
 
 .finance-grahas {

@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
-import { barAxis, barTicks, DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, type LaneItem } from "./financeLanes";
+import { barAxis, barTicks, DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
 import { SIGN_NAMES, SIGNS } from "./format";
 import { useKept, useSaved } from "./hooks";
 import { Icon } from "./Icons";
@@ -34,9 +34,10 @@ const GRAHAS: { id: string; abbr: string; color: string; dash: string }[] = [
   { id: "Neptune", abbr: "Ne", color: "#4c6ef5", dash: "2 4" },
   { id: "Pluto", abbr: "Pl", color: "#ae3ec9", dash: "7 2 1 2" },
 ];
-const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [     // in the order they are drawn, top to bottom
+/** The events chosen in the Events drop-down, in the order they are drawn, top to bottom. The Moon's phases are not
+ *  among them: they are drawn whenever Mo is chosen */
+const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [
   { id: "ingress", label: "Sign entry" },
-  { id: "phase", label: "Moon phases" },
   { id: "eclipse", label: "Eclipse" },
   { id: "station", label: "Retrogression" },
   { id: "combustion", label: "Combustion" },
@@ -63,15 +64,6 @@ const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
 const DAY = 86_400_000;
 
-// once: Moon phases on in the event kinds saved before they existed; after that, turning them off stays off
-try {
-  if (!localStorage.getItem("view.financeKindsPhase")) {
-    const key = "view.financeEventKinds", saved = localStorage.getItem(key);
-    if (saved && !saved.split(",").includes("phase")) localStorage.setItem(key, `${saved},phase`);
-    localStorage.setItem("view.financeKindsPhase", "1");
-  }
-} catch { /* private window: this page only */ }
-
 const TITHIS = ["Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami", "Shasthi", "Saptami", "Ashtami", "Navami",
   "Dashami", "Ekadashi", "Dvadashi", "Trayodashi", "Chaturdashi"];
 /** Tithi n (1 .. 30) by name: Purnima and Amavasya alone, the rest with their paksha (as the server names them) */
@@ -91,22 +83,32 @@ function fmtPrice(n: number | null | undefined, currency?: string | null) {
   return currency ? `${s} ${currency}` : s;
 }
 
-function fmtWhen(ms: number, intraday: boolean) {
-  const d = new Date(ms);
+/** The footer's moment in ``zone`` (none: this browser's) */
+function fmtWhen(ms: number, intraday: boolean, zone?: string) {
+  const d = new Date(ms), timeZone = safeZone(zone);
   return intraday
-    ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
-    : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+    ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone })
+    : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric", timeZone });
 }
 
+/** A zone this browser knows, else none (its own) */
+function safeZone(zone?: string | null) {
+  if (!zone) return undefined;
+  try { new Intl.DateTimeFormat(undefined, { timeZone: zone }); return zone; } catch { return undefined; }
+}
+
+/** A zone's place, for the time zone picker: `New York`, `UTC` */
+const zonePlace = (zone: string) => zone.split("/").pop()!.replace(/_/g, " ");
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
-/** An event's moment in full, `17 Sep 2026, 07:42`, in this browser's zone (the axis's) */
-function fullWhen(ms: number) {
-  const d = new Date(ms);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+/** An event's moment in full, `17 Sep 2026, 07:42`, in the chart's zone (the axis's) */
+function fullWhen(ms: number, zone?: string) {
+  const d = zoneClock(ms, zone);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
 }
 /** That zone's short name at a moment (IST, GMT+5:30, EDT) */
-function zoneAt(ms: number) {
-  try { return new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName")?.value ?? ""; } catch { return ""; }
+function zoneAt(ms: number, zone?: string) {
+  try { return new Intl.DateTimeFormat(undefined, { timeZoneName: "short", timeZone: zone }).formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName")?.value ?? ""; } catch { return ""; }
 }
 
 function niceTicks(lo: number, hi: number, n = 5) {
@@ -207,8 +209,8 @@ function litPath(x: number, y: number, r: number, share: number, waxing: boolean
 }
 
 /** What a hover says of an event: its title and lines, every moment with its date, time and zone */
-function describe(e: FinanceEvent): { title: string; lines: string[] } {
-  const at = (ms: number) => `${fullWhen(ms)} ${zoneAt(ms)}`.trim();
+function describe(e: FinanceEvent, zone?: string): { title: string; lines: string[] } {
+  const at = (ms: number) => `${fullWhen(ms, zone)} ${zoneAt(ms, zone)}`.trim();
   if (isPeriod(e)) {
     const end = e.t_end!;
     const days = (end - e.t) / DAY;
@@ -216,13 +218,13 @@ function describe(e: FinanceEvent): { title: string; lines: string[] } {
     const signs = e.sign && e.sign_to ? (e.sign === e.sign_to ? `in ${signName(e.sign)}` : `${signName(e.sign)} → ${signName(e.sign_to)}`) : "";
     return {
       title: e.detail || e.label,
-      lines: [`${e.open_start ? "before " : ""}${fullWhen(e.t)} – ${e.open_end ? "after " : ""}${at(end)}`,
+      lines: [`${e.open_start ? "before " : ""}${fullWhen(e.t, zone)} – ${e.open_end ? "after " : ""}${at(end)}`,
         [e.open_start || e.open_end ? "" : long, signs].filter(Boolean).join(" · ")].filter(Boolean),
     };
   }
   if (e.kind === "phase") {
     const name = tithiName(e.tithi ?? 15);
-    return { title: e.label, lines: [`${name} ends ${at(e.t)}`, ...(e.t_start != null ? [`began ${fullWhen(e.t_start)}`] : []),
+    return { title: e.label, lines: [`${name} ends ${at(e.t)}`, ...(e.t_start != null ? [`began ${fullWhen(e.t_start, zone)}`] : []),
       `the Moon ${Math.round(litShare(e.tithi ?? 15) * 100)}% lit`] };
   }
   if (e.kind === "conjunction" || e.kind === "opposition") {
@@ -246,9 +248,9 @@ function textW(text: string, bold = false) {
 
 /** A label's pieces: the graha's abbreviation in its colour, the rest in ink, a time muted; ``full``: with the time */
 type Part = { text: string; color?: string; muted?: boolean };
-function flagParts(e: FinanceEvent, full: boolean): Part[] {
+function flagParts(e: FinanceEvent, full: boolean, zone?: string): Part[] {
   const g = grahaStyle(e.bodies[0]);
-  return [{ text: g.abbr, color: g.color }, { text: ` → ${e.sign ?? ""}` }, ...(full ? [{ text: ` ${shortWhen(e.t)}`, muted: true }] : [])];
+  return [{ text: g.abbr, color: g.color }, { text: ` → ${e.sign ?? ""}` }, ...(full ? [{ text: ` ${shortWhen(e.t, zone)}`, muted: true }] : [])];
 }
 
 /** A conjunction's or opposition's icon, ASPECT_W wide: its two grahas as dots in their colours, overlapping for a
@@ -272,7 +274,7 @@ type YView = { mid: number; half: number };
 
 function PriceChart({
   bars, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
-  view, setView, yView, setYView, markR, markGap, windowMs, onSlide, width, height, intraday,
+  view, setView, yView, setYView, markR, markGap, windowMs, onSlide, width, height, intraday, zone,
 }: {
   bars: FinanceBar[];
   fullBars: FinanceBar[];
@@ -300,6 +302,8 @@ function PriceChart({
   width: number;
   height: number;
   intraday: boolean;
+  /** the zone its times are told in (an IANA name); none, this browser's */
+  zone?: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<
@@ -337,11 +341,11 @@ function PriceChart({
         const w = aspectW(e), x0 = Math.min(x(e.t) - w / 2, right - w);
         return { e, x0, x1: x0, at: x(e.t), widths: [w] };
       }
-      return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true)), partsW(flagParts(e, false))] };
+      return { e, x0: x(e.t), x1: x(e.t), at: x(e.t), widths: [partsW(flagParts(e, true, zone)), partsW(flagParts(e, false, zone))] };
     }));
     const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
     return { packed, heights };
-  }, [inView, axis, slots, plotW, left, right, height, grahas]);
+  }, [inView, axis, slots, plotW, left, right, height, grahas, zone]);
 
   const laneY: number[] = [];
   let y = TOP;
@@ -391,7 +395,7 @@ function PriceChart({
   };
   const yAt = (c: number) => padT + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
   const yTicks = niceTicks(y0, y1);
-  const tTicks = barTicks(bars.map((b) => b.t), plotW, xAt);
+  const tTicks = barTicks(bars.map((b) => b.t), plotW, xAt, 90, zone);
   const candleW = Math.max(2, Math.min(10, (plotW / Math.max(bars.length, 1)) * 0.65));
 
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
@@ -571,7 +575,7 @@ function PriceChart({
 
   const hot = hover?.e;
   const hotColor = hot ? (ON_CANDLES.has(hot.kind) ? "var(--ink)" : isPeriod(hot) ? bandColor(hot) : eventColor(hot, grahas)) : "";
-  const said = hot && describe(hot);
+  const said = hot && describe(hot, zone);
   // the hovered event's stretch, washed over the price with the price's change across it
   const stretch = hot && !ON_CANDLES.has(hot.kind) ? stretchOf(hot, events) : null;
   const wash = stretch && (() => {
@@ -734,7 +738,7 @@ function PriceChart({
                 </g>
               );
             }
-            const parts = flagParts(e, p.fit === 0);
+            const parts = flagParts(e, p.fit === 0, zone);
             return (
               <g key={`f${i}-${k}`} className={`finance-flag${on ? " hot" : ""}`} style={vars}>
                 <rect x={p.from} y={ry + 2} width={p.to - p.from} height={ROW - 4} rx={3} />
@@ -838,6 +842,37 @@ function ChartSettings({ openKey, down, className }: { openKey: string; down?: b
   );
 }
 
+/** The events drawn, chosen in one drop-down: a check for each kind, in the order they are drawn. Open over a refresh. */
+function EventsMenu({ kinds, toggle }: { kinds: Set<string>; toggle: (id: string) => void }) {
+  const [open, setOpen] = useKept<boolean>("financeEventsOpen", false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const on = EVENT_KINDS.filter((k) => kinds.has(k.id)).length;
+  return (
+    <span className="finance-settings finance-events" ref={box}>
+      <button type="button" className="finance-gear finance-events-button" aria-expanded={open} aria-haspopup="dialog"
+        onClick={() => setOpen(!open)}>Events <span className="muted">{on}</span><span aria-hidden="true">▾</span></button>
+      {open && (
+        <div className="finance-settings-panel finance-checks" role="dialog" aria-label="Events">
+          {EVENT_KINDS.map((k) => (
+            <label key={k.id}>
+              <input type="checkbox" checked={kinds.has(k.id)} onChange={() => toggle(k.id)} />
+              <span>{k.label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 function SymbolField({ value, onChange, onPick }: { value: string; onChange: (v: string) => void; onPick: (s: string) => void }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -914,6 +949,8 @@ export function Finance() {
   const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
   const [markSize] = useSaved<string>("financeMoonSize", "9");
   const [markGap] = useSaved<string>("financeMarkGap", "16");
+  // the times told where it is listed (the default) or in this browser's zone
+  const [zonePick, setZonePick] = useSaved<string>("financeZone", "listed");
   const preset = RANGES.find((r) => r.id === (rangeId === "M" ? "W" : rangeId)) ?? RANGES[RANGES.length - 1];     // M, kept from before, is W
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -1017,7 +1054,11 @@ export function Finance() {
   const bufferSpan = bars.length >= 2 ? { start: bars[0].t, end: bars[bars.length - 1].t } : null;
 
   // with no graha chosen only the eclipses are drawn, so only they are asked for
-  const kindList = useMemo(() => ([...kinds] as FinanceEventKind[]).filter((k) => grahas.size > 0 || k === "eclipse"), [kinds, grahas.size > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  // and the Moon's phases while Mo is chosen
+  const kindList = useMemo(() => [
+    ...([...kinds] as FinanceEventKind[]).filter((k) => k !== "phase" && (grahas.size > 0 || k === "eclipse")),
+    ...(grahas.has("Moon") ? ["phase" as const] : []),
+  ], [kinds, grahas]);
   const eventsQ = useQuery({
     queryKey: ["finance-events", birth, bufferSpan?.start, bufferSpan?.end, kindList.join(","), tithis.join(",")],
     queryFn: () => api.financeEvents(birth!, bufferSpan!.start, bufferSpan!.end, kindList, tithis),
@@ -1027,7 +1068,7 @@ export function Finance() {
   });
 
   const events = useMemo(
-    () => (eventsQ.data ?? []).filter((e) => kinds.has(e.kind) && eventMatches(e, grahas)),
+    () => (eventsQ.data ?? []).filter((e) => (e.kind === "phase" || kinds.has(e.kind)) && eventMatches(e, grahas)),
     [eventsQ.data, kinds, grahas],
   );
   const last = frameBars[frameBars.length - 1] ?? bars[bars.length - 1];
@@ -1035,6 +1076,9 @@ export function Finance() {
   const change = last && first ? last.c - first.c : 0;
   const pct = last && first && first.c ? (change / first.c) * 100 : 0;
   const active = hoverBar ?? shownBars[shownBars.length - 1] ?? last;
+  const listedZone = safeZone(ohlc.data?.timezone) ?? "UTC";
+  const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = zonePick === "mine" ? undefined : listedZone;
 
   const toggleCsv = (value: string, set: (v: string) => void, id: string) => {
     const next = new Set(value.split(",").filter(Boolean));
@@ -1097,7 +1141,7 @@ export function Finance() {
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
               view={view} setView={setView} yView={yView} setYView={setYView} windowMs={preset.ms} onSlide={slideWindow}
               markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
-              width={width} height={height} intraday={intraday}
+              width={width} height={height} intraday={intraday} zone={zone}
             />
           ) : (
             <p className="empty">{ohlc.isPending ? "Fetching prices…" : "Enter a Yahoo ticker (AAPL, RELIANCE.NS) or a CCXT pair (BTC/USDT)."}</p>
@@ -1105,29 +1149,26 @@ export function Finance() {
           {eventsQ.isError && <p role="alert" className="error banner finance-error">{eventsQ.error.message}</p>}
         </div>
 
-        <div className="finance-ohlc" aria-live="polite">
+        <div className="finance-ohlc">
           {active ? (
-            <>
-              <span className="muted">{fmtWhen(active.t, intraday)}</span>
+            <span className="finance-when" aria-live="polite">
+              <span className="muted">{fmtWhen(active.t, intraday, zone)}</span>
+              <select className="finance-zone" translate="no" value={zonePick === "mine" ? "mine" : "listed"} data-tip="Time zone: where it is listed, or yours"
+                aria-label="Time zone" onChange={(e) => setZonePick(e.target.value)}>
+                <option value="listed">{zonePlace(listedZone)} · {zoneAt(active.t, listedZone)}</option>
+                <option value="mine">{zonePlace(myZone)} · {zoneAt(active.t, myZone)}</option>
+              </select>
               <span>O <strong>{fmtPrice(active.o ?? active.c)}</strong></span>
               <span>H <strong>{fmtPrice(active.h ?? active.c)}</strong></span>
               <span>L <strong>{fmtPrice(active.l ?? active.c)}</strong></span>
               <span>C <strong>{fmtPrice(active.c)}</strong></span>
               {active.v != null && <span className="muted">Vol {active.v.toLocaleString()}</span>}
-            </>
+            </span>
           ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom · drag the price axis to stretch or squeeze it</span>}
-          <div role="group" aria-label="Event types" className="astro-chips finance-kinds">
-            {EVENT_KINDS.map((k) => (
-              <button key={k.id} type="button" aria-pressed={kinds.has(k.id)}
-                onClick={() => toggleCsv(shownKinds, setShownKinds, k.id)}>
-                {k.label}
-              </button>
-            ))}
-          </div>
           {eventsQ.isFetching && <span className="muted">Overlays…</span>}
-        </div>
-        <div className="finance-grahas-row">
-          <div role="group" aria-label="Graha overlays" className="astro-chips finance-grahas">
+          <EventsMenu kinds={kinds} toggle={(id) => toggleCsv(shownKinds, setShownKinds, id)} />
+          <div role="group" aria-label="Graha overlays" className="astro-chips finance-grahas"
+            data-tip={grahas.size === 0 ? "Choose grahas to draw their events; Mo draws the Moon's phases too" : undefined}>
             {GRAHAS.map((g) => (
               <button key={g.id} type="button" aria-pressed={grahas.has(g.id)} title={g.id}
                 onClick={() => toggleCsv(shownGrahas, setShownGrahas, g.id)} style={{ "--g": g.color } as React.CSSProperties}>
@@ -1135,7 +1176,6 @@ export function Finance() {
               </button>
             ))}
           </div>
-          {grahas.size === 0 && <span className="muted">Select grahas to overlay their events</span>}
         </div>
       </div>
     </section>
