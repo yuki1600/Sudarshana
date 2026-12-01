@@ -523,7 +523,7 @@ def domain_timeline(natal, transit_ch, tb, cfg, s, d):
 AHEAD_YEARS = (1, 2, 5, 10)
 AHEAD_CAP = 24                          # events per graha: the fast ones fill it in months, the slow ones reach years
 AHEAD_GRAHAS = (1, 3, 4, 5, 6, 7, 8, 9)  # not the Moon: a sign every 2¼ days is the day-by-day calendar's
-SPEED = (0, 1.02, 15.4, 0.8, 2.2, 0.25, 1.26, 0.13, 0.22, 0.22)    # about the fastest each graha moves, degrees a day
+SPEED = (0, 1.02, 15.4, 0.8, 2.2, 0.25, 1.26, 0.13, 0.26, 0.26)    # about the fastest each graha moves, degrees a day (the true Rahu 0.259)
 FAST = {1, 4, 6}                        # Su, Me, Ve meet every natal graha within a year: only their contacts tied to the domain are listed
 
 

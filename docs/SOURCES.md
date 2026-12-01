@@ -559,7 +559,7 @@ in `YOGA_SOURCES`). Their verses were not found in the editions above, so for th
 | Pācakādi relationships | Pācaka, Bodhaka, Kāraka, Vedhaka houses from each graha | **convention**: no verse checked | `key_info.py` `PACHAKADI_HOUSES` |
 | 22nd drekkāṇa, 64th navāṃśa | See [§3](#3-divisional-charts-vargas) | PM 8.61, 9.4 | `key_info.py` `malicious_divisions` |
 | Transit calendar, longitude correlation, Dasa-Transit correlation | Each transit body's sign and house from natal points; exact aspects within an orb; Jupiter, Saturn and the nodes through the houses from a dasa lord | Gochara PD 26.1–8. The orbs and the correlation views are **convention** | `workflows.py`, `server/transits.py`, `server/windows.py` |
-| Searches (a body at a longitude, two bodies at an angle, stations, sign windows, end times) | Stepping and root finding, tolerances to the second | **astronomy**: numerical root finding (regula falsi and bisection, interpolated from one end of the bracket) | `time_search.py`, `mundane.py` `solve_longitude_crossing` |
+| Searches (a body at a longitude, two bodies at an angle, stations, sign windows, sign and nakshatra entries, end times) | Stepping and root finding, tolerances to the second; steps under half the shortest run of what is sought (a station 10 days, the true node's 1/20 day; an entry from the nearer edge of the part either way) | **astronomy**: numerical root finding (regula falsi and bisection, interpolated from one end of the bracket) | `time_search.py`, `mundane.py` `solve_longitude_crossing` |
 
 ---
 

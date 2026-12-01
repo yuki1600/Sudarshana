@@ -9,8 +9,8 @@ and tolerances that find moments to the second (docs/SOURCES.md section 12):
   lagna is involved, 3 days for the Moon, 10 days otherwise (halved for midpoints; negative to search back) until
   the value wraps through the target, then refined (regula falsi) to 1.157e-5 day (lagna: 7.7e-7 day);
 * ``sum_event`` - the sum of two longitudes (yoga end times, SS 2.65) through the same search;
-* ``retrograde_station`` - next / previous change of retrograde state (Rahu by its speed), 20-day
-  steps, bisection to 1 s;
+* ``retrograde_station`` - next / previous change of retrograde state (Rahu by its speed), 10-day
+  steps (Rahu's: 1/20 day), bisection to 1 s;
 * ``sign_window`` - entry and exit of a body in a sign (Ketu as Rahu's
   7th), bisection to 1 s;
 * ``reaches_longitude`` - a body (or a pair) at a longitude (transit and return searches);
@@ -35,6 +35,11 @@ from . import ephemeris as E
 NAMES = ("Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu")
 SECOND = 1.1574074074074073e-05                  # one second, in days
 LAGNA_TOL = 7.716049382716049e-07                # 0x3ea9e409340f4581
+MINUTE = 1.0 / 1440.0
+# The fastest each body moves, degrees a day, a little over the most found in 600 years (1700-2300 BCE .. CE, the true
+# Rahu 0.259): a pair can move apart or together at most the sum, which bounds what a step can hide (_crossing)
+MAX_SPEED = {"Sun": 1.05, "Moon": 15.5, "Mars": 0.82, "Mercury": 2.25, "Jupiter": 0.26, "Venus": 1.3, "Saturn": 0.14,
+             "Rahu": 0.27, "Ketu": 0.27, "Uranus": 0.07, "Neptune": 0.045, "Pluto": 0.045}
 
 
 def body_longitude(p: int, cfg: Optional[E.EphemerisConfig] = None,
@@ -50,17 +55,37 @@ def _step(a: int, b: Optional[int], mid: bool, backward: bool) -> float:
     return -step if backward else step
 
 
-def _crossing(f: Callable[[float], float], jd: float, step: float, tol: float, stop: Optional[float] = None) -> float:
+def _crossing(f: Callable[[float], float], jd: float, step: float, tol: float, stop: Optional[float] = None,
+              speed: Optional[float] = None) -> float:
     """Step until f (in [0, 360)) wraps through 0 / 360 (below 120 <-> above 240), then narrow the bracket as
     it repeats until it is under ``tol``: the regula-falsi point x, a new bracket x + 1/1024 (then 1/16) of the
     way to each end when the wrap lies between them, else halve; the later end (the 1/1024 bracket closes within a
     few ms of the exact moment, as theirs does). A forward search with ``stop`` gives up past it and returns some
-    moment later than ``stop``."""
+    moment later than ``stop``.
+    ``speed``: the most f moves in a day. A step whose ends do not wrap can still hold two crossings, out and back
+    (Mercury turning within 1.75 deg of the target is over and back within 10 days); unless the ends are too far from
+    the target for f to reach it and come back in the step, the step is halved, down to a minute, to find them."""
     wrap = lambda u, v: (u > 240.0 and v < 120.0) or (u < 120.0 and v > 240.0)  # noqa: E731
+    near = lambda u: min(u, 360.0 - u)  # noqa: E731
+
+    def hidden(a, fa, c, fc):
+        """The first bracket in [a, c] (in the search's direction) that wraps, or None."""
+        if speed is None or abs(c - a) < MINUTE or near(fa) + near(fc) > speed * abs(c - a):
+            return None
+        m = 0.5 * (a + c)
+        fm = f(m)
+        if wrap(fa, fm):
+            return a, fa, m, fm
+        return hidden(a, fa, m, fm) or ((m, fm, c, fc) if wrap(fm, fc) else hidden(m, fm, c, fc))
+
     a, fa = jd, f(jd)
     for _ in range(100000):
         c, fc = a + step, f(a + step)
         if wrap(fa, fc):
+            break
+        h = hidden(a, fa, c, fc)
+        if h:
+            a, fa, c, fc = h
             break
         a, fa = c, fc
         if stop is not None and a > stop:
@@ -107,7 +132,28 @@ def longitude_event(jd: float, a: int, target: float, b: Optional[int] = None, m
     else:
         raise ValueError(mode)
     tol = LAGNA_TOL if 0 in (a, b) else SECOND
-    return _crossing(f, jd, _step(a, b, mode == "mid", backward), tol, stop)
+    # the lagna's speed has no useful bound, and the midpoint jumps 180 deg where a - b wraps: plain steps for those
+    speed = None if 0 in (a, b) or mode == "mid" else MAX_SPEED[NAMES[a]] + (MAX_SPEED[NAMES[b]] if b is not None else 0.0)
+    return _crossing(f, jd, _step(a, b, mode == "mid", backward), tol, stop, speed)
+
+
+def part_entries(lon: Callable[[float], float], jd0: float, jd1: float, part: float = 30.0,
+                 step: float = 10.0, speed: Optional[float] = None) -> list:
+    """Every move of a body (``lon``: jd -> longitude) from one ``part``-degree part of the zodiac (a sign, a nakshatra)
+    into the next or, retrograde, the one before, in [jd0, jd1]: (moment, index of the part entered), by time. From
+    each moment the nearer edge, either way, of the part it is in: one search per edge fixed until it fires misses the
+    re-entries after a retrograde loop and takes a forward entry for a backward one (Mercury 41 of 45 over 3 years).
+    ``speed``: the most the body moves in a day (``_crossing``)."""
+    n = int(round(360.0 / part))
+    out, j = [], jd0
+    while True:
+        at = int((lon(j) % 360.0) // part) % n
+        up = _crossing(lambda t: (lon(t) - ((at + 1) % n) * part) % 360.0, j, step, SECOND, jd1, speed)
+        down = _crossing(lambda t: (lon(t) - at * part) % 360.0, j, step, SECOND, min(up, jd1), speed)
+        j, to = (down, (at - 1) % n) if down < up else (up, (at + 1) % n)
+        if j > jd1:
+            return out
+        out.append((j, to))
 
 
 def sum_event(jd: float, a: int, b: int, target: float, backward: bool = False,
@@ -119,10 +165,13 @@ def sum_event(jd: float, a: int, b: int, target: float, backward: bool = False,
 def retrograde_station(jd: float, p: int, forward: bool = True,
                        cfg: Optional[E.EphemerisConfig] = None) -> Tuple[float, bool]:
     """The next (previous) change of retrograde state of body ``p`` after ``jd``, and the state after
-    it (before it, searching back): 20-day steps, bisection to 1 s."""
+    it (before it, searching back): steps under half the shortest run, so none is stepped over (Mercury's retrogressions
+    are as short as 19.8 days, which 20-day steps skipped now and then; the true Rahu turns every few days, runs as
+    short as 0.2 day), then bisection to 1 s."""
     cfg = cfg or E.EphemerisConfig()
     retro = lambda t: E.planet_positions(t, cfg)[NAMES[p]]["speed"] < 0.0  # noqa: E731
-    step = 20.0 if forward else -20.0
+    step = 0.05 if p in (8, 9) else 10.0
+    step = step if forward else -step
     lo, s0 = jd, retro(jd)
     hi = lo + step
     while retro(hi) == s0:

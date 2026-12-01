@@ -55,16 +55,14 @@ UA = "Mozilla/5.0 (compatible; Sudarshana/0.1; +https://github.com/)"
 
 
 def _iso(jd: float, tz_east: float) -> str:
-    y, m, d, h = E.jd_to_calendar(jd + tz_east / 24.0, True)
-    secs = int(round(h * 3600)) % 86400
-    return "%04d-%02d-%02dT%02d:%02d:%02d" % (y, m, d, secs // 3600, secs % 3600 // 60, secs % 60)
+    # to the second first: a moment in a day's last half second is the next day's 00:00:00, not this one's (nor hour 24)
+    t = datetime.fromtimestamp(round(_ms(jd) / 1000.0 + tz_east * 3600.0), tz=timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _ms(jd: float) -> int:
-    """Unix ms from JD UT (J2000 epoch bridge via calendar)."""
-    y, m, d, h = E.jd_to_calendar(jd, True)
-    secs = int(round(h * 3600))
-    return int(datetime(y, m, d, secs // 3600, (secs % 3600) // 60, secs % 60, tzinfo=timezone.utc).timestamp() * 1000)
+    """Unix ms from JD UT, to the second (a moment in a day's last half second is the next day's)."""
+    return int(round((jd - 2440587.5) * 86400.0)) * 1000
 
 
 def _parse_symbol(symbol: str) -> tuple[str, Optional[str], str]:
@@ -317,7 +315,8 @@ def _ingress(birth, body: str, j: float, to: int) -> dict:
 def _ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
     """Every sign entry of the grahas but the Moon, forward and retrograde (time_search's steps)."""
     return [_ingress(birth, p, j, to) for i, p in enumerate(PLANETS) if p != "Moon"
-            for j, to in JS.part_entries(JS.body_longitude(i + 1, cfg, birth), jd0, jd1, 30.0, JS._step(i + 1, None, False, False))]
+            for j, to in JS.part_entries(JS.body_longitude(i + 1, cfg, birth), jd0, jd1, 30.0, JS._step(i + 1, None, False, False),
+                                         JS.MAX_SPEED[p])]
 
 
 def _where(lon: float) -> dict:
@@ -496,7 +495,7 @@ def _outer_lon(name: str, cfg):
 
 def _outer_ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
     """Sign entries of Uranus, Neptune and Pluto, forward and retrograde (10-day steps, as time_search's)."""
-    return [_ingress(birth, name, j, to) for name in OUTER for j, to in JS.part_entries(_outer_lon(name, cfg), jd0, jd1, 30.0, 10.0)]
+    return [_ingress(birth, name, j, to) for name in OUTER for j, to in JS.part_entries(_outer_lon(name, cfg), jd0, jd1, 30.0, 10.0, JS.MAX_SPEED[name])]
 
 
 def _outer_aspects(birth, cfg, jd0: float, jd1: float) -> list[dict]:
@@ -513,7 +512,7 @@ def _outer_aspects(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                 j = jd0
                 while True:
                     f = lambda t, _fa=fa, _fb=fb, _tg=target: (_fa(t) - _fb(t) - _tg) % 360.0  # noqa: E731
-                    j = JS._crossing(f, j, step, JS.SECOND, jd1)
+                    j = JS._crossing(f, j, step, JS.SECOND, jd1, JS.MAX_SPEED[name] + JS.MAX_SPEED[other])
                     if j > jd1:
                         break
                     out.append({

@@ -101,20 +101,14 @@ def _when(birth, jd):
 
 
 def _entries(birth, cfg, jd0, jd1, part, names):
-    """Each planet's "%s enters %s %d %s" lines of the monthly movements, planet by planet and without the Moon: its moves on into the next part from the start of the span, then from the start again its moves back over the start of the part it is in."""
-    n, out = len(names), []
+    """Each planet's "%s enters %s %d %s" lines of the monthly movements, planet by planet and without the Moon: every
+    move into the next part or, retrograde, the one before, by time."""
+    out = []
     for i, p in enumerate(PLANETS):
         if p == "Moon":
             continue
-        lon = JS.body_longitude(i + 1, cfg, birth)
-        for ahead, shown in ((1, 0), (0, -1)):
-            j = jd0
-            while True:
-                at = (int(lon(j) // part) + ahead) % n
-                j = JS.longitude_event(j, i + 1, at * part, cfg=cfg, birth=birth, stop=jd1)
-                if j > jd1:
-                    break
-                out.append("%s\tenters\t%s\t%s" % (p, names[(at + shown) % n], _when(birth, j)))
+        for j, to in JS.part_entries(JS.body_longitude(i + 1, cfg, birth), jd0, jd1, part, JS._step(i + 1, None, False, False), JS.MAX_SPEED[p]):
+            out.append("%s\tenters\t%s\t%s" % (p, names[to], _when(birth, j)))
     return out
 
 
