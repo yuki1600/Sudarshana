@@ -9,6 +9,7 @@ still open. Last reviewed 2026-11-19. The settings named here are all in [`.env.
 - **Personal data:** birth date, time and place of the account holder and of everyone whose chart they save; the
   Predictions tab's life facts (parents, marriage, children, illnesses, events); notes; the profile picture; the web
   app's localStorage kept with the account (open and recent charts, settings, what was on screen: `kept`, `/api/auth/state`).
+- **Feedback:** the comment, and a name and email the person may type in (`feedback`, `/api/auth/feedback`).
 - **The server:** sign-up is open, so anyone who reaches the site can make an account and run the calculations.
 
 | How it runs | Who can reach it |
@@ -33,6 +34,7 @@ still open. Last reviewed 2026-11-19. The settings named here are all in [`.env.
 | Host names | Only those in `ALLOWED_HOSTS` (default: this Mac and the quick tunnel; `PUBLIC_URL`'s is added), against DNS rebinding. `/healthz` answers any host. | `server/app/main.py` |
 | Input | Request models with ranges and fixed choices; bodies up to 2 MB, chunked ones too; place search up to 100 rows; finance spans capped; each account keeps at most 10 000 saved charts, fact sets and incoming shares, and 10 000 keys or 8 MB of kept browser state. | `server/app/*.py`, `server/auth.py` `_check_room` |
 | Data between accounts | Every account query filters by the session's user. A new account's cloud starts with the sample charts alone (`data/sample_charts`, its own copies), never another account's. Kept browser state names the account its page pulled from; the server refuses it for any other (a tab left open on one account after another signed in on that browser), and that tab reloads. Tested: `test_facts_are_per_account`, `test_cloud_charts_are_per_account`, `test_new_account_starts_with_the_sample_charts`, `test_share_chart`, `test_browser_state_is_kept_per_account`. | `server/tests/test_auth.py` |
+| Feedback | Anyone signed in may send it, at most 20 in 15 minutes, up to 5 000 characters. Only the admin account reads the list (with each sender's account details and counts) or deletes from it; anyone else gets 403. Deleting an account keeps its feedback, unlinked. Tested: `test_feedback`. | `server/auth.py` `send_feedback`, `list_feedback` |
 | SQL | Parameters everywhere; the only names put into SQL text are constants in the code. | |
 | Files | Sample charts only by a name from the listing; Research databases by allowlist; static files through Starlette (no `..`); CCXT exchanges only by an id in `ccxt.exchanges`. | `server/app/file_routes.py`, `server/finance.py` |
 | Owner's login prefill | Only for Host 127.0.0.1 or localhost with no proxy headers. `.owner-login.json` is git- and docker-ignored, mode 600. | `server/auth.py` `owner_login` |

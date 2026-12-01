@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, CHART_FILES, type Birth, type ChartFormat, type CloudChart, type Meta, type RoddenChart, type SharedChart } from "./api";
 import { Modal } from "./ChartDialogs";
-import { formatDateOrdinal, formatTime12 } from "./format";
+import { ago, formatDateOrdinal, formatTime12 } from "./format";
 import { useKept } from "./hooks";
 import { Icon } from "./Icons";
 import { supOrd } from "./ui";
@@ -39,13 +39,6 @@ function classify(name: string) {
 
 const when = (y?: number, m?: number, d?: number, h?: number | null) =>
   y && m && d ? { date: formatDateOrdinal(y, m, d), time: h == null ? undefined : formatTime12(h), born: Date.UTC(y, m - 1, d) / 1000 + (h ?? 0) * 3600 } : {};
-
-function ago(t: number) {
-  const s = Date.now() / 1000 - t, rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  const [n, unit]: [number, Intl.RelativeTimeFormatUnit] = s < 60 ? [0, "second"] : s < 3600 ? [s / 60, "minute"] : s < 86400 ? [s / 3600, "hour"]
-    : s < 30 * 86400 ? [s / 86400, "day"] : s < 365 * 86400 ? [s / (30 * 86400), "month"] : [s / (365 * 86400), "year"];
-  return rtf.format(-Math.floor(n), unit);
-}
 
 const fromCloud = (c: CloudChart): Item => ({ key: "c:" + c.name, name: c.name, ...classify(c.name), ...when(c.year, c.month, c.day, c.hour),
   place: [c.place, c.state, c.country].filter(Boolean).join(", "), notes: c.notes, updated: c.updated, category: c.category || undefined });

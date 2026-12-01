@@ -2517,3 +2517,52 @@ table.points.amsa-table th:not(:last-child), table.points.amsa-table td:not(:las
 .amsa-table td.amsa-middling { color: color-mix(in srgb, var(--middling) 75%, var(--ink)); font-weight: 500; }   /* yellow, deep enough to read on white */
 .amsa-table td.amsa-bad { color: var(--weak); font-weight: 500; }
 
+
+/* Feedback: a small purple tab on the right edge, half way down, its word reading top to bottom; it opens the form (the
+   owner's: the list of everyone's feedback) */
+.feedback-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 40;
+  writing-mode: vertical-rl;
+  padding: .75rem .3125rem;
+  border: 1px solid var(--accent);
+  border-right: 0;
+  border-radius: .5rem 0 0 .5rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: .75rem;
+  font-weight: 500;
+  letter-spacing: .04em;
+}
+.feedback-tab:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.dialog.feedback textarea {
+  display: block;
+  width: 100%;
+  margin-top: .1875rem;
+  padding: .375rem .5rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(.875rem * var(--list-scale, 1));
+  resize: vertical;
+}
+.fb-who { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .625rem; }
+.fb-thanks { margin: 0 0 .5rem; }
+.fb-list { display: grid; gap: .625rem; }
+.fb-item { border: 1px solid var(--line); border-radius: .625rem; padding: .625rem .75rem; }
+.fb-item header { display: flex; align-items: baseline; gap: .625rem; flex-wrap: wrap; }
+.fb-item header a { color: var(--accent); }
+.fb-when { color: var(--muted); font-size: .8125rem; }
+.fb-delete { margin-left: auto; padding: 0 .4375rem; line-height: 1.4; color: var(--muted); }
+.fb-comment { margin: .375rem 0 .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-account { border-top: 1px solid var(--line); padding-top: .5rem; font-size: .8125rem; }
+.fb-account p { margin: 0 0 .375rem; }
+.fb-stats { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; }
+.fb-stats div { border: 1px solid var(--line); border-radius: .375rem; padding: .1875rem .5rem; display: flex; gap: .375rem; align-items: baseline; }
+.fb-stats dt { color: var(--muted); font-size: .75rem; }
+.fb-stats dd { margin: 0; font-weight: 600; }

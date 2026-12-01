@@ -74,6 +74,8 @@ def _db():
         UNIQUE (to_id, from_id, name));
       CREATE TABLE IF NOT EXISTS kept (user_id INTEGER NOT NULL REFERENCES users(id), key TEXT NOT NULL,
         value TEXT NOT NULL, PRIMARY KEY (user_id, key));
+      CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id),
+        name TEXT NOT NULL, email TEXT NOT NULL, comment TEXT NOT NULL, created INTEGER NOT NULL);
     """)
     cols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
     if "username" not in cols:   # added after the first accounts; NULL for them
@@ -499,6 +501,7 @@ def delete_account(body: DeleteIn, request: Request, response: Response):
         for table in ("facts", "charts", "kept", "sessions"):
             c.execute(f"DELETE FROM {table} WHERE user_id = ?", (u["id"],))
         c.execute("DELETE FROM shared WHERE to_id = ? OR from_id = ?", (u["id"], u["id"]))
+        c.execute("UPDATE feedback SET user_id = NULL WHERE user_id = ?", (u["id"],))   # what they wrote stays, with no account
         c.execute("DELETE FROM users WHERE id = ?", (u["id"],))
     response.delete_cookie(COOKIE)
     return {}
@@ -753,6 +756,81 @@ def delete_shared(sid: int, request: Request):
     u = _signed_in(request)
     with _db() as c:
         c.execute("DELETE FROM shared WHERE id = ? AND to_id = ?", (sid, u["id"]))
+    return {}
+
+
+# ---- Feedback: anyone signed in writes a comment (their name and email optional); the owner reads them all, each with
+# the account it came from and a few numbers about it.
+
+FEEDBACK_MOST = 20   # comments one account may send in WINDOW
+
+
+class FeedbackIn(BaseModel):
+    name: str = Field("", max_length=100)
+    email: str = Field("", max_length=254)
+    comment: str = Field(max_length=5000)
+
+
+@router.post("/feedback")
+def send_feedback(body: FeedbackIn, request: Request):
+    u = _signed_in(request)
+    comment = body.comment.strip()
+    if not comment:
+        raise HTTPException(422, "Write your feedback first.")
+    _throttle(f"feedback:{u['id']}", FEEDBACK_MOST)
+    with _db() as c:
+        c.execute("INSERT INTO feedback (user_id, name, email, comment, created) VALUES (?, ?, ?, ?, ?)",
+                  (u["id"], body.name.strip(), body.email.strip(), comment, int(time.time())))
+    return {}
+
+
+def _open_charts(kept: str | None) -> tuple[int, int]:
+    """How many charts the account has open in the app, and in its recent list, from the chart store it keeps here."""
+    try:
+        s = json.loads(kept or "{}").get("state") or {}
+        return len(s.get("openCharts") or []), len(s.get("recent") or [])
+    except (ValueError, AttributeError, TypeError):
+        return 0, 0
+
+
+@router.get("/feedback")
+def list_feedback(request: Request):
+    """Every comment, newest first, with its account (name, username, email, joined, last signed in) and that account's
+    numbers: charts saved, open, recent, shared, life facts. The owner's alone."""
+    u = _signed_in(request)
+    if not u["admin"]:
+        raise HTTPException(403, "Only the owner reads feedback.")
+    with _db() as c:
+        rows = c.execute("SELECT f.id, f.name, f.email, f.comment, f.created, f.user_id, u.name AS account_name, u.username, "
+                         "u.email AS account_email, u.created AS joined, u.password_hash IS NOT NULL AS has_pw, u.email_verified, "
+                         "(SELECT max(created) FROM sessions WHERE user_id = u.id) AS last_seen, "
+                         "(SELECT count(*) FROM charts WHERE user_id = u.id) AS saved, "
+                         "(SELECT count(*) FROM facts WHERE user_id = u.id) AS facts, "
+                         "(SELECT count(*) FROM shared WHERE from_id = u.id) AS shared_out, "
+                         "(SELECT count(*) FROM shared WHERE to_id = u.id) AS shared_in, "
+                         "(SELECT count(*) FROM feedback WHERE user_id = u.id) AS sent, "
+                         "(SELECT value FROM kept WHERE user_id = u.id AND key = 'chart.v2') AS store "
+                         "FROM feedback f LEFT JOIN users u ON u.id = f.user_id ORDER BY f.created DESC, f.id DESC").fetchall()
+    out = []
+    for r in rows:
+        account = None
+        if r["user_id"] is not None and r["joined"] is not None:
+            open_now, recent = _open_charts(r["store"])
+            account = {"name": r["account_name"], "username": r["username"] or "", "email": r["account_email"],
+                       "joined": r["joined"], "lastSeen": r["last_seen"], "signIn": "Password" if r["has_pw"] else "Social sign-in",
+                       "verified": bool(r["email_verified"]), "saved": r["saved"], "open": open_now, "recent": recent,
+                       "sharedOut": r["shared_out"], "sharedIn": r["shared_in"], "facts": r["facts"], "sent": r["sent"]}
+        out.append({"id": r["id"], "name": r["name"], "email": r["email"], "comment": r["comment"], "created": r["created"], "account": account})
+    return out
+
+
+@router.delete("/feedback/{fid}")
+def delete_feedback(fid: int, request: Request):
+    u = _signed_in(request)
+    if not u["admin"]:
+        raise HTTPException(403, "Only the owner reads feedback.")
+    with _db() as c:
+        c.execute("DELETE FROM feedback WHERE id = ?", (fid,))
     return {}
 
 

@@ -281,6 +281,29 @@ class TestAuth(unittest.TestCase):
         self.c.delete(f"/api/auth/shared/{got['id']}")
         self.assertEqual(self.c.get("/api/auth/shared").json(), [])
 
+    def test_feedback(self):
+        auth.OWNER = {"username": "Boss", "name": "Boss", "email_sha256": "", "password_hash": auth.hash_password("owner-pass")}
+        self.assertEqual(self.c.post("/api/auth/feedback", json={"comment": "hi"}).status_code, 401)   # signed in only
+        self.signup()
+        self.c.put("/api/auth/chart", json={"name": "Ravi", "content": "{}"})
+        self.c.put("/api/auth/state", json={"changes": {"chart.v2": '{"state": {"openCharts": [1, 2], "recent": [1, 2, 3]}}'}})
+        self.assertEqual(self.c.post("/api/auth/feedback", json={"comment": "   "}).status_code, 422)
+        self.assertEqual(self.c.post("/api/auth/feedback", json={"name": "A", "email": "x@example.com", "comment": " Lovely "}).status_code, 200)
+        self.assertEqual(self.c.get("/api/auth/feedback").status_code, 403)   # the owner's alone
+        self.c.post("/api/auth/login", json={"email": "Boss", "password": "owner-pass"})
+        [f] = self.c.get("/api/auth/feedback").json()
+        self.assertEqual((f["name"], f["email"], f["comment"]), ("A", "x@example.com", "Lovely"))
+        a = f["account"]
+        self.assertEqual((a["username"], a["email"], a["saved"], a["open"], a["recent"], a["sent"], a["signIn"]),
+                         ("Asha", "a@example.com", 1, 2, 3, 1, "Password"))
+        self.c.post("/api/auth/login", json={"email": "a@example.com", "password": "lotus-feet"})
+        self.c.request("DELETE", "/api/auth/account", json={"password": "lotus-feet"})
+        self.c.post("/api/auth/login", json={"email": "Boss", "password": "owner-pass"})
+        [f] = self.c.get("/api/auth/feedback").json()
+        self.assertEqual((f["comment"], f["account"]), ("Lovely", None))   # the comment outlives its account
+        self.c.delete(f"/api/auth/feedback/{f['id']}")
+        self.assertEqual(self.c.get("/api/auth/feedback").json(), [])
+
     def test_terms_required(self):
         body = {"name": "Asha", "email": "t@example.com", "password": "lotus-feet"}
         self.assertEqual(self.c.post("/api/auth/signup", json=body).status_code, 422)

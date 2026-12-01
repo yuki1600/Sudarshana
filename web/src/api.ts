@@ -555,6 +555,11 @@ export interface SharedChart extends CloudChart { id: number; from: string }
 /** A Rodden library chart in Open chart's list (server/rodden.py): id, name, rating (AA or A), birth date, local hour, place. */
 export type RoddenChart = [number, string, string, number, number, number, number, string];
 export interface Account { name: string; email: string; username: string; home: Home | null; hasPassword: boolean; termsAccepted: boolean; admin: boolean; avatar: string | null; themes: SavedTheme[] }
+/** A comment sent with the Feedback tab: the name and email the person typed (either may be empty), and, for the owner's
+ *  list, the account it came from with a few numbers about it (null once that account is deleted). */
+export interface FeedbackItem { id: number; name: string; email: string; comment: string; created: number; account: FeedbackAccount | null }
+export interface FeedbackAccount { name: string; username: string; email: string; joined: number; lastSeen: number | null; signIn: string; verified: boolean;
+  saved: number; open: number; recent: number; sharedOut: number; sharedIn: number; facts: number; sent: number }
 /** A theme the user made from their settings and saved with the account (Settings > Create theme). */
 export interface SavedTheme { name: string; settings: Settings; chartStyle: string; display: Record<string, unknown> }
 const authPost = <T,>(url: string, body: object) =>
@@ -595,6 +600,10 @@ export const api = {
   sharedChart: (id: number) => call<{ name: string; content: string }>(`/api/auth/shared/${id}`),
   deleteShared: (id: number) => call<object>(`/api/auth/shared/${id}`, { method: "DELETE" }),
   deleteCloudChart: (name: string) => call<{ name: string }>(`/api/auth/chart?name=${encodeURIComponent(name)}`, { method: "DELETE" }),
+  sendFeedback: (name: string, email: string, comment: string) => authPost<object>("/api/auth/feedback", { name, email, comment }),
+  /** every comment sent, with its account: the owner's alone */
+  feedback: () => call<FeedbackItem[]>("/api/auth/feedback"),
+  deleteFeedback: (id: number) => call<object>(`/api/auth/feedback/${id}`, { method: "DELETE" }),
   sky: () => call<Record<string, { lon: number; retrograde: boolean }>>("/api/sky"),
   basics: (birth: Birth, name: string) => post<Basics>("/api/basics", { birth, name }),
   parseJhd: (content: string) =>

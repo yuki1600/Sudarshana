@@ -4,6 +4,7 @@ import { api, auth, chartName, saveSettings, type Account, type Birth, type Char
 import { Login } from "./Login";
 import Intro from "./Intro";   // bundled, not lazy: a lazy one suspends for a tick and the home page flashes before it
 import { About } from "./About";
+import { Feedback } from "./Feedback";
 import { BirthDialog, keepHome, keptHome, MYSURU, nowChart, saveHome } from "./BirthDialog";
 import { Chakras } from "./Chakras";
 import { Dasas } from "./Dasas";
@@ -279,6 +280,7 @@ function Workspace({ theme, setTheme, onSignOut }: { theme: Theme; setTheme: (t:
         title={dialog === "home" ? "Default place for new charts" : undefined}
         onSave={dialog === "home" ? (_n, b, m) => setHome(b, m) : dialog === "edit" ? editSaved : undefined} />
       <About open={about} onClose={() => setAbout(false)} />
+      <Feedback />
       {store.notice && <div key={store.notice.at} className="notice-flash" role="status" onAnimationEnd={store.clearNotice}>{store.notice.text}</div>}
       {saved > 0 && <div key={saved} className="saved-flash" role="status" onAnimationEnd={() => setSaved(0)}><span className="saved-tick" aria-hidden="true">✓</span>Saved successfully</div>}
       {opening && <OpenChart onFiles={open} onCloud={openCloud} onClose={() => setOpening(false)} />}

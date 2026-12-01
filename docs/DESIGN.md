@@ -93,3 +93,10 @@ the parts they are built from.
   window runs in full (dates, times, how long), what it is held in, and which panchanga day (sunrise to sunrise) judged it.
 - Every day of such a calendar is drawn in full colour, past days too; today alone has a purple border, the picked day a plain
   dark one.
+
+## Feedback
+
+- A small solid purple tab on the right edge, half way down, "Feedback" reading top to bottom, on every page once signed in
+  (`Feedback.tsx`). It opens a dialog: name and email side by side (both optional), then the comment; for the admin, the list
+  of everyone's feedback instead, newest first, each with its sender's account (name, @username, email, how they sign in,
+  joined, last signed in) and its counts in small boxes (Saved, Open, Recent, Shared sent / received, Life facts, Feedback).

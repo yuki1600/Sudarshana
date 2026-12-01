@@ -31,6 +31,14 @@ export function formatDateOrdinal(year: number, month: number, day: number): str
   return `${day}${suf} ${MONTHS[month - 1]} ${year}`;
 }
 
+/** How long ago a Unix time in seconds was: "3 days ago", "now". */
+export function ago(t: number) {
+  const s = Date.now() / 1000 - t, rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const [n, unit]: [number, Intl.RelativeTimeFormatUnit] = s < 60 ? [0, "second"] : s < 3600 ? [s / 60, "minute"] : s < 86400 ? [s / 3600, "hour"]
+    : s < 30 * 86400 ? [s / 86400, "day"] : s < 365 * 86400 ? [s / (30 * 86400), "month"] : [s / (365 * 86400), "year"];
+  return rtf.format(-Math.floor(n), unit);
+}
+
 /** Local clock in 12-hour form: `9:45:00 AM`. */
 export function formatTime12(hours: number): string {
   const [h24, m, s] = splitHours(hours);
