@@ -667,6 +667,8 @@ VAR in the code) and PVR chs. 27–30.
 | Stations, conjunctions, eclipses | | **astronomy**; eclipses also SS ch. 4–5 | `mundane.py`, `ephemeris/points.py` |
 | Astrocartography | Where each sidereal longitude is on the angles | **astronomy** (an original view) | `astrocartography.py`, `server/astrocarto.py` |
 | Timeline (saṃvatsara, gaṇḍānta, combustion, conjunctions) | | See [§4](#4-sensitive-degrees-mṛtyu-and-puṣkara-bhāgas), [§8](#8-pañcāṅga-muhūrta-and-calendars) and [§2](#2-signs-nakshatras-and-dignities) | `server/timeline.py` |
+| Finance tab overlays (sign entries, retrogression and combustion as periods, conjunctions, oppositions, eclipses) | Combustion by the Combustion setting, as everywhere else | **astronomy**; combustion see [§2](#2-signs-nakshatras-and-dignities) | `server/finance.py` `events` |
+| Finance tab, the tithis on the candles | The moment the chosen tithi ends: (Moon − Sun) reaching n × 12°, so Pūrṇimā ends at the Full Moon and Amāvāsyā at the New Moon; Pūrṇimā above the candle and Amāvāsyā below by default | The tithi SS 2.66; marking them on a price chart **convention** (market practice) | `server/finance.py` `_phases` |
 | Lore panels ("what the books say") | Texts, not calculations: BPHS 24 (lords in the bhavas), PD 26 (transits from the Moon), Dr. Pai's *Cosmic Insights* (nakshatras) | As each data file names it (`data/lore/README.md`) | `server/lore.py` |
 | Remedies | BPHS's remedies; the Śrī Vaiṣṇava ones from the Bhagavad Gītā and Śrīmad Bhāgavatam, each entry with its verse | As each entry names it (`data/remedies_bphs.json`, `data/remedies_vaishnava.json`) | `server/remedies.py` |
 

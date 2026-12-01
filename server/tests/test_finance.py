@@ -50,5 +50,60 @@ class FinanceApi(unittest.TestCase):
         self.assertTrue(all("t" in e and "label" in e for e in rows))
 
 
+def ms(*a):
+    return int(datetime(*a, tzinfo=timezone.utc).timestamp() * 1000)
+
+
+class FinanceEvents(unittest.TestCase):
+    def events(self, start, end, kinds, **body):
+        return post("/api/finance/events", start_ms=ms(*start), end_ms=ms(*end), kinds=kinds, **body)
+
+    def test_new_and_full_moon(self):
+        rows = self.events((2000, 1, 1), (2000, 1, 31), ["phase"])
+        new = [e for e in rows if e["tithi"] == 30]
+        full = [e for e in rows if e["tithi"] == 15]
+        # the New Moon of 6 January 2000 at 18:14 UT and the Full Moon of 21 January at 04:40 UT
+        self.assertEqual(len(new), 1, rows)
+        self.assertLess(abs(new[0]["t"] - ms(2000, 1, 6, 18, 14)), 120_000)
+        self.assertEqual((new[0]["place"], new[0]["label"]), ("below", "Amavasya (New Moon)"))
+        self.assertEqual(len(full), 1, rows)
+        self.assertLess(abs(full[0]["t"] - ms(2000, 1, 21, 4, 40)), 120_000)
+        self.assertEqual(full[0]["place"], "above")
+        # Purnima began about a day before it ended
+        self.assertTrue(0.6 * 86_400_000 < full[0]["t"] - full[0]["t_start"] < 1.2 * 86_400_000)
+
+    def test_chosen_tithis(self):
+        rows = self.events((2000, 1, 1), (2000, 1, 31), ["phase"], tithis=[5, 20])
+        self.assertEqual({(e["tithi"], e["place"]) for e in rows}, {(5, "above"), (20, "below")})
+        self.assertEqual(next(e for e in rows if e["tithi"] == 5)["label"], "Shukla Panchami")
+        five = next(e for e in rows if e["tithi"] == 5)    # Shukla Panchami ends 60 degrees past the New Moon: 4 to 5 days on
+        self.assertTrue(4 * 86_400_000 < five["t"] - ms(2000, 1, 6, 18, 14) < 6 * 86_400_000)
+        self.assertEqual(client.post("/api/finance/events", json={"birth": BIRTH, "start_ms": 0, "end_ms": 1, "tithis": [0, 31]}).status_code, 422)
+
+    def test_retrogression_is_a_period(self):
+        rows = [e for e in self.events((2000, 2, 1), (2000, 4, 1), ["station"]) if e["bodies"] == ["Mercury"]]
+        # Mercury went retrograde on 21 February 2000 and direct on 14 March (UT)
+        self.assertEqual(len(rows), 1, rows)
+        self.assertLess(abs(rows[0]["t"] - ms(2000, 2, 21, 12)), 86_400_000)
+        self.assertLess(abs(rows[0]["t_end"] - ms(2000, 3, 14, 20)), 86_400_000)
+        self.assertFalse(rows[0]["open_start"] or rows[0]["open_end"])
+
+    def test_a_period_running_at_the_start_keeps_its_real_start(self):
+        rows = [e for e in self.events((2000, 1, 1), (2000, 3, 1), ["station"]) if e["bodies"] == ["Saturn"]]
+        # Saturn turned retrograde on 30 August 1999 and direct on 12 January 2000
+        self.assertEqual(len(rows), 1, rows)
+        self.assertLess(abs(rows[0]["t"] - ms(1999, 8, 30)), 2 * 86_400_000)
+        self.assertLess(abs(rows[0]["t_end"] - ms(2000, 1, 12)), 2 * 86_400_000)
+
+    def test_combustion_follows_the_setting(self):
+        def mercury(classical):
+            rows = self.events((2000, 1, 1), (2000, 3, 1), ["combustion"], settings={"combustion_classical": classical})
+            return [e for e in rows if e["bodies"][0] == "Mercury"]
+        fixed, classical = mercury(False), mercury(True)
+        self.assertTrue(fixed and classical)
+        long = lambda rows: max(e["t_end"] - e["t"] for e in rows)  # noqa: E731
+        self.assertGreater(long(classical), long(fixed))     # 14 degrees against 6
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,9 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
-import { useSaved } from "./hooks";
+import { DOTS, fitLanes, GAP, laneRows, MONTHS, ROW, shortWhen, timeTicks, type LaneItem } from "./financeLanes";
+import { SIGN_NAMES, SIGNS } from "./format";
+import { useKept, useSaved } from "./hooks";
 import { Icon } from "./Icons";
 import { useChart } from "./store";
 
@@ -32,25 +34,50 @@ const GRAHAS: { id: string; abbr: string; color: string; dash: string }[] = [
   { id: "Neptune", abbr: "Ne", color: "#4c6ef5", dash: "2 4" },
   { id: "Pluto", abbr: "Pl", color: "#ae3ec9", dash: "7 2 1 2" },
 ];
-const EVENT_KINDS: { id: FinanceEventKind; label: string; mark: string }[] = [
-  { id: "ingress", label: "Sign entry", mark: "▸" },
-  { id: "station", label: "Retrograde", mark: "↺" },
-  { id: "combustion", label: "Combustion", mark: "☼" },
-  { id: "conjunction", label: "Conjunction", mark: "☌" },
-  { id: "opposition", label: "Opposition", mark: "☍" },
-  { id: "eclipse", label: "Eclipse", mark: "●" },
+const EVENT_KINDS: { id: FinanceEventKind; label: string }[] = [     // in the order they are drawn, top to bottom
+  { id: "ingress", label: "Sign entry" },
+  { id: "combustion", label: "Combustion" },
+  { id: "phase", label: "Moon phases" },
+  { id: "eclipse", label: "Eclipse" },
+  { id: "station", label: "Retrograde" },
+  { id: "conjunction", label: "Conjunction" },
+  { id: "opposition", label: "Opposition" },
 ];
-/** Top strip reserved for zodiac / graha markers — price plot starts below it. */
-const BAND = 58;
-const PAD = { t: BAND + 8, r: 56, b: 28, l: 10 };
+/** Drawn on the candles whichever grahas are chosen: they are the Moon's own */
+const ON_CANDLES = new Set<string>(["phase", "eclipse"]);
+/** The lanes over the price (sign entries, combustion) and under it (retrogression, conjunctions and oppositions) */
+const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind[] }[] = [
+  { name: "Signs", top: true, rows: 3, kinds: ["ingress"] },
+  { name: "Combust", top: true, rows: 2, kinds: ["combustion"] },
+  { name: "Retro", top: false, rows: 3, kinds: ["station"] },
+  { name: "Aspects", top: false, rows: 3, kinds: ["conjunction", "opposition"] },
+];
+const TOP = 4;          // above the top lanes
+const AXIS = 22;        // the date ticks under everything
+const MARK = 22;        // room over the highest high and under the lowest low for the Moon's marks
+const PAD = { r: 56, l: 10 };
+const FLAG_PAD = 5;     // inside a flag, either side of its text
+const DAY = 86_400_000;
+
+// once: Moon phases on in the event kinds saved before they existed; after that, turning them off stays off
+try {
+  if (!localStorage.getItem("view.financeKindsPhase")) {
+    const key = "view.financeEventKinds", saved = localStorage.getItem(key);
+    if (saved && !saved.split(",").includes("phase")) localStorage.setItem(key, `${saved},phase`);
+    localStorage.setItem("view.financeKindsPhase", "1");
+  }
+} catch { /* private window: this page only */ }
+
+const TITHIS = ["Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami", "Shasthi", "Saptami", "Ashtami", "Navami",
+  "Dashami", "Ekadashi", "Dvadashi", "Trayodashi", "Chaturdashi"];
+/** Tithi n (1 .. 30) by name: Purnima and Amavasya alone, the rest with their paksha (as the server names them) */
+const tithiName = (n: number) => n === 15 ? "Purnima" : n === 30 ? "Amavasya" : `${n < 15 ? "Shukla" : "Krishna"} ${TITHIS[(n - 1) % 15]}`;
 
 function grahaStyle(id: string) {
   return GRAHAS.find((g) => g.id === id) ?? GRAHAS[0];
 }
 
-function kindMeta(kind: string) {
-  return EVENT_KINDS.find((k) => k.id === kind) ?? EVENT_KINDS[0];
-}
+const signName = (abbr?: string | null) => (abbr ? SIGN_NAMES[SIGNS.indexOf(abbr)] ?? abbr : "");
 
 function fmtPrice(n: number | null | undefined, currency?: string | null) {
   if (n == null || Number.isNaN(n)) return "—";
@@ -65,6 +92,17 @@ function fmtWhen(ms: number, intraday: boolean) {
   return intraday
     ? d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** An event's moment in full, `17 Sep 2026, 07:42`, in this browser's zone (the axis's) */
+function fullWhen(ms: number) {
+  const d = new Date(ms);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+/** That zone's short name at a moment (IST, GMT+5:30, EDT) */
+function zoneAt(ms: number) {
+  try { return new Intl.DateTimeFormat(undefined, { timeZoneName: "short" }).formatToParts(new Date(ms)).find((p) => p.type === "timeZoneName")?.value ?? ""; } catch { return ""; }
 }
 
 function niceTicks(lo: number, hi: number, n = 5) {
@@ -88,13 +126,35 @@ function nearestBar(bars: FinanceBar[], t: number) {
   return best;
 }
 
+/** Local midnight before a moment: a daily bar stands for its whole day */
+function dayStart(ms: number) {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** The bar a moment falls in: the last one starting at or before it (for daily bars, by the day); none past the last bar's span */
+function barAt(bars: FinanceBar[], t: number, intraday: boolean) {
+  const start = (b: FinanceBar) => (intraday ? b.t : dayStart(b.t));
+  let lo = 0, hi = bars.length - 1, at = -1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (start(bars[m]) <= t) { at = m; lo = m + 1; } else hi = m - 1;
+  }
+  if (at < 0) return null;
+  const step = bars.length > 1 ? (bars[bars.length - 1].t - bars[0].t) / (bars.length - 1) : DAY;
+  return at === bars.length - 1 && t - start(bars[at]) > Math.max(step, intraday ? 0 : DAY) ? null : bars[at];
+}
+
 /** Body the event is “about” — combustion is the planet, not the Sun. */
 function eventActor(e: FinanceEvent, grahas: Set<string>) {
   if (e.kind === "combustion") return e.bodies.find((b) => b !== "Sun") ?? e.bodies[0];
+  if (e.kind === "phase") return "Moon";
   return e.bodies.find((b) => grahas.has(b)) ?? e.bodies[0];
 }
 
 function eventMatches(e: FinanceEvent, grahas: Set<string>) {
+  if (ON_CANDLES.has(e.kind)) return true;
   if (e.kind === "combustion") return grahas.has(e.bodies.find((b) => b !== "Sun") ?? "");
   return e.bodies.some((b) => grahas.has(b));
 }
@@ -107,75 +167,73 @@ function eventAbbr(e: FinanceEvent, grahas: Set<string>) {
   return grahaStyle(eventActor(e, grahas)).abbr;
 }
 
-/** Glyph in the top band: shape encodes event kind, colour + letters encode the graha. */
-function EventMark({ x, bandY, e, grahas, focus, guideY }: {
-  x: number; bandY: number; e: FinanceEvent; grahas: Set<string>; focus: boolean; guideY: number;
-}) {
-  const g = grahaStyle(eventActor(e, grahas));
-  const meta = kindMeta(e.kind);
-  const cy = bandY + 28;
-  const label = e.kind === "ingress" && e.sign ? e.sign.slice(0, 2)
-    : e.kind === "station" ? (e.retrograde ? "(R)" : "(D)")
-    : meta.mark;
-  return (
-    <g className={`finance-event kind-${e.kind}${focus ? " focus" : ""}`} style={{ "--ev": g.color } as React.CSSProperties}>
-      <line className="finance-event-guide" x1={x} x2={x} y1={cy + 14} y2={guideY} strokeDasharray={g.dash || undefined} />
-      {e.kind === "ingress" && (
-        <>
-          <polygon className="finance-event-shape" points={`${x},${cy - 13} ${x + 12},${cy + 8} ${x - 12},${cy + 8}`} />
-          <text className="finance-event-sign" x={x} y={cy + 3} textAnchor="middle">{label}</text>
-        </>
-      )}
-      {e.kind === "station" && (
-        <>
-          <rect className="finance-event-shape" x={x - 12} y={cy - 12} width={24} height={24} rx={4} />
-          <text className="finance-event-glyph station" x={x} y={cy} dy=".35em" textAnchor="middle">{label}</text>
-        </>
-      )}
-      {e.kind === "combustion" && (
-        <>
-          <circle className="finance-event-shape ring" cx={x} cy={cy} r={13} />
-          <circle className="finance-event-shape" cx={x} cy={cy} r={6} />
-          <text className="finance-event-glyph dark" x={x} y={cy} dy=".35em" textAnchor="middle">☼</text>
-        </>
-      )}
-      {e.kind === "conjunction" && (
-        <>
-          <circle className="finance-event-shape" cx={x - 5} cy={cy} r={9} />
-          <circle className="finance-event-shape ghost" cx={x + 5} cy={cy} r={9} />
-          <text className="finance-event-glyph" x={x} y={cy} dy=".35em" textAnchor="middle">☌</text>
-        </>
-      )}
-      {e.kind === "opposition" && (
-        <>
-          <line className="finance-event-shape-stroke" x1={x - 13} y1={cy} x2={x + 13} y2={cy} />
-          <circle className="finance-event-shape" cx={x - 10} cy={cy} r={6} />
-          <circle className="finance-event-shape hollow" cx={x + 10} cy={cy} r={6} />
-        </>
-      )}
-      {e.kind === "eclipse" && (
-        <>
-          <circle className="finance-event-shape eclipse" cx={x} cy={cy} r={12} />
-          <circle className="finance-event-shape eclipse-core" cx={x + 3} cy={cy} r={12} />
-        </>
-      )}
-      <rect className="finance-event-badge" x={x - 15} y={bandY + 2} width={30} height={16} rx={4} />
-      <text className="finance-event-abbr" x={x} y={bandY + 10} dy=".35em" textAnchor="middle">{g.abbr}</text>
-    </g>
-  );
+const isPeriod = (e: FinanceEvent) => e.t_end != null;
+
+/** What a hover says of an event: its title and lines, every moment with its date, time and zone */
+function describe(e: FinanceEvent): { title: string; lines: string[] } {
+  const at = (ms: number) => `${fullWhen(ms)} ${zoneAt(ms)}`.trim();
+  if (isPeriod(e)) {
+    const end = e.t_end!;
+    const days = (end - e.t) / DAY;
+    const long = days >= 1 ? `${Math.round(days)} day${Math.round(days) === 1 ? "" : "s"}` : `${Math.round(days * 24)} hours`;
+    const signs = e.sign && e.sign_to ? (e.sign === e.sign_to ? `in ${signName(e.sign)}` : `${signName(e.sign)} → ${signName(e.sign_to)}`) : "";
+    return {
+      title: e.detail || e.label,
+      lines: [`${e.open_start ? "before " : ""}${fullWhen(e.t)} – ${e.open_end ? "after " : ""}${at(end)}`,
+        [e.open_start || e.open_end ? "" : long, signs].filter(Boolean).join(" · ")].filter(Boolean),
+    };
+  }
+  if (e.kind === "phase") {
+    const name = tithiName(e.tithi ?? 15);
+    return { title: e.label, lines: [`${name} ends ${at(e.t)}`, ...(e.t_start != null ? [`began ${fullWhen(e.t_start)}`] : [])] };
+  }
+  if (e.kind === "conjunction" || e.kind === "opposition") {
+    return { title: e.detail || e.label, lines: [at(e.t), ...(e.sign ? [`in ${signName(e.sign)} ${Math.floor(e.deg ?? 0)}°`] : [])] };
+  }
+  return { title: e.detail || e.label, lines: [at(e.t)] };
 }
 
+// a label's width as drawn (11px in the page's font): the lanes' packing needs it before anything is drawn
+let measurer: CanvasRenderingContext2D | null | undefined;
+let family = "";
+function textW(text: string, bold = false) {
+  if (measurer === undefined) {
+    measurer = document.createElement("canvas").getContext("2d");
+    family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  }
+  if (!measurer) return text.length * 6.4;
+  measurer.font = `${bold ? 700 : 500} 11px ${family}`;
+  return measurer.measureText(text).width;
+}
+
+/** A label's pieces: the graha's abbreviation in its colour, the rest in ink, a time muted; ``full``: with the time */
+type Part = { text: string; color?: string; muted?: boolean };
+function flagParts(e: FinanceEvent, full: boolean): Part[] {
+  const when: Part[] = full ? [{ text: ` ${shortWhen(e.t)}`, muted: true }] : [];
+  if (e.kind === "ingress") {
+    const g = grahaStyle(e.bodies[0]);
+    return [{ text: g.abbr, color: g.color }, { text: ` → ${e.sign ?? ""}` }, ...when];
+  }
+  const [a, b] = e.bodies.map(grahaStyle);
+  return [{ text: a.abbr, color: a.color }, { text: e.kind === "opposition" ? " ☍ " : " ☌ " }, { text: b.abbr, color: b.color }, ...when];
+}
+const partsW = (parts: Part[]) => parts.reduce((w, p) => w + textW(p.text, !!p.color), 0) + 2 * FLAG_PAD + 2;
+
+interface LaneEvent extends LaneItem { e: FinanceEvent }
+/** A hovered event and where its callout goes */
+interface Hit { e: FinanceEvent; x: number; y: number; above: boolean }
+
 function PriceChart({
-  bars, fullBars, events, style, tool, grahas, kinds, hoverBar, setHoverBar, selection, setSelection,
+  bars, fullBars, events, style, tool, grahas, hoverBar, setHoverBar, selection, setSelection,
   view, setView, windowMs, onSlide, width, height, intraday,
 }: {
   bars: FinanceBar[];
   fullBars: FinanceBar[];
+  /** the events to draw: the chosen kinds, of the chosen grahas */
   events: FinanceEvent[];
   style: "line" | "candle";
   tool: "pan" | "measure";
   grahas: Set<string>;
-  kinds: Set<string>;
   hoverBar: FinanceBar | null;
   setHoverBar: (b: FinanceBar | null) => void;
   selection: { a: number; b: number } | null;
@@ -197,34 +255,107 @@ function PriceChart({
     | null
   >(null);
   const [panning, setPanning] = useState(false);
+  const [hover, setHover] = useState<Hit | null>(null);
   const plotW = Math.max(40, width - PAD.l - PAD.r);
-  const plotH = Math.max(40, height - PAD.t - PAD.b);
+  const left = PAD.l, right = PAD.l + plotW;
   const t0 = bars[0].t, t1 = bars[bars.length - 1].t;
+  const xAt = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * plotW;
+  const tAt = (x: number) => t0 + ((x - PAD.l) / plotW) * (t1 - t0);
+
+  const inView = useMemo(
+    () => events.filter((e) => (isPeriod(e) ? e.t <= t1 && e.t_end! >= t0 : e.t >= t0 && e.t <= t1)),
+    [events, t0, t1],
+  );
+
+  // the lanes: each event's row, packed so nothing overlaps, the lanes giving up rows if the price would get under 45%
+  const lanes = useMemo(() => {
+    const x = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * plotW;
+    const items: LaneEvent[][] = LANES.map((l) => inView.filter((e) => l.kinds.includes(e.kind)).map((e) => {
+      if (isPeriod(e)) {
+        const x0 = Math.max(left, x(e.t)), x1 = Math.min(right, x(e.t_end!));
+        return { e, x0, x1: Math.max(x1, x0 + 2), widths: [textW(eventAbbr(e, grahas), true) + 8, 0] };
+      }
+      return { e, x0: x(e.t), x1: x(e.t), widths: [partsW(flagParts(e, true)), partsW(flagParts(e, false))] };
+    }));
+    const { packed, heights } = fitLanes(LANES.map((l, i) => ({ items: items[i], maxRows: l.rows })), right, Math.max(0, height * 0.55 - AXIS - TOP));
+    return { packed, heights };
+  }, [inView, t0, t1, plotW, left, right, height, grahas]);
+
+  const laneY: number[] = [];
+  let y = TOP;
+  LANES.forEach((l, i) => { if (l.top) { laneY[i] = y; y += lanes.heights[i]; } });
+  const padT = Math.max(y, 12);
+  let below = 0;
+  LANES.forEach((l, i) => { if (!l.top) below += lanes.heights[i]; });
+  const baseY = Math.max(padT + 40, height - AXIS - below);
+  y = baseY;
+  LANES.forEach((l, i) => { if (!l.top) { laneY[i] = y + GAP; y += lanes.heights[i]; } });
+  const plotH = baseY - padT;
+  const geo = LANES.map((_, i) => ({ ...laneRows(lanes.packed[i]), y: laneY[i] }));
+  // row 0 sits nearest the price, the dots between it and the price
+  const rowTop = (i: number, r: number) => {
+    const g = geo[i];
+    return LANES[i].top ? g.y + (g.rows - 1 - r) * ROW : g.y + (g.dots ? DOTS : 0) + r * ROW;
+  };
+  const dotsY = (i: number) => (LANES[i].top ? geo[i].y + geo[i].rows * ROW + DOTS / 2 : geo[i].y + DOTS / 2);
+
+  // the Moon's marks on the candles: the chosen tithis, an eclipse in place of its New or Full Moon's mark
+  const marks = useMemo(() => {
+    const out: { bar: FinanceBar; e: FinanceEvent; above: boolean }[] = [];
+    const at = new Map<string, number>();
+    for (const e of inView) {
+      if (!ON_CANDLES.has(e.kind)) continue;
+      const above = e.kind === "phase" ? e.place !== "below" : e.eclipse === "lunar";
+      const bar = barAt(bars, e.t, intraday);
+      if (!bar) continue;
+      const key = `${bar.t}${above}`, i = at.get(key);
+      if (i == null) { at.set(key, out.length); out.push({ bar, e, above }); }
+      else if (e.kind === "eclipse") out[i] = { bar, e, above };
+    }
+    return out;
+  }, [inView, bars, intraday]);
+
   const highs = bars.map((b) => b.h ?? b.c);
   const lows = bars.map((b) => b.l ?? b.c);
   const lo = Math.min(...lows), hi = Math.max(...highs);
-  const pad = (hi - lo) * 0.06 || hi * 0.02 || 1;
+  const room = marks.length ? MARK : 0;
+  const pad = Math.max((hi - lo) * 0.06, (room * (hi - lo)) / Math.max(plotH - 2 * room, 1)) || hi * 0.02 || 1;
   const y0 = lo - pad, y1 = hi + pad;
-  const xAt = (t: number) => PAD.l + ((t - t0) / (t1 - t0 || 1)) * plotW;
-  const yAt = (c: number) => PAD.t + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
-  const tAt = (x: number) => t0 + ((x - PAD.l) / plotW) * (t1 - t0);
+  const yAt = (c: number) => padT + (1 - (c - y0) / (y1 - y0 || 1)) * plotH;
   const yTicks = niceTicks(y0, y1);
+  const tTicks = timeTicks(t0, t1, plotW);
   const candleW = Math.max(2, Math.min(10, (plotW / Math.max(bars.length, 1)) * 0.65));
-  const baseY = PAD.t + plotH;
 
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
-  const shown = useMemo(
-    () => events.filter((e) => e.t >= t0 && e.t <= t1 && kinds.has(e.kind) && eventMatches(e, grahas)),
-    [events, t0, t1, grahas, kinds],
-  );
-
-  const pick = (clientX: number, el: Element) => {
-    const rect = el.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * width;
-    return nearestBar(bars, tAt(x));
+  const markY = (m: { bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
+    const off = m.e.kind === "eclipse" ? 12 : 9;
+    if (style === "line") return yAt(m.bar.c) + (m.above ? -off - 2 : off + 2);
+    return m.above ? yAt(m.bar.h ?? m.bar.c) - off : yAt(m.bar.l ?? m.bar.c) + off;
   };
+
+  // what the pointer can land on: each flag, band and dot, and each Moon mark
+  const hits: { x0: number; x1: number; y0: number; y1: number; hit: Hit }[] = [];
+  lanes.packed.forEach((placed, i) => placed.forEach((p) => {
+    const top = LANES[i].top;
+    const yy = p.fit < 0 ? dotsY(i) - DOTS / 2 : rowTop(i, p.row);
+    const h = p.fit < 0 ? DOTS : ROW;
+    const x = isPeriod(p.item.e) ? (Math.max(left, p.item.x0) + Math.min(right, p.item.x1)) / 2 : p.item.x0;
+    const [x0, x1] = p.fit < 0 ? (isPeriod(p.item.e) ? [p.item.x0, p.item.x1] : [p.item.x0 - 4, p.item.x0 + 4]) : [p.from, p.to];
+    hits.push({ x0: x0 - 2, x1: x1 + 2, y0: yy, y1: yy + h, hit: { e: p.item.e, x, y: top ? padT : baseY, above: !top } });
+  }));
+  marks.forEach((m) => {
+    const x = xAt(m.bar.t), my = markY(m);
+    const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
+    hits.push({ x0: x - 8, x1: x + 8, y0: my - 8, y1: my + 8, hit: { e: m.e, x, y: my + (up ? -10 : 10), above: up } });
+  });
+
+  const point = (clientX: number, clientY: number, el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return { x: ((clientX - rect.left) / rect.width) * width, y: ((clientY - rect.top) / rect.height) * height };
+  };
+  const pick = (clientX: number, el: Element) => nearestBar(bars, tAt(point(clientX, 0, el).x));
 
   // Keep latest inputs in a ref so pointer handlers never go stale mid-drag.
   const panRef = useRef({ tool, windowMs, plotW, width, onSlide, setView });
@@ -259,10 +390,14 @@ function PriceChart({
       const dxView = (dxPx / rect.width) * w;
       // Drag right → earlier data; visible span stays windowMs (slides inside the prefetch buffer).
       slide(-(dxView / pw) * wms);
+      setHover(null);
       return;
     }
-    const bar = pick(e.clientX, e.currentTarget);
+    const at = point(e.clientX, e.clientY, e.currentTarget);
+    const bar = nearestBar(bars, tAt(at.x));
     setHoverBar(bar);
+    const found = hits.find((h) => at.x >= h.x0 && at.x <= h.x1 && at.y >= h.y0 && at.y <= h.y1)?.hit ?? null;
+    setHover((cur) => (cur?.e === found?.e ? cur : found));
     if (d?.mode === "sel" && d.pointerId === e.pointerId) {
       setSelection({ a: d.startT, b: bar.t });
     }
@@ -317,8 +452,8 @@ function PriceChart({
   }, []);
 
   const sel = selection && (() => {
-    const left = Math.min(selection.a, selection.b), right = Math.max(selection.a, selection.b);
-    const from = nearestBar(bars, left), to = nearestBar(bars, right);
+    const lft = Math.min(selection.a, selection.b), rgt = Math.max(selection.a, selection.b);
+    const from = nearestBar(bars, lft), to = nearestBar(bars, rgt);
     const pct = from.c ? ((to.c - from.c) / from.c) * 100 : 0;
     const slice = bars.filter((b) => b.t >= from.t && b.t <= to.t);
     if (slice.length < 2) return null;
@@ -327,23 +462,26 @@ function PriceChart({
     return { x1: xAt(from.t), x2: xAt(to.t), from, to, pct, under, midX: (xAt(from.t) + xAt(to.t)) / 2 };
   })();
 
-  const focus = hoverBar && (() => {
-    const tol = (t1 - t0) * 0.012 + (intraday ? 20 * 60_000 : 18 * 3600_000);
-    const near = shown.filter((e) => Math.abs(e.t - hoverBar.t) <= tol).sort((a, b) => Math.abs(a.t - hoverBar.t) - Math.abs(b.t - hoverBar.t));
-    return near[0] ?? null;
-  })();
+  const hot = hover?.e;
+  const hotColor = hot ? (ON_CANDLES.has(hot.kind) ? "var(--ink)" : eventColor(hot, grahas)) : "";
+  const said = hot && describe(hot);
+
+  const text = (parts: Part[], x: number, yMid: number) => (
+    <text x={x + FLAG_PAD} y={yMid} dy=".35em">
+      {parts.map((p, k) => (
+        <tspan key={k} className={p.color ? "abbr" : p.muted ? "when" : undefined}
+          style={p.color ? { fill: `color-mix(in srgb, ${p.color} 80%, var(--ink))` } : undefined}>{p.text}</tspan>
+      ))}
+    </text>
+  );
 
   return (
     <>
       <svg ref={svg} className={`finance-svg tool-${tool}${panning ? " panning" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price chart"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         onPointerCancel={endDrag} onLostPointerCapture={endDrag}
-        onPointerLeave={() => { if (!drag.current) setHoverBar(null); }}>
+        onPointerLeave={() => { if (!drag.current) { setHoverBar(null); setHover(null); } }}>
         <defs>
-          <linearGradient id="finance-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
           <clipPath id="finance-plot-clip">
             <rect x={PAD.l} y={0} width={plotW} height={height} />
           </clipPath>
@@ -351,16 +489,29 @@ function PriceChart({
 
         {yTicks.map((v) => (
           <g key={v}>
-            <line className="finance-grid" x1={PAD.l} x2={PAD.l + plotW} y1={yAt(v)} y2={yAt(v)} />
+            <line className="finance-grid" x1={PAD.l} x2={right} y1={yAt(v)} y2={yAt(v)} />
             <text className="finance-axis" x={width - 6} y={yAt(v)} dy=".35em" textAnchor="end">{fmtPrice(v)}</text>
           </g>
         ))}
+        {LANES.map((l, i) => lanes.heights[i] > 0 && (
+          <text key={l.name} className="finance-lane-name" x={width - 6} y={l.top ? geo[i].y + geo[i].rows * ROW + (geo[i].dots ? DOTS : 0) - ROW / 2 : geo[i].y + (geo[i].dots ? DOTS : 0) + ROW / 2} dy=".35em" textAnchor="end">{l.name}</text>
+        ))}
 
         <g clipPath="url(#finance-plot-clip)">
-          <rect className="finance-band" x={PAD.l} y={4} width={plotW} height={BAND} rx={4} />
-          <line className="finance-band-rule" x1={PAD.l} x2={PAD.l + plotW} y1={PAD.t - 4} y2={PAD.t - 4} />
-          <text className="finance-axis" x={PAD.l} y={height - 8}>{fmtWhen(t0, intraday)}</text>
-          <text className="finance-axis" x={PAD.l + plotW} y={height - 8} textAnchor="end">{fmtWhen(t1, intraday)}</text>
+          {LANES.map((l, i) => lanes.heights[i] > 0 && (
+            <rect key={l.name} className="finance-lane" x={left} y={geo[i].y} width={plotW} height={lanes.heights[i] - GAP} />
+          ))}
+          {tTicks.map((k) => (
+            <g key={k.t}>
+              <line className="finance-tick" x1={xAt(k.t)} x2={xAt(k.t)} y1={padT} y2={baseY} />
+              <text className="finance-axis" x={xAt(k.t)} y={height - 8} textAnchor="middle">{k.label}</text>
+            </g>
+          ))}
+
+          {hot && isPeriod(hot) && (
+            <rect className="finance-wash" style={{ "--ev": hotColor } as React.CSSProperties}
+              x={Math.max(left, xAt(hot.t))} width={Math.max(2, Math.min(right, xAt(hot.t_end!)) - Math.max(left, xAt(hot.t)))} y={padT} height={plotH} />
+          )}
 
           {style === "line" ? (
             <>
@@ -385,34 +536,84 @@ function PriceChart({
           {sel && (
             <g className={`finance-sel ${sel.pct >= 0 ? "up" : "down"}`}>
               <path className="finance-sel-area" d={sel.under} />
-              <text x={sel.midX} y={PAD.t + 16} textAnchor="middle">
+              <text x={sel.midX} y={padT + 16} textAnchor="middle">
                 {sel.pct >= 0 ? "+" : ""}{sel.pct.toFixed(2)}%
               </text>
             </g>
           )}
 
-          {shown.map((e, i) => (
-            <EventMark key={`${e.kind}-${e.t}-${i}`} x={xAt(e.t)} bandY={4} e={e} grahas={grahas}
-              focus={!!focus && focus.t === e.t && focus.kind === e.kind} guideY={baseY} />
-          ))}
+          {marks.map((m) => {
+            const x = xAt(m.bar.t), my = markY(m), on = hot === m.e;
+            return m.e.kind === "eclipse" ? (
+              <g key={`${m.e.t}-e`} className={`finance-moon eclipse ${m.above ? "above" : "below"}${on ? " hot" : ""}`}>
+                <circle cx={x} cy={my} r={6} />
+                {m.above && <circle className="core" cx={x} cy={my} r={2.25} />}
+              </g>
+            ) : (
+              <circle key={`${m.e.t}-${m.above}`} className={`finance-moon ${m.above ? "above" : "below"}${on ? " hot" : ""}`} cx={x} cy={my} r={4.5} />
+            );
+          })}
+
+          {/* the lanes: stems first, so a flag or band drawn later covers the stems that cross it */}
+          {lanes.packed.map((placed, i) => placed.filter((p) => p.fit >= 0 && !isPeriod(p.item.e)).map((p, k) => {
+            const top = LANES[i].top, ry = rowTop(i, p.row);
+            const c = p.item.e.kind === "ingress" ? eventColor(p.item.e, grahas) : "var(--muted)";
+            return <line key={`s${i}-${k}`} className="finance-stem" style={{ "--ev": c } as React.CSSProperties}
+              x1={p.item.x0} x2={p.item.x0} y1={top ? ry + ROW - 2 : ry + 2} y2={top ? padT : baseY} />;
+          }))}
+          {lanes.packed.map((placed, i) => placed.map((p, k) => {
+            const e = p.item.e, c = eventColor(e, grahas), on = hot === e;
+            const vars = { "--ev": c } as React.CSSProperties;
+            if (p.fit < 0) {
+              const cy = dotsY(i);
+              return isPeriod(e)
+                ? <line key={`d${i}-${k}`} className={`finance-dot-span${on ? " hot" : ""}`} style={vars} x1={p.item.x0} x2={p.item.x1} y1={cy} y2={cy} />
+                : <circle key={`d${i}-${k}`} className={`finance-dot${on ? " hot" : ""}`} style={vars} cx={p.item.x0} cy={cy} r={2.5} />;
+            }
+            const ry = rowTop(i, p.row);
+            if (isPeriod(e)) {
+              const bx0 = p.item.x0, bx1 = p.item.x1;
+              const abbr = eventAbbr(e, grahas), lw = textW(abbr, true);
+              const lx = p.side === "in" ? bx0 + 4 : p.side === "right" ? bx1 + 3 : bx0 - 3 - lw - 4;
+              const openL = e.open_start || xAt(e.t) < left, openR = e.open_end || xAt(e.t_end!) > right;
+              return (
+                <g key={`b${i}-${k}`} className={`finance-span${on ? " hot" : ""}`} style={vars}>
+                  <rect x={bx0} y={ry + 3} width={bx1 - bx0} height={ROW - 6} rx={2} />
+                  {openL && <polygon className="open" points={`${bx0 + 1},${ry + ROW / 2} ${bx0 + 5},${ry + 5} ${bx0 + 5},${ry + ROW - 5}`} />}
+                  {openR && <polygon className="open" points={`${bx1 - 1},${ry + ROW / 2} ${bx1 - 5},${ry + 5} ${bx1 - 5},${ry + ROW - 5}`} />}
+                  {p.fit === 0 && <text x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
+                </g>
+              );
+            }
+            const parts = flagParts(e, p.fit === 0);
+            return (
+              <g key={`f${i}-${k}`} className={`finance-flag${e.kind === "ingress" ? "" : " aspect"}${on ? " hot" : ""}`} style={vars}>
+                <rect x={p.from} y={ry + 2} width={p.to - p.from} height={ROW - 4} rx={3} />
+                {text(parts, p.from, ry + ROW / 2)}
+              </g>
+            );
+          }))}
+
+          {hot && !isPeriod(hot) && (
+            <line className="finance-guide" style={{ "--ev": hotColor } as React.CSSProperties} x1={hover!.x} x2={hover!.x} y1={padT} y2={baseY} />
+          )}
 
           {hoverBar && (
             <g className="finance-cross">
-              <line x1={xAt(hoverBar.t)} x2={xAt(hoverBar.t)} y1={PAD.t} y2={baseY} />
+              <line x1={xAt(hoverBar.t)} x2={xAt(hoverBar.t)} y1={padT} y2={baseY} />
               <circle cx={xAt(hoverBar.t)} cy={yAt(hoverBar.c)} r={3.5} />
             </g>
           )}
         </g>
       </svg>
-      {focus && hoverBar && (
+      {hover && said && (
         <div className="finance-callout" style={{
-          left: Math.min(Math.max(xAt(focus.t), 8), width - 200),
-          top: Math.min(Math.max(BAND + 8, yAt(hoverBar.c) + 12), height - 72),
-          "--ev": eventColor(focus, grahas),
+          left: Math.min(Math.max(hover.x, 165), width - 165),     // half the callout's widest, either side
+          ...(hover.above ? { bottom: height - hover.y + 8 } : { top: hover.y + 8 }),
+          ...{ "--ev": hotColor },
         } as React.CSSProperties}>
-          <strong>{eventAbbr(focus, grahas)} · {kindMeta(focus.kind).mark} {focus.label}</strong>
-          <span>{focus.detail || focus.label}</span>
-          <span className="muted">{fmtWhen(focus.t, intraday)}</span>
+          <strong>{said.title}</strong>
+          {said.lines.map((l, i) => <span key={i}>{l}</span>)}
         </div>
       )}
     </>
@@ -489,6 +690,20 @@ export function Finance() {
   const [shownKinds, setShownKinds] = useSaved<string>("financeEventKinds", EVENT_KINDS.map((k) => k.id).join(","));
   const grahas = useMemo(() => new Set(shownGrahas.split(",").filter(Boolean)), [shownGrahas]);
   const kinds = useMemo(() => new Set(shownKinds.split(",").filter(Boolean)), [shownKinds]);
+  // the tithis marked on the candles: Purnima (the Full Moon) above and Amavasya (the New Moon) below, unless chosen otherwise
+  const [tithiAbove, setTithiAbove] = useSaved<string>("financeTithiAbove", "15");
+  const [tithiBelow, setTithiBelow] = useSaved<string>("financeTithiBelow", "30");
+  const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
+  const [moonOpts, setMoonOpts] = useKept<boolean>("financeMoonOptions", false);
+  const moonBox = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!moonOpts) return;
+    const out = (e: MouseEvent) => { if (moonBox.current && !moonBox.current.contains(e.target as Node)) setMoonOpts(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMoonOpts(false); };
+    document.addEventListener("mousedown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
+  }, [moonOpts]); // eslint-disable-line react-hooks/exhaustive-deps
   const preset = RANGES.find((r) => r.id === rangeId) ?? RANGES[RANGES.length - 1];
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -589,27 +804,32 @@ export function Finance() {
     ? { start: shownBars[0].t, end: shownBars[shownBars.length - 1].t }
     : null;
 
-  const kindList = useMemo(() => [...kinds] as FinanceEventKind[], [kinds]);
+  // with no graha chosen only the Moon's marks on the candles are drawn, so only they are asked for
+  const kindList = useMemo(() => ([...kinds] as FinanceEventKind[]).filter((k) => grahas.size > 0 || ON_CANDLES.has(k)), [kinds, grahas.size > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const eventsQ = useQuery({
-    queryKey: ["finance-events", birth, bufferSpan?.start, bufferSpan?.end, shownKinds],
-    queryFn: () => api.financeEvents(birth!, bufferSpan!.start, bufferSpan!.end, kindList),
-    enabled: !!birth && !!bufferSpan && grahas.size > 0 && kinds.size > 0,
+    queryKey: ["finance-events", birth, bufferSpan?.start, bufferSpan?.end, kindList.join(","), tithis.join(",")],
+    queryFn: () => api.financeEvents(birth!, bufferSpan!.start, bufferSpan!.end, kindList, tithis),
+    enabled: !!birth && !!bufferSpan && kindList.length > 0,
     staleTime: 300_000,
     placeholderData: (prev) => prev,
   });
 
-  const events = eventsQ.data ?? [];
+  const events = useMemo(
+    () => (eventsQ.data ?? []).filter((e) => kinds.has(e.kind) && eventMatches(e, grahas)),
+    [eventsQ.data, kinds, grahas],
+  );
   const last = frameBars[frameBars.length - 1] ?? bars[bars.length - 1];
   const first = frameBars[0] ?? bars[0];
   const change = last && first ? last.c - first.c : 0;
   const pct = last && first && first.c ? (change / first.c) * 100 : 0;
   const active = hoverBar ?? shownBars[shownBars.length - 1] ?? last;
 
+  // the footer's tags: what runs at the bar under the pointer (a retrogression, a combustion) and what happens near it
   const nearEvents = useMemo(() => {
-    if (!active || !span || grahas.size === 0 || kinds.size === 0) return [];
+    if (!active || !span) return [];
     const tol = (span.end - span.start) * 0.01 + (intraday ? 30 * 60_000 : 12 * 3600_000);
-    return events.filter((e) => kinds.has(e.kind) && eventMatches(e, grahas) && Math.abs(e.t - active.t) <= tol).slice(0, 3);
-  }, [active, events, grahas, kinds, span, intraday]);
+    return events.filter((e) => (isPeriod(e) ? e.t <= active.t && e.t_end! >= active.t : Math.abs(e.t - active.t) <= tol)).slice(0, 4);
+  }, [active, events, span, intraday]);
 
   const toggleCsv = (value: string, set: (v: string) => void, id: string) => {
     const next = new Set(value.split(",").filter(Boolean));
@@ -667,7 +887,7 @@ export function Finance() {
           {shownBars.length >= 2 && width > 0 && height > 0 ? (
             <PriceChart
               bars={shownBars} fullBars={frameBars} events={events} style={style === "candle" ? "candle" : "line"}
-              tool={tool === "measure" ? "measure" : "pan"} grahas={grahas} kinds={kinds}
+              tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
               view={view} setView={setView} windowMs={preset.ms} onSlide={slideWindow}
               width={width} height={height} intraday={intraday}
@@ -687,19 +907,47 @@ export function Finance() {
               <span>L <strong>{fmtPrice(active.l ?? active.c)}</strong></span>
               <span>C <strong>{fmtPrice(active.c)}</strong></span>
               {active.v != null && <span className="muted">Vol {active.v.toLocaleString()}</span>}
-              {nearEvents.map((e, i) => (
-                <span key={i} className="finance-tag" style={{ "--ev": eventColor(e, grahas) } as React.CSSProperties}
-                  title={e.detail || e.label}>{eventAbbr(e, grahas)}: {e.detail || e.label}</span>
-              ))}
+              {nearEvents.map((e, i) => {
+                const said = describe(e);
+                return (
+                  <span key={i} className="finance-tag" style={{ "--ev": eventColor(e, grahas) } as React.CSSProperties}
+                    data-tip={said.lines.join(" · ")}>{eventAbbr(e, grahas)}: {e.kind === "phase" ? e.label : e.detail || e.label}</span>
+                );
+              })}
             </>
           ) : <span className="muted">Hover for OHLC · drag to {tool === "measure" ? "measure %" : "slide timeframe"} · scroll to zoom</span>}
           <div role="group" aria-label="Event types" className="astro-chips finance-kinds">
-            {EVENT_KINDS.map((k) => (
-              <button key={k.id} type="button" aria-pressed={kinds.has(k.id)} title={k.label}
-                onClick={() => toggleCsv(shownKinds, setShownKinds, k.id)}>
-                {k.label}
-              </button>
-            ))}
+            {EVENT_KINDS.map((k) => {
+              const chip = (
+                <button key={k.id} type="button" aria-pressed={kinds.has(k.id)}
+                  onClick={() => toggleCsv(shownKinds, setShownKinds, k.id)}>
+                  {k.label}
+                </button>
+              );
+              return k.id !== "phase" ? chip : (
+                <span key={k.id} className="finance-moon-chip" ref={moonBox}>
+                  {chip}
+                  <button type="button" className="finance-moon-more" aria-label="Which tithis are marked" data-tip="Which tithis are marked"
+                    aria-expanded={moonOpts} onClick={() => setMoonOpts(!moonOpts)}><Icon name="settings" /></button>
+                  {moonOpts && (
+                    <div className="finance-moon-opts" role="dialog" aria-label="Moon phases">
+                      {([["Above the candle", tithiAbove, setTithiAbove], ["Below the candle", tithiBelow, setTithiBelow]] as const).map(([label, value, set]) => (
+                        <label key={label}>
+                          <span>{label}</span>
+                          <select value={value} onChange={(e) => set(e.target.value)}>
+                            {(["Shukla", "Krishna"] as const).map((paksha, half) => (
+                              <optgroup key={paksha} label={paksha}>
+                                {Array.from({ length: 15 }, (_, i) => half * 15 + i + 1).map((n) => <option key={n} value={String(n)}>{tithiName(n)}</option>)}
+                              </optgroup>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </span>
+              );
+            })}
           </div>
           {eventsQ.isFetching && <span className="muted">Overlays…</span>}
         </div>
@@ -712,7 +960,7 @@ export function Finance() {
               </button>
             ))}
           </div>
-          {grahas.size === 0 && <span className="muted">Select grahas to overlay events</span>}
+          {grahas.size === 0 && <span className="muted">Select grahas to overlay their events</span>}
         </div>
       </div>
     </section>

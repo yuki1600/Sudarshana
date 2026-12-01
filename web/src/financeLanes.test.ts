@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fitLanes, laneHeight, laneRows, packRows, ROW, timeTicks, type LaneItem } from "./financeLanes.ts";
+
+const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to && b.from < a.to;
+
+test("packed rows never overlap, and what has no room becomes a dot", () => {
+  // twelve flags 20px apart, each 80px wide: more than three rows can hold
+  const items: LaneItem[] = Array.from({ length: 12 }, (_, i) => ({ x0: 10 + i * 20, x1: 10 + i * 20, widths: [80] }));
+  const placed = packRows(items, 3, 1000);
+  for (let r = 0; r < 3; r++) {
+    const row = placed.filter((p) => p.row === r);
+    row.forEach((a, i) => row.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `row ${r}: ${a.from}-${a.to} and ${b.from}-${b.to}`)));
+  }
+  assert.ok(placed.some((p) => p.fit === -1), "some had no room");
+  assert.equal(placed.length, 12, "nothing is dropped");
+  assert.deepEqual(laneRows(placed), { rows: 3, dots: true });
+});
+
+test("a flag gives up its time before it becomes a dot", () => {
+  const items: LaneItem[] = [{ x0: 0, x1: 0, widths: [120, 40] }, { x0: 60, x1: 60, widths: [120, 40] }];
+  const placed = packRows(items, 1, 1000);
+  assert.equal(placed[0].fit, 0);
+  assert.equal(placed[1].fit, -1);       // its short label still runs into the first's long one
+  const two = packRows([{ x0: 0, x1: 0, widths: [40] }, { x0: 60, x1: 60, widths: [120, 40] }], 1, 1000);
+  assert.equal(two[1].fit, 0);
+  const cut = packRows([{ x0: 0, x1: 0, widths: [40] }, { x0: 60, x1: 60, widths: [120, 40] }], 1, 150);
+  assert.equal(cut[1].fit, 1);           // the long label runs off the edge or into the first: the short one fits
+  const short = packRows([{ x0: 0, x1: 0, widths: [50, 40] }, { x0: 50, x1: 50, widths: [120, 40] }], 2, 70);
+  assert.equal(short[1].side, "left");   // near the right edge the label hangs left of its moment
+});
+
+test("a band holds its label when it fits, else puts it beside", () => {
+  const [wide] = packRows([{ x0: 0, x1: 100, widths: [30] }], 1, 1000);
+  assert.deepEqual([wide.side, wide.from, wide.to], ["in", 0, 100]);
+  const [narrow] = packRows([{ x0: 0, x1: 10, widths: [30] }], 1, 1000);
+  assert.equal(narrow.side, "right");
+  assert.ok(narrow.to >= 40);
+});
+
+test("lanes give up rows to fit the height, the lowest first on a tie", () => {
+  const busy = (n: number): LaneItem[] => Array.from({ length: n }, (_, i) => ({ x0: i * 5, x1: i * 5, widths: [100] }));
+  const lanes = [{ items: busy(6), maxRows: 3 }, { items: busy(6), maxRows: 3 }];
+  const all = fitLanes(lanes, 1000, 1000);
+  assert.deepEqual(all.heights, [laneHeight(3, true), laneHeight(3, true)]);
+  const tight = fitLanes(lanes, 1000, 2 * laneHeight(2, true) + ROW);
+  assert.deepEqual(tight.heights, [laneHeight(3, true), laneHeight(2, true)]);
+  assert.deepEqual(fitLanes([{ items: [], maxRows: 3 }], 1000, 0).heights, [0]);    // an empty lane takes no room
+});
+
+test("date ticks keep their distance and fit the span", () => {
+  const t0 = Date.UTC(2026, 0, 1), year = 365 * 86_400_000;
+  const months = timeTicks(t0, t0 + year, 1200);
+  assert.ok(months.length >= 6 && months.length <= 13, `${months.length} ticks a year`);
+  months.forEach((m, i) => i && assert.ok(((m.t - months[i - 1].t) / year) * 1200 >= 80));
+  assert.ok(months.every((m) => m.t >= t0 && m.t <= t0 + year));
+  const hours = timeTicks(t0, t0 + 86_400_000, 1200);
+  assert.ok(hours.length >= 8, `${hours.length} ticks a day`);
+  assert.ok(hours.some((h) => /^\d\d:00$/.test(h.label)));
+  assert.deepEqual(timeTicks(t0, t0, 1200), []);
+});

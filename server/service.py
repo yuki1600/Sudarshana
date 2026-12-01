@@ -638,9 +638,9 @@ def finance_search(q: str, limit: int = 8):
     return to_jsonable(FN.search_symbols(q, limit))
 
 
-def finance_events(birth, settings, start_ms: int, end_ms: int, kinds: Optional[list] = None):
-    b, cfg, _, _ = _raw(*_key(birth, settings))
-    return to_jsonable(FN.events(b, cfg, start_ms, end_ms, kinds))
+def finance_events(birth, settings, start_ms: int, end_ms: int, kinds: Optional[list] = None, tithis: Optional[list] = None):
+    b, cfg, _, s = _raw(*_key(birth, settings))
+    return to_jsonable(FN.events(b, cfg, start_ms, end_ms, kinds, tithis, s.combustion_classical))
 
 
 @functools.lru_cache(maxsize=32)

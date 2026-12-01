@@ -1,6 +1,7 @@
 """Market OHLC (Yahoo stocks + CCXT crypto) and astrology event overlays for the Finance tab."""
 from __future__ import annotations
 
+import math
 import time
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -9,12 +10,19 @@ from urllib.parse import quote
 import httpx
 
 from core_logic import ephemeris as E, time_search as JS
+from core_logic.natal_chart import is_combust
+from core_logic.panchanga import TITHI_NAMES
 
 from .basics import PLANETS, SIGNS
+from .settings import SIGNS as SIGN_NAMES
 
-# bodies that station (Sun/Moon/nodes do not give useful stations here)
-STATION_BODIES = (("Mercury", 4), ("Venus", 6), ("Mars", 3), ("Jupiter", 5), ("Saturn", 7))
+# the grahas that go retrograde (the nodes' wobble is no retrogression), and those shown combust, as on the Timeline tab
+RETRO_BODIES = ("Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+POINTS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]    # is_combust's numbering, from 1
+COMBUST_BODIES = ("Mars", "Mercury", "Jupiter", "Venus", "Saturn")
 OUTER = ("Uranus", "Neptune", "Pluto")
+MINUTE = 1.0 / 1440.0
+REACH = 400.0       # days a period going at the window's edge is followed out to find its real start or end
 YAHOO_RANGES = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
 YAHOO_INTERVALS = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo"}
 # fixed window length for each Yahoo/CCXT range label (pan slides this window; duration stays put)
@@ -248,9 +256,13 @@ def _ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                     "bodies": [p],
                     "sign": sign,
                     "label": "Entry into %s" % sign,
-                    "detail": "%s enters %s" % (p, sign),
+                    "detail": "%s enters %s" % (p, SIGN_NAMES[SIGNS.index(sign)]),
                 })
     return out
+
+
+def _where(lon: float) -> dict:
+    return {"sign": SIGNS[int(lon // 30.0) % 12], "deg": lon % 30.0}
 
 
 def _conjunctions(birth, cfg, jd0: float, jd1: float) -> list[dict]:
@@ -267,6 +279,7 @@ def _conjunctions(birth, cfg, jd0: float, jd1: float) -> list[dict]:
 
     out = []
     for a in range(1, 10):
+        lon_a = JS.body_longitude(a, cfg, birth)
         for b in range(a + 1, 10):
             if (a, b) == (8, 9):
                 continue
@@ -277,7 +290,7 @@ def _conjunctions(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                     "t": _ms(j),
                     "iso": _iso(j, birth.tz_east_hours),
                     "bodies": [PLANETS[a - 1], PLANETS[b - 1]],
-                    "sign": None,
+                    **_where(lon_a(j)),
                     "label": "Conjunction",
                     "detail": "%s conjunct %s" % (PLANETS[a - 1], PLANETS[b - 1]),
                 })
@@ -289,73 +302,137 @@ def _conjunctions(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                         "t": _ms(j),
                         "iso": _iso(j, birth.tz_east_hours),
                         "bodies": [PLANETS[a - 1], PLANETS[b - 1]],
-                        "sign": None,
+                        **_where(lon_a(j)),
                         "label": "Opposition",
                         "detail": "%s opposite %s" % (PLANETS[a - 1], PLANETS[b - 1]),
                     })
     return out
 
 
-def _stations(birth, cfg, jd0: float, jd1: float) -> list[dict]:
+def _runs(state, jd0: float, jd1: float, step: float = 1.0) -> list[tuple[Optional[float], Optional[float]]]:
+    """The runs [start, end] (JD UT) where ``state`` holds over [jd0, jd1]: sampled every ``step`` days, each change cut to
+    the minute. A run going at either end is followed outward to its real start or end; None past ``REACH`` days."""
+    def edge(lo: float, hi: float) -> float:     # state(lo) != state(hi): the moment it flips
+        s0 = state(lo)
+        while hi - lo > MINUTE / 2:
+            m = lo + (hi - lo) * 0.5
+            lo, hi = (m, hi) if state(m) == s0 else (lo, m)
+        return hi
+
+    def outward(j: float, d: float) -> Optional[float]:
+        for _ in range(int(REACH / abs(d))):
+            if not state(j + d):
+                return edge(*sorted((j, j + d)))
+            j += d
+        return None
+
+    n = max(1, int(math.ceil((jd1 - jd0) / step)))
+    xs = [jd0 + (jd1 - jd0) * i / n for i in range(n + 1)]
+    inside = bool(state(xs[0]))
+    start = outward(xs[0], -step) if inside else None
     out = []
-    for name, p in STATION_BODIES:
-        j = jd0
-        while j <= jd1:
-            try:
-                j, retro_after = JS.retrograde_station(j, p, True, cfg)
-            except (ValueError, OverflowError):
-                break
-            if j > jd1:
-                break
-            out.append({
-                "kind": "station",
-                "jd": j,
-                "t": _ms(j),
-                "iso": _iso(j, birth.tz_east_hours),
-                "bodies": [name],
-                "sign": None,
-                "label": "Retrogression" if retro_after else "Direct",
-                "detail": "%s turns %s" % (name, "retrograde" if retro_after else "direct"),
-                "retrograde": bool(retro_after),
-            })
-            j += 1.0 / 1440.0  # nudge past the station
+    for a, b in zip(xs, xs[1:]):
+        now = bool(state(b))
+        if now != inside:
+            t = edge(a, b)
+            if now:
+                start = t
+            else:
+                out.append((start, t))
+            inside = now
+    if inside:
+        out.append((start, outward(xs[-1], step)))
     return out
 
 
-def _combustions(birth, cfg, jd0: float, jd1: float) -> list[dict]:
-    """Crossings of the 6° Sun orb for Mars..Saturn (the fixed-orb combustion boundary)."""
+def _periods(birth, cfg, jd0: float, jd1: float, want: set, classical: bool) -> list[dict]:
+    """Retrogression and combustion as periods, each with its real start and end (``t`` / ``t_end``; ``open_start`` /
+    ``open_end`` when beyond ``REACH`` days). Combustion follows the combustion setting, as everywhere else in the app."""
+    cache: dict[float, dict] = {}
+
+    def at(jd: float) -> dict:
+        if jd not in cache:
+            cache[jd] = E.planet_positions(jd, cfg, birth, include_outer=True)
+        return cache[jd]
+
+    def combust(jd: float, b: str) -> bool:
+        p = at(jd)
+        return is_combust(POINTS.index(b) + 1, [0.0] + [p[x]["lon"] for x in POINTS],
+                          [False] + [p[x]["speed"] < 0 for x in POINTS], classical=classical)
+
+    def row(kind: str, b: str, s: Optional[float], e: Optional[float], label: str, detail: str) -> dict:
+        tz = birth.tz_east_hours
+        sign_from = None if s is None else SIGNS[int(at(s)[b]["lon"] // 30.0) % 12]
+        sign_to = None if e is None else SIGNS[int(at(e)[b]["lon"] // 30.0) % 12]
+        return {     # a start or end beyond REACH: the window's end, flagged open
+            "kind": kind,
+            "jd": s if s is not None else jd0,
+            "t": _ms(s if s is not None else jd0),
+            "t_end": _ms(e if e is not None else jd1),
+            "open_start": s is None,
+            "open_end": e is None,
+            "iso": None if s is None else _iso(s, tz),
+            "iso_end": None if e is None else _iso(e, tz),
+            "bodies": [b] if kind == "station" else [b, "Sun"],
+            "sign": sign_from,
+            "sign_to": sign_to,
+            "label": label,
+            "detail": detail,
+            "retrograde": kind == "station",
+        }
+
     out = []
-    for p, name in ((3, "Mars"), (4, "Mercury"), (5, "Jupiter"), (6, "Venus"), (7, "Saturn")):
-        for target in (6.0, 354.0):
-            j = jd0
-            while True:
-                j = JS.longitude_event(j, p, target, 1, cfg=cfg, birth=birth, stop=jd1)
-                if j > jd1:
-                    break
-                # after the crossing: inside orb ⇒ combustion begins; outside ⇒ ends
-                sun = JS.body_longitude(1, cfg, birth)(j + 1.0 / 1440.0)
-                pl = JS.body_longitude(p, cfg, birth)(j + 1.0 / 1440.0)
-                sep = min((pl - sun) % 360.0, (sun - pl) % 360.0)
-                into = sep <= 6.0 + 1e-6
-                out.append({
-                    "kind": "combustion",
-                    "jd": j,
-                    "t": _ms(j),
-                    "iso": _iso(j, birth.tz_east_hours),
-                    "bodies": [name, "Sun"],
-                    "sign": None,
-                    "label": "Combustion" if into else "Leaves combustion",
-                    "detail": ("%s becomes combust" if into else "%s leaves combustion") % name,
-                })
+    if "station" in want:
+        for b in RETRO_BODIES:
+            for s, e in _runs(lambda j, b=b: at(j)[b]["speed"] < 0.0, jd0, jd1):
+                out.append(row("station", b, s, e, "Retrograde", "%s retrograde" % b))
+    if "combustion" in want:
+        for b in COMBUST_BODIES:
+            for s, e in _runs(lambda j, b=b: combust(j, b), jd0, jd1):
+                out.append(row("combustion", b, s, e, "Combust", "%s combust" % b))
+    return out
+
+
+def tithi_name(n: int) -> str:
+    """Tithi n (1 .. 30) by name: Purnima and Amavasya alone, the rest with their paksha."""
+    if n in (15, 30):
+        return TITHI_NAMES[n - 1]
+    return "%s %s" % ("Shukla" if n < 15 else "Krishna", TITHI_NAMES[n - 1])
+
+
+def _phases(birth, cfg, jd0: float, jd1: float, tithis: list[int]) -> list[dict]:
+    """The chosen tithis, each at the moment it ends (the Moon (n x 12)deg ahead of the Sun): Purnima's end is the
+    exact Full Moon, Amavasya's the exact New Moon. The first is marked above the candle, the second below."""
+    tz = birth.tz_east_hours
+    out = []
+    for place, n in zip(("above", "below"), tithis):
+        name = tithi_name(n)
+        phase = " (Full Moon)" if n == 15 else " (New Moon)" if n == 30 else ""
+        j = jd0
+        while True:
+            j = JS.longitude_event(j, 2, (n * 12.0) % 360.0, 1, cfg=cfg, birth=birth, stop=jd1)
+            if j > jd1:
+                break
+            s = JS.longitude_event(j, 2, (n - 1) * 12.0, 1, backward=True, cfg=cfg, birth=birth)
+            out.append({
+                "kind": "phase",
+                "jd": j,
+                "t": _ms(j),
+                "iso": _iso(j, tz),
+                "t_start": _ms(s),
+                "iso_start": _iso(s, tz),
+                "bodies": ["Moon"],
+                "sign": None,
+                "tithi": n,
+                "place": place,
+                "label": name + phase,
+                "detail": "%s ends%s" % (name, phase),
+            })
     return out
 
 
 def _outer_lon(name: str, cfg):
     return lambda jd: E.planet_positions(jd, cfg, include_outer=True)[name]["lon"]
-
-
-def _outer_speed(name: str, cfg):
-    return lambda jd: E.planet_positions(jd, cfg, include_outer=True)[name]["speed"]
 
 
 def _named_event(lon_fn, jd0: float, target: float, jd1: float, step: float = 40.0) -> float:
@@ -384,51 +461,8 @@ def _outer_ingresses(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                     "bodies": [name],
                     "sign": sign,
                     "label": "Entry into %s" % sign,
-                    "detail": "%s enters %s" % (name, sign),
+                    "detail": "%s enters %s" % (name, SIGN_NAMES[SIGNS.index(sign)]),
                 })
-    return out
-
-
-def _outer_stations(birth, cfg, jd0: float, jd1: float) -> list[dict]:
-    out = []
-    for name in OUTER:
-        speed = _outer_speed(name, cfg)
-        j = jd0
-        while j <= jd1:
-            s0 = speed(j) < 0.0
-            lo, hi, step = j, j + 40.0, 40.0
-            found = False
-            for _ in range(200):
-                if hi > jd1 + step:
-                    break
-                if (speed(hi) < 0.0) != s0:
-                    found = True
-                    break
-                lo, hi = hi, hi + step
-            if not found:
-                break
-            while abs(hi - lo) > JS.SECOND:
-                m = 0.5 * (lo + hi)
-                if (speed(m) < 0.0) == s0:
-                    lo = m
-                else:
-                    hi = m
-            j = hi
-            if j > jd1:
-                break
-            retro_after = not s0
-            out.append({
-                "kind": "station",
-                "jd": j,
-                "t": _ms(j),
-                "iso": _iso(j, birth.tz_east_hours),
-                "bodies": [name],
-                "sign": None,
-                "label": "Retrogression" if retro_after else "Direct",
-                "detail": "%s turns %s" % (name, "retrograde" if retro_after else "direct"),
-                "retrograde": bool(retro_after),
-            })
-            j += 1.0
     return out
 
 
@@ -452,7 +486,7 @@ def _outer_aspects(birth, cfg, jd0: float, jd1: float) -> list[dict]:
                         "t": _ms(j),
                         "iso": _iso(j, birth.tz_east_hours),
                         "bodies": [name, other],
-                        "sign": None,
+                        **_where(fa(j)),
                         "label": kind.capitalize(),
                         "detail": "%s %s %s" % (name, word, other),
                     })
@@ -481,7 +515,7 @@ def _eclipses(birth, jd0: float, jd1: float) -> list[dict]:
                     "bodies": ["Sun", "Moon"] if kind == "solar" else ["Moon"],
                     "sign": sign,
                     "label": "%s eclipse" % kind.capitalize(),
-                    "detail": "%s %s eclipse in %s" % (e["type"].capitalize(), kind, sign),
+                    "detail": "%s %s eclipse in %s" % (e["type"].capitalize(), kind, SIGN_NAMES[SIGNS.index(sign)]),
                     "eclipse": kind,
                     "type": e["type"],
                 })
@@ -489,9 +523,10 @@ def _eclipses(birth, jd0: float, jd1: float) -> list[dict]:
     return out
 
 
-def events(birth, cfg, start_ms: int, end_ms: int,
-           kinds: Optional[list[str]] = None) -> list[dict]:
-    """Astrology events in [start_ms, end_ms] (unix ms UTC), for chart overlays."""
+def events(birth, cfg, start_ms: int, end_ms: int, kinds: Optional[list[str]] = None,
+           tithis: Optional[list[int]] = None, classical: bool = True) -> list[dict]:
+    """Astrology events in [start_ms, end_ms] (unix ms UTC), for chart overlays: moments (``t``), and periods
+    (retrogression and combustion, ``t`` to ``t_end``). ``tithis``: the tithi marked above the candle and the one below."""
     if end_ms <= start_ms:
         raise ValueError("end must be after start")
     # ~3 years max — event search is O(planets × crossings)
@@ -501,7 +536,7 @@ def events(birth, cfg, start_ms: int, end_ms: int,
     end = datetime.fromtimestamp(end_ms / 1000.0, tz=timezone.utc)
     jd0 = E.julian_day_ut(start.year, start.month, start.day, start.hour + start.minute / 60.0 + start.second / 3600.0, True)
     jd1 = E.julian_day_ut(end.year, end.month, end.day, end.hour + end.minute / 60.0 + end.second / 3600.0, True)
-    want = set(kinds or ["ingress", "conjunction", "opposition", "station", "eclipse", "combustion"])
+    want = set(kinds or ["ingress", "conjunction", "opposition", "station", "eclipse", "combustion", "phase"])
     out: list[dict] = []
     if "ingress" in want:
         out += _ingresses(birth, cfg, jd0, jd1)
@@ -513,11 +548,10 @@ def events(birth, cfg, start_ms: int, end_ms: int,
         for ev in _outer_aspects(birth, cfg, jd0, jd1):
             if ev["kind"] in want:
                 out.append(ev)
-    if "station" in want:
-        out += _stations(birth, cfg, jd0, jd1)
-        out += _outer_stations(birth, cfg, jd0, jd1)
-    if "combustion" in want:
-        out += _combustions(birth, cfg, jd0, jd1)
+    if want & {"station", "combustion"}:
+        out += _periods(birth, cfg, jd0, jd1, want, classical)
+    if "phase" in want:
+        out += _phases(birth, cfg, jd0, jd1, list(tithis or [15, 30]))
     if "eclipse" in want:
         out += _eclipses(birth, jd0, jd1)
     out.sort(key=lambda e: e["jd"])

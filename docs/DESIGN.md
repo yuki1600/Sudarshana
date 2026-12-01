@@ -94,6 +94,22 @@ the parts they are built from.
 - Every day of such a calendar is drawn in full colour, past days too; today alone has a purple border, the picked day a plain
   dark one.
 
+## Finance chart
+
+- The chart uses its whole height: lanes over the price (Signs, then Combust next to it), the price, and lanes under it
+  (Retro next to it, then Aspects: conjunctions and oppositions), the date ticks last. Each lane is drawn only while its
+  kind is on and has something in view, its name small and uppercase in the price axis's column.
+- A moment is a flag: a stem to the price's edge and a pill, the graha's abbreviation in its colour, then `→ Vi` or
+  `☌ Me` / `☍ Sa`, then the date and time muted (`17 Sep 07:42`). A period (retrogression, combustion) is a band in the
+  graha's colour labelled with its abbreviation only, the lane naming the event; a triangle at an end that runs past the
+  view. Flags and bands that would touch go to the next row (row 1 nearest the price); a flag drops its time before it
+  gives up its label, and what still has no room is a dot (a thin line for a period), hoverable all the same.
+- The Moon's marks sit on the candle: the tithi chosen for above (Purnima by default) a hollow circle over its high, the one
+  for below (Amavasya) a filled circle under its low; an eclipse in place of its Full or New Moon's mark, ringed in gold.
+  Which tithis: the options button beside the Moon phases chip.
+- No lines through the price until something is hovered: then a dashed line at a moment, a light wash over a period, and
+  a callout with every time in full (date, time and the zone).
+
 ## Feedback
 
 - A small solid purple tab on the right edge, half way down, "Feedback" reading top to bottom, on every page once signed in

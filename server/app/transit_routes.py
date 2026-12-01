@@ -1,5 +1,5 @@
 """transit_routes: part of app (split from one module; see __init__.py)."""
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from .. import charts, service, transits as TR
@@ -160,12 +160,13 @@ def finance_search(q: str = "", limit: int = 8):
 class FinanceEventsReq(ChartReq):
     start_ms: int
     end_ms: int
-    kinds: Optional[list[Literal["ingress", "conjunction", "opposition", "station", "eclipse", "combustion"]]] = None
+    kinds: Optional[list[Literal["ingress", "conjunction", "opposition", "station", "eclipse", "combustion", "phase"]]] = None
+    tithis: list[Annotated[int, Field(ge=1, le=30)]] = Field([15, 30], min_length=2, max_length=2)   # marked above, below the candle
 
 
 @app.post("/api/finance/events")
 def finance_events(req: FinanceEventsReq):
-    return _found(service.finance_events, req.birth, req.settings, req.start_ms, req.end_ms, req.kinds)
+    return _found(service.finance_events, req.birth, req.settings, req.start_ms, req.end_ms, req.kinds, req.tithis)
 
 
 class TimelineReq(ChartReq):

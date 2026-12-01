@@ -530,19 +530,34 @@ export interface FinanceSuggest {
   type: string;
   source: "yahoo" | "ccxt";
 }
-export type FinanceEventKind = "ingress" | "conjunction" | "opposition" | "station" | "eclipse" | "combustion";
+/** "station" is a retrograde period (the id kept so saved chips still work) */
+export type FinanceEventKind = "ingress" | "conjunction" | "opposition" | "station" | "eclipse" | "combustion" | "phase";
 export interface FinanceEvent {
   kind: FinanceEventKind;
   jd: number;
+  /** the moment (unix ms); a period's start */
   t: number;
-  iso: string;
+  iso: string | null;
   bodies: string[];
   sign: string | null;
   label: string;
   detail?: string;
   retrograde?: boolean;
-  eclipse?: string;
+  eclipse?: "solar" | "lunar";
   type?: string;
+  /** a period's end (retrogression, combustion); open_start / open_end: it runs on past what was searched */
+  t_end?: number;
+  iso_end?: string | null;
+  open_start?: boolean;
+  open_end?: boolean;
+  /** the sign a period ends in */
+  sign_to?: string | null;
+  /** a conjunction's or opposition's degree in its sign */
+  deg?: number;
+  /** a Moon phase mark: the tithi (1 .. 30) that ends at t, when it began, and which side of the candle it goes */
+  tithi?: number;
+  t_start?: number;
+  place?: "above" | "below";
 }
 
 /** the default place for new charts, kept with the account (and copied into this browser, see BirthDialog's saveHome) */
@@ -697,8 +712,9 @@ export const api = {
   financeSearch: (q: string, limit = 8) =>
     call<FinanceSuggest[]>(`/api/finance/search?q=${encodeURIComponent(q)}&limit=${limit}`),
   timeline: (birth: Birth, year: number) => post<TimelineYear>("/api/timeline", { birth, year }),
-  financeEvents: (birth: Birth, start_ms: number, end_ms: number, kinds?: FinanceEventKind[]) =>
-    post<FinanceEvent[]>("/api/finance/events", { birth, start_ms, end_ms, kinds }),
+  /** ``tithis``: the tithi marked above the candle and the one below (1 .. 30) */
+  financeEvents: (birth: Birth, start_ms: number, end_ms: number, kinds?: FinanceEventKind[], tithis: [number, number] = [15, 30]) =>
+    post<FinanceEvent[]>("/api/finance/events", { birth, start_ms, end_ms, kinds, tithis }),
   vargas: (birth: Birth, divisions?: number[]) => post<VargaPanel[]>("/api/vargas", { birth, divisions }),
   // ``ref``: a bhava chart's own reference (0 lagna, 1 sun .. 9 ketu) in place of the bhava_ref setting
   panel: (birth: Birth, spec: ChartSpec, view: string, optional: Record<string, boolean>, natal?: Birth, ref?: number) => post<ChartPanel>("/api/panel", { birth, spec, view, optional, natal, ...withRef(ref) }),

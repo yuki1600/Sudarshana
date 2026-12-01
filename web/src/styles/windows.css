@@ -2555,19 +2555,28 @@ main>.pane>.finance {
 }
 
 .finance-area {
-  fill: url(#finance-fill);
+  fill: var(--accent);
+  fill-opacity: .08;
   stroke: none;
 }
 
-.finance-band {
-  fill: color-mix(in srgb, var(--chart-line) 10%, var(--panel));
-  stroke: var(--line);
+/* the date ticks' lines through the price */
+.finance-tick {
+  stroke: var(--chart-line);
+  stroke-opacity: .12;
   stroke-width: 1;
 }
 
-.finance-band-rule {
-  stroke: var(--line);
-  stroke-width: 1;
+/* the lanes over and under the price: sign entries and combustion above, retrogression and aspects below */
+.finance-lane {
+  fill: color-mix(in srgb, var(--chart-line) 6%, var(--panel));
+}
+
+.finance-lane-name {
+  fill: var(--muted);
+  font: 600 9px var(--font);
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .finance-line {
@@ -2598,94 +2607,121 @@ main>.pane>.finance {
   fill: #dc2626;
 }
 
-.finance-event-guide {
+/* a moment's flag: its stem to the price's edge, its pill (the graha's abbreviation in its colour, the time muted) */
+.finance-stem {
   stroke: var(--ev);
-  stroke-opacity: .45;
-  stroke-width: 1.5;
+  stroke-opacity: .5;
+  stroke-width: 1;
 }
 
-.finance-event.focus .finance-event-guide {
-  stroke-opacity: .85;
+.finance-flag rect {
+  fill: color-mix(in srgb, var(--ev) 14%, var(--panel));
+  stroke: var(--ev);
+  stroke-width: 1;
+}
+
+.finance-flag.aspect rect {
+  fill: var(--panel);
+  stroke: var(--line);
+}
+
+.finance-flag text {
+  fill: var(--ink);
+  font: 500 11px var(--font);
+  pointer-events: none;
+}
+
+.finance-flag .abbr {
+  font-weight: 700;
+}
+
+.finance-flag .when {
+  fill: var(--muted);
+}
+
+/* a period's band, its graha's abbreviation in it; a triangle at an end that runs on past the view */
+.finance-span rect {
+  fill: color-mix(in srgb, var(--ev) 30%, var(--panel));
+  stroke: var(--ev);
+  stroke-width: 1;
+}
+
+.finance-span text {
+  fill: color-mix(in srgb, var(--ev) 60%, var(--ink));
+  font: 700 11px var(--font);
+  pointer-events: none;
+}
+
+.finance-span .open {
+  fill: var(--ev);
+}
+
+/* what had no room for a label: a dot, or a thin line for a period */
+.finance-dot {
+  fill: var(--ev);
+}
+
+.finance-dot-span {
+  stroke: var(--ev);
+  stroke-width: 3;
+}
+
+.finance-flag.hot rect,
+.finance-span.hot rect {
   stroke-width: 2;
 }
 
-.finance-event-shape {
+.finance-dot.hot {
+  r: 4;
+}
+
+/* the hovered event through the price: a line at a moment, a light wash over a period */
+.finance-guide {
+  stroke: var(--ev);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  stroke-opacity: .8;
+}
+
+.finance-wash {
   fill: var(--ev);
+  fill-opacity: .1;
+}
+
+/* the Moon's marks on the candles: the tithi above hollow, the one below filled; an eclipse ringed in gold */
+.finance-moon.above {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.finance-moon.below {
+  fill: var(--ink);
   stroke: var(--panel);
   stroke-width: 1;
 }
 
-.finance-event-shape.ring {
-  fill: none;
-  stroke: var(--ev);
-  stroke-width: 2;
+.finance-moon.eclipse circle {
+  stroke: var(--gold);
+  stroke-width: 2.5;
 }
 
-.finance-event-shape.ghost {
-  fill-opacity: .45;
-}
-
-.finance-event-shape.hollow {
+.finance-moon.eclipse.above circle {
   fill: var(--panel);
-  stroke: var(--ev);
-  stroke-width: 2;
 }
 
-.finance-event-shape.eclipse {
-  fill: #1a1a1a;
-  stroke: var(--ev);
-  stroke-width: 1.5;
+.finance-moon.eclipse.below circle {
+  fill: var(--ink);
 }
 
-.finance-event-shape.eclipse-core {
-  fill: var(--panel);
+.finance-moon.eclipse circle.core {
+  fill: var(--ink);
   stroke: none;
 }
 
-.finance-event-shape-stroke {
-  stroke: var(--ev);
-  stroke-width: 2;
-}
-
-.finance-event-badge {
-  fill: var(--ev);
-  stroke: var(--panel);
-  stroke-width: 1;
-}
-
-.finance-event-abbr {
-  fill: #fff;
-  font: 700 12px/1 var(--font);
-  pointer-events: none;
-}
-
-.finance-event-sign,
-.finance-event-glyph {
-  fill: #fff;
-  font: 700 12px var(--font);
-  pointer-events: none;
-}
-
-/* a station's (R) or (D): three characters in the 24px square */
-.finance-event-glyph.station {
-  font-size: 9px;
-}
-
-.finance-event-glyph.dark {
-  fill: var(--ev);
-  font-size: 13px;
-}
-
-.finance-event.focus .finance-event-shape,
-.finance-event.focus .finance-event-badge {
-  stroke-width: 2;
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--ev) 50%, transparent));
-}
-
-.finance-event.kind-ingress .finance-event-sign {
-  fill: #fff;
-  font-size: 11px;
-  font-weight: 800;
+.finance-moon.hot,
+.finance-moon.hot circle {
+  stroke-width: 2.5;
 }
 
 .finance-grahas button {
@@ -2734,7 +2770,7 @@ main>.pane>.finance {
   position: absolute;
   z-index: 3;
   min-width: 8.75rem;
-  max-width: 13.75rem;
+  max-width: 20rem;
   padding: .375rem .5rem;
   border-radius: .5rem;
   border: 1px solid color-mix(in srgb, var(--ev, var(--line)) 45%, var(--line));
@@ -2776,6 +2812,52 @@ main>.pane>.finance {
 
 .finance-kinds button[aria-pressed="true"] {
   font-weight: 600;
+}
+
+/* Moon phases' chip and its options: which tithi is marked above the candle and which below */
+.finance-moon-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.astro-chips .finance-moon-more {
+  padding: .25rem .3125rem;
+}
+
+.finance-moon-more[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--shade);
+}
+
+.finance-moon-opts {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + .375rem);
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding: .625rem .75rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  box-shadow: 0 .375rem 1.125rem rgb(0 0 0 / .16);
+  white-space: nowrap;
+}
+
+.finance-moon-opts label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  font-size: calc(.8125rem * var(--list-scale, 1));
+}
+
+.finance-moon-opts select {
+  min-width: 11rem;
+  font: inherit;
 }
 
 .finance-grahas-row {
