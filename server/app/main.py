@@ -69,6 +69,10 @@ async def signed_in_only(request, call_next):
     else:
         r = await call_next(request)
     r.headers.update(HEADERS)
+    if p.startswith("/assets/") and r.status_code == 200:
+        # the build's files are named by their content, so one never changes: kept a year, not asked about again on each
+        # load (through the tunnel every one of them was a round trip)
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     if auth.https(request):
         r.headers["Strict-Transport-Security"] = "max-age=31536000"
     return r

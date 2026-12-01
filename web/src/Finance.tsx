@@ -445,8 +445,9 @@ function PriceChart({
   const tTicks = barTicks(bars.map((b) => b.t), (plotW * Math.max(bars.length - 1, 1)) / slots, xAt, 90, zone);
   const candleW = Math.max(2, Math.min(10, (plotW / (slots + 1)) * 0.65));
 
-  const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
-  const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
+  // what the drawing depends on but the pointer doesn't: the memoized parts below are redrawn only when one changes, not
+  // on every move of the pointer (thousands of candles, marks and flags were rebuilt on each)
+  const view = [bars, axis, from, slots, plotW, y0, y1, padT, plotH, baseY, height, candleW, style, markGap, markR, intraday] as const;
 
   // a mark over its candle, markGap clear of the highest high around it (under the lowest low for the marks below): its
   // candle, two either side, and any more that crowd in under the mark when zoomed out. Placed by price, so it moves and
@@ -467,54 +468,73 @@ function PriceChart({
   };
 
   // the conjunctions over their candles and the oppositions under them, markGap clear of the price around them as the
-  // Moon's marks are, and moved out past a Moon's mark or another aspect they would touch
-  const aspects = (() => {
-    const taken = marks.map((m) => {
-      const r = m.e.kind === "eclipse" ? markR + 2 : markR, x = xAt(m.bar.t), y = markY(m);
-      return { x0: x - r, x1: x + r, y0: y - r, y1: y + r, above: m.above };
+  // Moon's marks are, and moved out past a Moon's mark or another aspect they would touch. What is in the way is looked up
+  // by 32 px columns, and one pushed out past the price is left out (it was clipped anyway): zoomed out, every aspect of a
+  // column was tried against all the others again on each move, which held the page for seconds
+  const placed = useMemo(() => {
+    const markAt = marks.map((m) => ({ m, x: xAt(m.bar.t), y: markY(m) }));
+    type Box = { x0: number; x1: number; y0: number; y1: number; above: boolean };
+    const COL = 32, cols = new Map<number, Box[]>();
+    const add = (b: Box) => {
+      for (let c = Math.floor(b.x0 / COL); c <= Math.floor(b.x1 / COL); c++) {
+        const list = cols.get(c);
+        if (list) list.push(b); else cols.set(c, [b]);
+      }
+    };
+    markAt.forEach(({ m, x, y }) => {
+      const r = m.e.kind === "eclipse" ? markR + 2 : markR;
+      add({ x0: x - r, x1: x + r, y0: y - r, y1: y + r, above: m.above });
     });
-    const out: { e: FinanceEvent; x: number; y: number; w: number; above: boolean }[] = [];
+    const aspects: { e: FinanceEvent; x: number; y: number; w: number; above: boolean }[] = [];
     const h = ASPECT_H / 2;
     for (const e of inView) {
       if (!isAspect(e)) continue;
       const i = barAt(bars, e.t, intraday);
       if (i < 0) continue;
       const above = e.kind === "conjunction", x = xAt(bars[i].t), w = aspectW(e);
+      const near = new Set<Box>();
+      for (let c = Math.floor((x - w / 2 - 2) / COL); c <= Math.floor((x + w / 2 + 2) / COL); c++) {
+        for (const o of cols.get(c) ?? []) if (o.above === above && o.x0 < x + w / 2 + 2 && o.x1 > x - w / 2 - 2) near.add(o);
+      }
       let y = above ? edgeY(i, true, w / 2) - markGap - h : edgeY(i, false, w / 2) + markGap + h;
-      for (let moved = true; moved;) {
+      const out = () => (above ? y + h < padT : y - h > baseY);
+      for (let moved = true; moved && !out();) {
         moved = false;
-        for (const o of taken) {
-          if (o.above !== above || o.x0 >= x + w / 2 + 2 || o.x1 <= x - w / 2 - 2 || o.y0 >= y + h + 2 || o.y1 <= y - h - 2) continue;
+        for (const o of near) {
+          if (o.y0 >= y + h + 2 || o.y1 <= y - h - 2) continue;
           y = above ? o.y0 - 2 - h : o.y1 + 2 + h;
           moved = true;
         }
       }
-      taken.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y + h, above });
-      out.push({ e, x, y, w, above });
+      if (out()) continue;
+      add({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y + h, above });
+      aspects.push({ e, x, y, w, above });
     }
-    return out;
-  })();
+    return { markAt, aspects };
+  }, [marks, inView, ...view]);
 
   // what the pointer can land on: each flag, band and dot, and each Moon mark
-  const hits: { x0: number; x1: number; y0: number; y1: number; hit: Hit }[] = [];
-  lanes.packed.forEach((placed, i) => placed.forEach((p) => {
-    const top = LANES[i].top;
-    const yy = p.fit < 0 ? dotsY(i) - DOTS / 2 : rowTop(i, p.row);
-    const h = p.fit < 0 ? DOTS : ROW;
-    const x = isPeriod(p.item.e) ? (Math.max(left, p.item.x0) + Math.min(right, p.item.x1)) / 2 : p.item.at;
-    const [x0, x1] = p.fit < 0 ? (isPeriod(p.item.e) ? [p.item.x0, p.item.x1] : [p.item.at - 4, p.item.at + 4]) : [p.from, p.to];
-    hits.push({ x0: x0 - 2, x1: x1 + 2, y0: yy, y1: yy + h, hit: { e: p.item.e, x, y: top ? padT : baseY, above: !top } });
-  }));
-  marks.forEach((m) => {
-    const x = xAt(m.bar.t), my = markY(m);
-    const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
-    const r = markR + 4;
-    hits.push({ x0: x - r, x1: x + r, y0: my - r, y1: my + r, hit: { e: m.e, x, y: my + (up ? -r - 2 : r + 2), above: up } });
-  });
-  aspects.forEach((a) => {
-    const up = a.above ? a.y > 90 : a.y > height - 90, h = ASPECT_H / 2 + 2;
-    hits.push({ x0: a.x - a.w / 2, x1: a.x + a.w / 2, y0: a.y - h, y1: a.y + h, hit: { e: a.e, x: a.x, y: a.y + (up ? -h : h), above: up } });
-  });
+  const hits = useMemo(() => {
+    const out: { x0: number; x1: number; y0: number; y1: number; hit: Hit }[] = [];
+    lanes.packed.forEach((laid, i) => laid.forEach((p) => {
+      const top = LANES[i].top;
+      const yy = p.fit < 0 ? dotsY(i) - DOTS / 2 : rowTop(i, p.row);
+      const h = p.fit < 0 ? DOTS : ROW;
+      const x = isPeriod(p.item.e) ? (Math.max(left, p.item.x0) + Math.min(right, p.item.x1)) / 2 : p.item.at;
+      const [x0, x1] = p.fit < 0 ? (isPeriod(p.item.e) ? [p.item.x0, p.item.x1] : [p.item.at - 4, p.item.at + 4]) : [p.from, p.to];
+      out.push({ x0: x0 - 2, x1: x1 + 2, y0: yy, y1: yy + h, hit: { e: p.item.e, x, y: top ? padT : baseY, above: !top } });
+    }));
+    placed.markAt.forEach(({ m, x, y: my }) => {
+      const up = m.above ? my > 90 : my > height - 90;     // away from the candle, unless that runs off the chart
+      const r = markR + 4;
+      out.push({ x0: x - r, x1: x + r, y0: my - r, y1: my + r, hit: { e: m.e, x, y: my + (up ? -r - 2 : r + 2), above: up } });
+    });
+    placed.aspects.forEach((a) => {
+      const up = a.above ? a.y > 90 : a.y > height - 90, h = ASPECT_H / 2 + 2;
+      out.push({ x0: a.x - a.w / 2, x1: a.x + a.w / 2, y0: a.y - h, y1: a.y + h, hit: { e: a.e, x: a.x, y: a.y + (up ? -h : h), above: up } });
+    });
+    return out;
+  }, [lanes, placed, left, right, padT, baseY, height, markR]);
 
   const point = (clientX: number, clientY: number, el: Element) => {
     const rect = el.getBoundingClientRect();
@@ -677,6 +697,113 @@ function PriceChart({
     </text>
   );
 
+  // each mark, aspect and lane item drawn plain, and again over itself while hovered (the hover only thickens its strokes)
+  const drawMark = ({ m, x, y: my }: (typeof placed.markAt)[number], on: boolean) => {
+    if (m.e.kind === "eclipse") return (
+      <g key={`${m.e.t}-e${on ? "-hot" : ""}`} className={`finance-moon eclipse ${m.above ? "above" : "below"}${on ? " hot" : ""}`}>
+        <circle cx={x} cy={my} r={markR + 2} />
+        {m.above && <circle className="core" cx={x} cy={my} r={(markR + 2) * 0.4} />}
+      </g>
+    );
+    const n = m.e.tithi ?? 15, share = litShare(n);
+    return (
+      <g key={`${m.e.t}-${m.above}${on ? "-hot" : ""}`} className={`finance-moon phase${on ? " hot" : ""}`}>
+        <circle className="dark" cx={x} cy={my} r={markR} />
+        {share >= 1 ? <circle className="lit" cx={x} cy={my} r={markR} />
+          : share > 0 && <path className="lit" d={litPath(x, my, markR, share, n < 15)} />}
+        <circle className="rim" cx={x} cy={my} r={markR} />
+      </g>
+    );
+  };
+  const drawAspect = ({ e, x: cx, y: cy }: (typeof placed.aspects)[number], on: boolean) => {
+    const [a, b] = e.bodies.map(grahaStyle), key = `a${e.t}-${e.bodies.join()}${on ? "-hot" : ""}`;
+    const names = (
+      <>
+        <text x={cx - ASPECT_W / 2 - ASPECT_GAP} y={cy} dy=".35em" textAnchor="end" style={{ fill: a.color }}>{a.abbr}</text>
+        <text x={cx + ASPECT_W / 2 + ASPECT_GAP} y={cy} dy=".35em" style={{ fill: b.color }}>{b.abbr}</text>
+      </>
+    );
+    return e.kind === "conjunction" ? (
+      <g key={key} className={`finance-aspect${on ? " hot" : ""}`}>
+        <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a.color }} />
+        <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b.color }} />
+        {names}
+      </g>
+    ) : (
+      <g key={key} className={`finance-aspect opposition${on ? " hot" : ""}`}>
+        <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
+        <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a.color }} />
+        <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b.color }} />
+        {names}
+      </g>
+    );
+  };
+  const drawLaneItem = (i: number, p: (typeof lanes.packed)[number][number], k: number, on: boolean) => {
+    const e = p.item.e, c = isPeriod(e) ? bandColor(e) : eventColor(e, grahas), hot = on ? " hot" : "", tail = on ? "-hot" : "";
+    const vars = { "--ev": c } as React.CSSProperties;
+    if (p.fit < 0) {
+      const cy = dotsY(i);
+      return isPeriod(e)
+        ? <line key={`d${i}-${k}${tail}`} className={`finance-dot-span${hot}`} style={vars} x1={p.item.x0} x2={p.item.x1} y1={cy} y2={cy} />
+        : <circle key={`d${i}-${k}${tail}`} className={`finance-dot${hot}`} style={vars} cx={p.item.at} cy={cy} r={2.5} />;
+    }
+    const ry = rowTop(i, p.row);
+    if (isPeriod(e)) {
+      const bx0 = p.item.x0, bx1 = p.item.x1;
+      const abbr = eventAbbr(e, grahas), lw = textW(abbr, true);
+      const lx = p.side === "in" ? bx0 + 4 : p.side === "right" ? bx1 + 3 : bx0 - 3 - lw - 4;
+      const openL = e.open_start || xAt(e.t) < left, openR = e.open_end || xAt(e.t_end!) > right;
+      return (
+        <g key={`b${i}-${k}${tail}`} className={`finance-span${hot}`} style={vars}>
+          <rect x={bx0} y={ry + 3} width={bx1 - bx0} height={ROW - 6} rx={2} />
+          {openL && <polygon className="open" points={`${bx0 + 1},${ry + ROW / 2} ${bx0 + 5},${ry + 5} ${bx0 + 5},${ry + ROW - 5}`} />}
+          {openR && <polygon className="open" points={`${bx1 - 1},${ry + ROW / 2} ${bx1 - 5},${ry + 5} ${bx1 - 5},${ry + ROW - 5}`} />}
+          {p.fit === 0 && <text className={p.side === "in" ? "inside" : undefined} x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
+        </g>
+      );
+    }
+    return (
+      <g key={`f${i}-${k}${tail}`} className={`finance-flag${hot}`} style={vars}>
+        <rect x={p.from} y={ry + 2} width={p.to - p.from} height={ROW - 4} rx={3} />
+        {text(flagParts(e, p.fit === 0, zone), p.from, ry + ROW / 2)}
+      </g>
+    );
+  };
+  const priceDrawn = useMemo(() => {
+    if (style === "line") {
+      const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
+      const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
+      return <><path className="finance-area" d={area} /><path className="finance-line" d={line} /></>;
+    }
+    return (
+      <g className="finance-candles">
+        {bars.map((b) => {
+          const o = b.o ?? b.c, h = b.h ?? b.c, l = b.l ?? b.c, up = b.c >= o;
+          const x = xAt(b.t);
+          return (
+            <g key={b.t} className={up ? "up" : "down"}>
+              <line x1={x} x2={x} y1={yAt(h)} y2={yAt(l)} />
+              <rect x={x - candleW / 2} y={yAt(Math.max(o, b.c))} width={candleW} height={Math.max(1, Math.abs(yAt(o) - yAt(b.c)))} />
+            </g>
+          );
+        })}
+      </g>
+    );
+  }, view);
+  const marksDrawn = useMemo(() => placed.markAt.map((m) => drawMark(m, false)), [placed, markR]);
+  const aspectsDrawn = useMemo(() => placed.aspects.map((a) => drawAspect(a, false)), [placed]);
+  const lanesDrawn = useMemo(() => lanes.packed.map((laid, i) => laid.map((p, k) => drawLaneItem(i, p, k, false))),
+    [lanes, grahas, zone, ...view]);
+  const hotMark = hot ? placed.markAt.find((m) => m.m.e === hot) : undefined;
+  const hotAspect = hot ? placed.aspects.find((a) => a.e === hot) : undefined;
+  const hotLane = hot ? (() => {
+    for (let i = 0; i < lanes.packed.length; i++) {
+      const k = lanes.packed[i].findIndex((p) => p.item.e === hot);
+      if (k >= 0) return drawLaneItem(i, lanes.packed[i][k], k, true);
+    }
+    return null;
+  })() : null;
+
   return (
     <>
       <svg ref={svg} className={`finance-svg tool-${tool}${panning ? " panning" : ""}${scaling ? " scaling" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Price chart"
@@ -721,25 +848,7 @@ function PriceChart({
           )}
 
           <g clipPath="url(#finance-price-clip)">
-          {style === "line" ? (
-            <>
-              <path className="finance-area" d={area} />
-              <path className="finance-line" d={line} />
-            </>
-          ) : (
-            <g className="finance-candles">
-              {bars.map((b) => {
-                const o = b.o ?? b.c, h = b.h ?? b.c, l = b.l ?? b.c, up = b.c >= o;
-                const x = xAt(b.t);
-                return (
-                  <g key={b.t} className={up ? "up" : "down"}>
-                    <line x1={x} x2={x} y1={yAt(h)} y2={yAt(l)} />
-                    <rect x={x - candleW / 2} y={yAt(Math.max(o, b.c))} width={candleW} height={Math.max(1, Math.abs(yAt(o) - yAt(b.c)))} />
-                  </g>
-                );
-              })}
-            </g>
-          )}
+          {priceDrawn}
 
           {sel && (
             <g className={`finance-sel ${sel.pct >= 0 ? "up" : "down"}`}>
@@ -762,85 +871,16 @@ function PriceChart({
               cx={xAt(m.bar.t)} cy={yAt(m.price)} r={4}><title>{m.label}</title></circle>
           ))}
 
-          {marks.map((m) => {
-            const x = xAt(m.bar.t), my = markY(m), on = hot === m.e;
-            return m.e.kind === "eclipse" ? (
-              <g key={`${m.e.t}-e`} className={`finance-moon eclipse ${m.above ? "above" : "below"}${on ? " hot" : ""}`}>
-                <circle cx={x} cy={my} r={markR + 2} />
-                {m.above && <circle className="core" cx={x} cy={my} r={(markR + 2) * 0.4} />}
-              </g>
-            ) : (() => {
-              const n = m.e.tithi ?? 15, share = litShare(n);
-              return (
-                <g key={`${m.e.t}-${m.above}`} className={`finance-moon phase${on ? " hot" : ""}`}>
-                  <circle className="dark" cx={x} cy={my} r={markR} />
-                  {share >= 1 ? <circle className="lit" cx={x} cy={my} r={markR} />
-                    : share > 0 && <path className="lit" d={litPath(x, my, markR, share, n < 15)} />}
-                  <circle className="rim" cx={x} cy={my} r={markR} />
-                </g>
-              );
-            })();
-          })}
-
-          {aspects.map(({ e, x: cx, y: cy }) => {
-            const [a, b] = e.bodies.map(grahaStyle), on = hot === e;
-            const names = (
-              <>
-                <text x={cx - ASPECT_W / 2 - ASPECT_GAP} y={cy} dy=".35em" textAnchor="end" style={{ fill: a.color }}>{a.abbr}</text>
-                <text x={cx + ASPECT_W / 2 + ASPECT_GAP} y={cy} dy=".35em" style={{ fill: b.color }}>{b.abbr}</text>
-              </>
-            );
-            return e.kind === "conjunction" ? (
-              <g key={`a${e.t}-${e.bodies.join()}`} className={`finance-aspect${on ? " hot" : ""}`}>
-                <circle cx={cx - 3.5} cy={cy} r={5} style={{ fill: a.color }} />
-                <circle cx={cx + 3.5} cy={cy} r={5} style={{ fill: b.color }} />
-                {names}
-              </g>
-            ) : (
-              <g key={`a${e.t}-${e.bodies.join()}`} className={`finance-aspect opposition${on ? " hot" : ""}`}>
-                <line x1={cx - 6} x2={cx + 6} y1={cy} y2={cy} />
-                <circle cx={cx - 6} cy={cy} r={3.75} style={{ fill: a.color }} />
-                <circle cx={cx + 6} cy={cy} r={3.75} style={{ fill: b.color }} />
-                {names}
-              </g>
-            );
-          })}
+          {marksDrawn}
+          {hotMark && drawMark(hotMark, true)}
+          {aspectsDrawn}
+          {hotAspect && drawAspect(hotAspect, true)}
 
           </g>
 
           {/* the lanes: sign flags, retrogression and combustion bands */}
-          {lanes.packed.map((placed, i) => placed.map((p, k) => {
-            const e = p.item.e, c = isPeriod(e) ? bandColor(e) : eventColor(e, grahas), on = hot === e;
-            const vars = { "--ev": c } as React.CSSProperties;
-            if (p.fit < 0) {
-              const cy = dotsY(i);
-              return isPeriod(e)
-                ? <line key={`d${i}-${k}`} className={`finance-dot-span${on ? " hot" : ""}`} style={vars} x1={p.item.x0} x2={p.item.x1} y1={cy} y2={cy} />
-                : <circle key={`d${i}-${k}`} className={`finance-dot${on ? " hot" : ""}`} style={vars} cx={p.item.at} cy={cy} r={2.5} />;
-            }
-            const ry = rowTop(i, p.row);
-            if (isPeriod(e)) {
-              const bx0 = p.item.x0, bx1 = p.item.x1;
-              const abbr = eventAbbr(e, grahas), lw = textW(abbr, true);
-              const lx = p.side === "in" ? bx0 + 4 : p.side === "right" ? bx1 + 3 : bx0 - 3 - lw - 4;
-              const openL = e.open_start || xAt(e.t) < left, openR = e.open_end || xAt(e.t_end!) > right;
-              return (
-                <g key={`b${i}-${k}`} className={`finance-span${on ? " hot" : ""}`} style={vars}>
-                  <rect x={bx0} y={ry + 3} width={bx1 - bx0} height={ROW - 6} rx={2} />
-                  {openL && <polygon className="open" points={`${bx0 + 1},${ry + ROW / 2} ${bx0 + 5},${ry + 5} ${bx0 + 5},${ry + ROW - 5}`} />}
-                  {openR && <polygon className="open" points={`${bx1 - 1},${ry + ROW / 2} ${bx1 - 5},${ry + 5} ${bx1 - 5},${ry + ROW - 5}`} />}
-                  {p.fit === 0 && <text className={p.side === "in" ? "inside" : undefined} x={lx + (openL && p.side === "in" ? 5 : 0)} y={ry + ROW / 2} dy=".35em">{abbr}</text>}
-                </g>
-              );
-            }
-            const parts = flagParts(e, p.fit === 0, zone);
-            return (
-              <g key={`f${i}-${k}`} className={`finance-flag${on ? " hot" : ""}`} style={vars}>
-                <rect x={p.from} y={ry + 2} width={p.to - p.from} height={ROW - 4} rx={3} />
-                {text(parts, p.from, ry + ROW / 2)}
-              </g>
-            );
-          }))}
+          {lanesDrawn}
+          {hotLane}
 
           {wash && wash.pct != null && (
             <g className={`finance-sel ${wash.pct >= 0 ? "up" : "down"}`}>
@@ -1046,8 +1086,10 @@ export function Finance() {
   const [style, setStyle] = useSaved<string>("financeStyle", "line");
   const [tool, setTool] = useSaved<string>("financeTool", "pan");
   // empty grahas by default — chart stays readable until the user picks some
-  const [shownGrahas, setShownGrahas] = useSaved<string>("financeGrahas", "");
-  const [shownKinds, setShownKinds] = useSaved<string>("financeEventKinds", EVENT_KINDS.map((k) => k.id).join(","));
+  // nothing chosen at first: the tab opens on the price alone and asks for no events until some are picked (new keys,
+  // so a selection kept from before starts empty too)
+  const [shownGrahas, setShownGrahas] = useSaved<string>("financeGrahasPicked", "");
+  const [shownKinds, setShownKinds] = useSaved<string>("financeEventKindsPicked", "");
   const grahas = useMemo(() => new Set(shownGrahas.split(",").filter(Boolean)), [shownGrahas]);
   const kinds = useMemo(() => new Set(shownKinds.split(",").filter(Boolean)), [shownKinds]);
   // the tithis marked on the candles: Purnima (the Full Moon) above and Amavasya (the New Moon) below, unless chosen otherwise
