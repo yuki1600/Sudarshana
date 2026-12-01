@@ -24,6 +24,8 @@ const YAHOO_KEEPS: Record<string, { ms: number; tip: string }> = {
   "15m": { ms: 59 * 86_400_000, tip: "Yahoo keeps 15-minute bars for the last 60 days" },
   "60m": { ms: 729 * 86_400_000, tip: "Yahoo keeps hourly bars for the last two years" },
 };
+/** How long the scrolling must pause, at a timeframe's full width, before a zoom out goes on to the next timeframe up */
+const ZOOM_PAUSE_MS = 500;
 /** How many timeframe-lengths to prefetch so pan slides locally without waiting on the network. */
 const PAN_BUFFER = 3;
 /** Distinct finance colours + stroke patterns (Rahu/Ketu share a tint elsewhere in the app). */
@@ -1144,11 +1146,25 @@ export function Finance() {
   const toLatest = () => { setSelection(null); setZoomBars(null); setBufferEndMs(null); setWindowEnd(null); };
   const away = windowEnd != null || bufferEndMs != null;
   const panBy = (by: number) => { if (bars.length >= 2) endAt(endIdx + by, span); };
+  /** The last moment a zoom out pressed on the timeframe's full width (null: it isn't there): the scroll stops there, and
+   *  a zoom out after a pause in the scrolling goes on to the next timeframe up */
+  const atWall = useRef<number | null>(null);
+  useEffect(() => { atWall.current = null; }, [symbol, rangeId]);
   /** A scroll: the view ``scale`` times narrower (4 bars at the least, the timeframe at the most), the bar ``frac`` of
    *  the way across staying where it is */
   const zoomBy = (scale: number, frac: number) => {
     if (bars.length < 2) return;
+    const now = performance.now(), full = span >= Math.min(frameN, bars.length - 1) - 1e-6;
+    if (scale >= 1 || !full) atWall.current = null;
+    else if (atWall.current == null || now - atWall.current < ZOOM_PAUSE_MS) { atWall.current = now; return; }
+    else {
+      atWall.current = null;
+      const up = RANGES.slice(RANGES.indexOf(preset) + 1).find((r) => keeps(r, viewMid));
+      if (up) pickRange(up.id);
+      return;
+    }
     const width = Math.min(frameN, Math.max(4, span / scale), bars.length - 1);
+    if (scale < 1 && width >= Math.min(frameN, bars.length - 1) - 1e-6) atWall.current = now;     // reached it: held there
     const pivot = loIdx + frac * span;
     setZoomBars(width >= frameN - 1e-6 ? null : width);
     endAt(pivot - frac * width + width, width);
