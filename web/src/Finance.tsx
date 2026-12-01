@@ -54,7 +54,8 @@ const LANES: { name: string; top: boolean; rows: number; kinds: FinanceEventKind
 ];
 const TOP = 4;          // above the top lanes
 const AXIS = 22;        // the date ticks under everything
-const MARK = 26;        // the rows of the Moon's marks at the price's top and bottom edges, clear of the highest high and lowest low
+const MARK = 28;        // room over the highest high and under the lowest low for a Moon mark just clear of its candle
+const MARK_IN = 106;    // the Moon marks' rows: an inch (96px) in from the price's top and bottom edges
 const PAD = { r: 56, l: 10 };
 const FLAG_PAD = 5;     // inside a flag, either side of its text
 const DAY = 86_400_000;
@@ -329,8 +330,13 @@ function PriceChart({
   const line = bars.map((b, i) => `${i ? "L" : "M"}${xAt(b.t).toFixed(1)},${yAt(b.c).toFixed(1)}`).join("");
   const area = `${line} L${xAt(t1).toFixed(1)},${baseY.toFixed(1)} L${xAt(t0).toFixed(1)},${baseY.toFixed(1)} Z`;
 
-  // a row along the price's top edge for the marks above, along its bottom edge for those below, each over its candle
-  const markY = (m: { above: boolean }) => (m.above ? padT + 10 : baseY - 10);
+  // a row an inch in from the price's top edge for the marks above (from its bottom edge for those below), each over its
+  // candle; a candle reaching past the row keeps its mark just clear of it. Less than an inch on a short chart
+  const markY = (m: { bar: FinanceBar; above: boolean; e: FinanceEvent }) => {
+    const rowIn = Math.min(MARK_IN, plotH * 0.35), gap = m.e.kind === "eclipse" ? 19 : 17;
+    const hi = style === "line" ? m.bar.c : m.bar.h ?? m.bar.c, lo = style === "line" ? m.bar.c : m.bar.l ?? m.bar.c;
+    return m.above ? Math.min(padT + rowIn, yAt(hi) - gap) : Math.max(baseY - rowIn, yAt(lo) + gap);
+  };
 
   // what the pointer can land on: each flag, band and dot, and each Moon mark
   const hits: { x0: number; x1: number; y0: number; y1: number; hit: Hit }[] = [];
