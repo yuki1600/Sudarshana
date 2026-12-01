@@ -131,6 +131,9 @@ the parts they are built from.
   in gold. The Moon's marks show whenever Mo is chosen (there is no Moon phases choice); the eclipses while Eclipse is checked,
   whatever grahas are chosen. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from
   the candles (8 to 48px): the chart's settings, the gear beside the % tool.
+- Scrolling zooms the time, and the zoom stays until it is zoomed back out (or another symbol or timeframe is chosen): a
+  click on the chart keeps it, as does Line or Candles, and a drag while zoomed in moves the zoomed view at its own pace,
+  the timeframe sliding on only when the view reaches its edge.
 - The price axis scales by hand, as on trading charts: drag it (or scroll over it) up to stretch the price, down to squeeze
   it; while it is set by hand, dragging the chart moves the price up and down too, and an Auto button at the axis's foot
   (or a double-click on the axis) fits the price again. The scale is kept over a refresh for its symbol and range.

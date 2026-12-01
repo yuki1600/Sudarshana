@@ -295,7 +295,7 @@ function PriceChart({
   /** a Moon mark's radius (an eclipse's 2px more), and its distance from the candles around it */
   markR: number;
   markGap: number;
-  /** Fixed timeframe length (ms) — pan slides this window without changing its size. */
+  /** The span in view (ms): the timeframe's, or the zoomed view's — a drag across the plot moves this much */
   windowMs: number;
   /** Commit a slide: positive dtMs moves the window later, negative earlier. */
   onSlide: (dtMs: number) => void;
@@ -465,8 +465,7 @@ function PriceChart({
     }
     drag.current = { mode: "pan", pointerId: e.pointerId, lastX: e.clientX, moved: false, startY: e.clientY, startMid: yView?.mid ?? null };
     setPanning(true);
-    setSelection(null);
-    panRef.current.setView(null);
+    setSelection(null);     // the zoom stays: only zooming out takes it away
   };
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
@@ -993,7 +992,7 @@ export function Finance() {
   useEffect(() => {
     setSelection(null); setHoverBar(null); setView(null);
     setBufferEndMs(null); setWindowEnd(null);
-  }, [symbol, rangeId, style]);
+  }, [symbol, rangeId]);     // a new symbol or timeframe starts afresh; Line or Candles keeps the zoom
 
   const ohlc = useQuery({
     queryKey: ["finance-ohlc", symbol, preset.range, preset.interval, bufferEndMs, PAN_BUFFER],
@@ -1017,29 +1016,45 @@ export function Finance() {
     });
   }, [bars, preset.ms]);
 
+  // a drag: zoomed in, the zoomed view moves inside the timeframe, the timeframe moving on only when it reaches an edge
   const slideWindow = (dtMs: number) => {
     if (bars.length < 2) return;
+    if (view && frameBars.length >= 2) {
+      const lo = Math.min(view.a, view.b), hi = Math.max(view.a, view.b), span = hi - lo;
+      const f0 = frameBars[0].t, f1 = frameBars[frameBars.length - 1].t;
+      if (lo + dtMs >= f0 && hi + dtMs <= f1) {
+        startTransition(() => setView({ a: lo + dtMs, b: hi + dtMs }));
+        return;
+      }
+      const over = dtMs > 0 ? hi + dtMs - f1 : lo + dtMs - f0;     // past the edge: the timeframe takes that much
+      const next = moveWindow(over);
+      startTransition(() => setView(over > 0 ? { a: next - span, b: next } : { a: next - preset.ms, b: next - preset.ms + span }));
+      return;
+    }
+    moveWindow(dtMs);
+  };
+
+  /** Slides the timeframe by ``dtMs`` within the prefetch buffer (fetching more near its edges); its new end */
+  const moveWindow = (dtMs: number) => {
     const live = Date.now();
     const buf0 = bars[0].t, buf1 = bars[bars.length - 1].t;
     const cur = windowEnd ?? buf1;
     const minEnd = buf0 + Math.min(preset.ms, buf1 - buf0);
     const next = Math.min(live, buf1, Math.max(minEnd, cur + dtMs));
-    startTransition(() => {
-      setWindowEnd(next);
-      setView(null);
-    });
+    startTransition(() => setWindowEnd(next));
 
     // Prefetch a recentered buffer before the visible window hits either edge.
     const margin = preset.ms * 0.35;
     const nearLeft = next - preset.ms <= buf0 + margin;
     const nearRight = next >= buf1 - margin * 0.25;
-    if (!nearLeft && !nearRight) return;
+    if (!nearLeft && !nearRight) return next;
     const bufEnd = Math.min(live, Math.round(next + preset.ms * 0.5));
     const keyed = live - bufEnd < 60_000 ? null : bufEnd;
     window.clearTimeout(prefetchTimer.current);
     prefetchTimer.current = window.setTimeout(() => {
       setBufferEndMs((prev) => (prev === keyed ? prev : keyed));
     }, 160);
+    return next;
   };
 
   /** Fixed-length timeframe slice inside the prefetch buffer (what pan keeps constant). */
@@ -1147,7 +1162,7 @@ export function Finance() {
               bars={shownBars} fullBars={frameBars} events={events} style={style === "candle" ? "candle" : "line"}
               tool={tool === "measure" ? "measure" : "pan"} grahas={grahas}
               hoverBar={hoverBar} setHoverBar={setHoverBar} selection={selection} setSelection={setSelection}
-              view={view} setView={setView} yView={yView} setYView={setYView} windowMs={preset.ms} onSlide={slideWindow}
+              view={view} setView={setView} yView={yView} setYView={setYView} windowMs={view ? Math.abs(view.b - view.a) : preset.ms} onSlide={slideWindow}
               markR={Number(markSize) || 9} markGap={Number(markGap) || 16}
               width={width} height={height} intraday={intraday} zone={zone}
             />
