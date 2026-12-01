@@ -2789,6 +2789,7 @@ main>.pane>.finance {
 }
 
 .finance-sel text {
+  fill: currentColor;
   font: 700 calc(13px * var(--list-scale, 1)) var(--font);
   paint-order: stroke;
   stroke: var(--panel);

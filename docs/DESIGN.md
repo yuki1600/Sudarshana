@@ -108,6 +108,9 @@ the parts they are built from.
   event; a notch at an end that runs past the view. Anything that would touch goes to the next row (row 1 nearest the
   price); a flag drops its time before it gives up its label, and what still has no room is a dot (a thin line for a
   period), hoverable all the same. The events are told on hover only, never as text tags under the chart.
+- Hovering a period or a sign entry washes its stretch over the price in its colour (a sign entry's: its stay in the
+  sign, until the graha's next entry) and writes the price's change across it at the top, `+3.42%`, green or red as the
+  % tool's: from the close before the stretch to the close it ends on, over all the loaded bars, not only those in view.
 - The Moon's marks sit straight over their candle, 16px (by default) clear of the highest high around it (the candle, two
   either side, more when they crowd under the mark), and are placed by price, so they move and stretch with the chart and
   never touch a candle; the tithi chosen for above (Purnima by default) over the candles, the one for below (Amavasya)

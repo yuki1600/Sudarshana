@@ -174,6 +174,26 @@ function eventAbbr(e: FinanceEvent, grahas: Set<string>) {
 
 const isPeriod = (e: FinanceEvent) => e.t_end != null;
 
+/** The stretch an event stands for, highlighted while it is hovered: a period's own span; a sign entry's stay in the sign,
+ *  until the graha's next entry (or on past the data); nothing for a moment */
+function stretchOf(e: FinanceEvent, events: FinanceEvent[]): { from: number; to: number } | null {
+  if (isPeriod(e)) return { from: e.t, to: e.t_end! };
+  if (e.kind !== "ingress") return null;
+  const next = events.reduce((m, o) => (o.kind === "ingress" && o.bodies[0] === e.bodies[0] && o.t > e.t ? Math.min(m, o.t) : m), Infinity);
+  return { from: e.t, to: next };
+}
+
+/** The price's change over [from, to] in %, as far as there are bars: from the close before the bar it starts in (the
+ *  first bar's open when it starts before them) to the close of the bar it ends in (the last bar's when it runs past them) */
+function changeOver(bars: FinanceBar[], from: number, to: number, intraday: boolean): number | null {
+  if (bars.length < 2 || to < bars[0].t || from > bars[bars.length - 1].t) return null;
+  const i = from < bars[0].t ? -1 : barAt(bars, from, intraday);
+  const j = to >= bars[bars.length - 1].t ? bars.length - 1 : barAt(bars, to, intraday);
+  if (j < 0 || (i < 0 && from >= bars[0].t)) return null;
+  const start = i <= 0 ? bars[0].o ?? bars[0].c : bars[i - 1].c, end = bars[j].c;
+  return start ? ((end - start) / start) * 100 : null;
+}
+
 /** How much of the Moon a tithi's mark shows lit: a fifteenth more each tithi of the bright half (Purnima all of it), a
  *  fifteenth less each of the dark half (Amavasya none) */
 const litShare = (n: number) => (n <= 15 ? n : 30 - n) / 15;
@@ -549,6 +569,14 @@ function PriceChart({
   const hot = hover?.e;
   const hotColor = hot ? (ON_CANDLES.has(hot.kind) ? "var(--ink)" : isPeriod(hot) ? bandColor(hot) : eventColor(hot, grahas)) : "";
   const said = hot && describe(hot);
+  // the hovered event's stretch, washed over the price with the price's change across it
+  const stretch = hot && !ON_CANDLES.has(hot.kind) ? stretchOf(hot, events) : null;
+  const wash = stretch && (() => {
+    const x0 = Math.max(left, xAt(stretch.from)), x1 = Math.min(right, xAt(Math.min(stretch.to, t1 + (t1 - t0))));
+    if (x1 <= x0) return null;
+    const pct = changeOver(fullBars, stretch.from, stretch.to, intraday);
+    return { x0, x1, pct };
+  })();
 
   const text = (parts: Part[], x: number, yMid: number) => (
     <text x={x + FLAG_PAD} y={yMid} dy=".35em">
@@ -597,9 +625,9 @@ function PriceChart({
             </g>
           ))}
 
-          {hot && isPeriod(hot) && (
+          {wash && (
             <rect className="finance-wash" style={{ "--ev": hotColor } as React.CSSProperties}
-              x={Math.max(left, xAt(hot.t))} width={Math.max(2, Math.min(right, xAt(hot.t_end!)) - Math.max(left, xAt(hot.t)))} y={padT} height={plotH} />
+              x={wash.x0} width={Math.max(2, wash.x1 - wash.x0)} y={padT} height={plotH} />
           )}
 
           <g clipPath="url(#finance-price-clip)">
@@ -712,6 +740,13 @@ function PriceChart({
             );
           }))}
 
+          {wash && wash.pct != null && (
+            <g className={`finance-sel ${wash.pct >= 0 ? "up" : "down"}`}>
+              <text x={Math.min(Math.max((wash.x0 + wash.x1) / 2, left + 30), right - 30)} y={padT + 16} textAnchor="middle">
+                {wash.pct >= 0 ? "+" : ""}{wash.pct.toFixed(2)}%
+              </text>
+            </g>
+          )}
           {hot && !isPeriod(hot) && (
             <line className="finance-guide" style={{ "--ev": hotColor } as React.CSSProperties} x1={hover!.x} x2={hover!.x} y1={padT} y2={baseY} />
           )}
