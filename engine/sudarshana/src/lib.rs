@@ -8,6 +8,7 @@
 pub mod api;
 pub mod ashtakavarga;
 pub mod aspects;
+pub mod ayurdaya;
 pub mod avasthas;
 pub mod birth;
 pub mod coerce;

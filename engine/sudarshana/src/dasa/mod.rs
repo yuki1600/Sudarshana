@@ -19,6 +19,7 @@ use crate::jchart::JChart;
 use crate::pydt::{self, DateTime};
 
 pub use kalachakra::{kalachakra_pada, kalachakra_rule};
+pub use rasi::brahma_planet;
 
 pub const NAK: f64 = 360.0 / 27.0;
 pub const PLANET_ABBR: [&str; 10] = ["Lag", "Sun", "Moon", "Mars", "Merc", "Jup", "Ven", "Sat", "Rah", "Ket"];

@@ -222,6 +222,16 @@ fn on_dasa<T>(b: &Value, key: &str, f: impl FnOnce(&Built) -> Result<T>) -> Resu
     })())
 }
 
+/// A natal dasa of the request's chart, as the Dasas tab builds it (service._dasa): its chart and its mahadasas.
+pub(crate) fn natal_dasa(c: &ctx::Ctx, key: &str) -> Result<(DasaChart, Vec<crate::dasa::Period>)> {
+    let dc = dasa_chart(c)?;
+    let clock = Clock::of(&c.birth, &c.cfg, c.s.int("year_definition"), c.s.float("year_length"))?;
+    let kw: Map<String, Value> = catalogue::options(key, &c.s);
+    let t = typed(&c.s, key)?;
+    let mds = strength::with_typed(t, || catalogue::build(key, &dc, &clock, &kw))?;
+    Ok((dc, mds))
+}
+
 /// POST /api/dasa: the periods at `path` (indices from the mahadasa down) of dasa `key`, dated by the user's dasa
 /// years and moved by `shift_minutes`.
 pub fn dasa(req: &Request) -> Result<Value> {

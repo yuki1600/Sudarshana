@@ -770,6 +770,25 @@ class TestDasaRoutes(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestLongevity(unittest.TestCase):
+    def test_longevity(self):
+        # every section under the longevity settings and the ones its methods read (houses, combustion, vaiseshikamsa,
+        # arudhas, the dasa years, nodes and dignities, varga schemes)
+        import random
+        rnd = random.Random(41)
+        variants = [{"house_type": 0}, {"house_type": 3}, {"combustion_classical": True, "combustion_by_motion": False}, {"swarudha": 3},
+                    {"arudha_exceptions_bhava": False, "arudha_nodes": False}, {"year_definition": 0}, {"nodes": "true", "ayanamsa": "RAMAN"},
+                    {"nodal_parasara": True, "moolatrikona_bphs": True}, {"d9": 1, "d3": 2}]
+        for b in TestEngine.births() + random_births(12, 71):
+            s = {"longevity_orbs": rnd.random() < .6, "longevity_saturn": rnd.randrange(3), "longevity_jupiter": rnd.random() < .7,
+                 "longevity_outer_years": rnd.random() < .5, "longevity_pairs_figure": rnd.choice(["rectified", "literal"])}
+            if rnd.random() < .5:
+                s.update(rnd.choice(variants))
+            got, want = both("POST", "/api/longevity", {"birth": b, "settings": s})
+            self.assertEqual(got, want, (b, s))
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
 class TestModeCharts(unittest.TestCase):
     """The charts a mode makes that are not a moment (a birth's `adjust`: a progression's arc or moved grahas, a Prasna
     lagna, a Tajaka chart's Muntha) through every ported route, beside the Python."""
@@ -820,7 +839,8 @@ class TestModeCharts(unittest.TestCase):
                         ("/api/aspect_table", {"birth": b, "settings": s, "division": d, "ref": rnd.randrange(10)}),
                         ("/api/yogas", {"birth": b, "settings": s, "group": rnd.randrange(11), "division": 1, "bhava": True}),
                         ("/api/dasa", {"birth": b, "settings": s, "key": rnd.choice(["vimsottari_dasa", "narayana_dasa_of_d_1_chart", "moola_dasa"]), "path": [1]}),
-                        ("/api/dasa/best", {"birth": b, "settings": s})]
+                        ("/api/dasa/best", {"birth": b, "settings": s}),
+                        ("/api/longevity", {"birth": b, "settings": s})]
                 for route, body in reqs:
                     got, want = both("POST", route, body)
                     self.assertEqual(got, want, (route, body))

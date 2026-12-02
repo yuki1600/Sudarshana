@@ -42,6 +42,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/dasa/best` (which nakshatra dasa suits the chart) | 2026-12-02 |
 | `POST /api/dasa/locate`, `/api/dasa/entry_chart`, `/api/dasa/transit_correlation`, `/api/dasa/sum_of_longitudes` (the dasa commands) | 2026-12-02 |
 | `POST /api/modes/progression` (solar, nakshatra dasa, Sudarsana and Bhrigu progressions) | 2026-12-02 |
+| `POST /api/longevity` (the Longevity tab: the three pairs, the spans, the marakas, Rudra and the Shoola dasas, the 8th bhava, the ashtakavarga, the yogas) | 2026-12-03 |
 | `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds) | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
@@ -49,7 +50,7 @@ sunrise, sunset and the transits, the day or night of a moment, the special lagn
 the Prashna sphutas, the chart they make (`ephemeris::build_chart`, the base of every other route), the day's
 weekday, hora and Kaala lords under each day definition, the panchanga, the divisional charts in every scheme, the
 sign-strength rules, the ashtakavarga, Shadbala and Bhava Bala, vimsopaka and vaiseshikamsa, the avasthas, the yoga
-engine, Tajaka's balas, the dasas and their year clocks, the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
+engine, Tajaka's balas, the dasas and their year clocks, longevity (`ayurdaya.rs`), the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
 Python's datetime arithmetic where an answer carries a date (`pydt.rs`).
 
 The places come from `webos/databases/places.db` (GeoNames; built by `databases/build_places_db.py`, bundled in the

@@ -161,7 +161,7 @@ fn amsa_bala(c: &Ctx, lagna_signs: Vec<i64>, janma_ghatis: f64) -> Option<AmsaBa
 }
 
 /// Vaiseshikamsa counts of Sun .. Ketu: [shad, sapta, dasa, shodasa] each.
-fn vaiseshikamsa_of(c: &Ctx, day: &Value) -> Result<Vec<[i64; 4]>> {
+pub(super) fn vaiseshikamsa_of(c: &Ctx, day: &Value) -> Result<Vec<[i64; 4]>> {
     let opt = c.varga_options();
     let lagna = SB::VARGA_ORDER.iter().map(|&n| V::varga_sign(c.ch.lagna_lon, n, &opt)).collect::<Result<Vec<_>>>()?;
     let amsa = amsa_bala(c, lagna, day["janma_ghatis"].as_f64().unwrap_or(0.0));
