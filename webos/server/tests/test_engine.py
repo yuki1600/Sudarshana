@@ -238,6 +238,30 @@ class TestEngine(unittest.TestCase):
             got, want = both("POST", "/api/panel", {"birth": births[0], "spec": bad})
             self.assertEqual((got[0], want[0]), (422, 422), bad)
 
+    def test_key_info_is_the_pythons(self):
+        from core_logic import varga_charts as V
+        variants = [{}, {"chara_karakas": 3, "arudha_exceptions_bhava": False}, {"chara_karakas": 2, "arudha_nodes": False},
+                    {"uranus_exalted": 2, "neptune_own": -1, "pluto_exalted": -1}, {"ayanamsa": "TROPICAL", "sidereal_nakshatras_in_tropical": True},
+                    {"d9": 3, "mirror_reversed_longitudes": False, "chara_karakas": 1}]
+        for i, b in enumerate(self.births()):
+            for j, settings in enumerate(variants):
+                for k, d in enumerate(V.DIVISIONS):
+                    if (i + j + k) % 2:
+                        continue
+                    got, want = both("POST", "/api/key_info", {"birth": b, "settings": settings, "name": "x", "division": d})
+                    self.assertEqual(got, want, (i, settings, d))
+        got, want = both("POST", "/api/key_info", {"birth": self.births()[0], "division": 13})
+        self.assertEqual((got[0], want[0]), (422, 422))
+
+    def births(self):
+        if not hasattr(TestEngine, "_births"):
+            out = []
+            for name in json.loads(engine.ENGINE.handle("GET", "/api/samples", "", b"")[1]):
+                jhd = json.loads(engine.ENGINE.handle("GET", "/api/samples/" + name, "", b"")[1])["content"]
+                out.append(json.loads(engine.ENGINE.handle("POST", "/api/jhd/parse", "", json.dumps({"content": jhd}).encode())[1])["birth"])
+            TestEngine._births = out
+        return TestEngine._births
+
     def test_surya_siddhanta_is_left_to_the_python(self):
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
         with self.assertRaisesRegex(ValueError, "not in the engine yet"):

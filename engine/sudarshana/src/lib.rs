@@ -8,6 +8,7 @@
 pub mod api;
 pub mod birth;
 pub mod coerce;
+pub mod data;
 pub mod deltat;
 pub mod ephemeris;
 pub mod error;

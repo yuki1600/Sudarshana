@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 mod chart;
 pub mod ctx;
 mod files;
+pub mod keyinfo;
 pub mod panel;
 mod sky;
 
@@ -55,6 +56,7 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/samples/{}", handler: files::sample },
     Route { method: "POST", path: "/api/chart", handler: chart::chart },
     Route { method: "POST", path: "/api/panel", handler: panel::panel },
+    Route { method: "POST", path: "/api/key_info", handler: keyinfo::key_info },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
