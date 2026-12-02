@@ -11,13 +11,16 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 
+mod aspect_table;
 pub mod av;
 mod chart;
 pub mod ctx;
 mod files;
 pub mod keyinfo;
 pub mod panel;
+mod places;
 mod sky;
+mod strengths;
 
 pub use files::sample_charts;
 
@@ -59,6 +62,15 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/panel", handler: panel::panel },
     Route { method: "POST", path: "/api/key_info", handler: keyinfo::key_info },
     Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
+    Route { method: "GET", path: "/api/countries", handler: places::countries },
+    Route { method: "GET", path: "/api/states", handler: places::states },
+    Route { method: "GET", path: "/api/places", handler: places::search },
+    Route { method: "POST", path: "/api/zone", handler: places::zone },
+    Route { method: "POST", path: "/api/timezone", handler: places::timezone },
+    Route { method: "POST", path: "/api/step", handler: places::step },
+    Route { method: "POST", path: "/api/strengths", handler: strengths::strengths },
+    Route { method: "POST", path: "/api/bars", handler: strengths::bars },
+    Route { method: "POST", path: "/api/aspect_table", handler: aspect_table::aspect_table },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
@@ -103,8 +115,56 @@ pub fn handle(req: &Request) -> Option<Response> {
         Ok(Err(e @ Error::Swe(_))) => Some(detail(422, &e.to_string())),
         Ok(Err(Error::Unavailable(m))) => Some(detail(503, &m)),
         Ok(Err(Error::Http(status, m))) => Some(detail(status, &m)),
-        Ok(Err(Error::Value(_))) | Err(_) => Some(detail(500, "Internal Server Error")),
+        Ok(Err(Error::Value(_) | Error::Internal(_))) | Err(_) => Some(detail(500, "Internal Server Error")),
     }
+}
+
+/// Percent-decoding as urllib.parse.unquote does it: each ASCII run's %XX bytes read as UTF-8 (a bad sequence becomes
+/// U+FFFD), other characters kept.
+fn unquote(s: &str) -> String {
+    let mut out = String::new();
+    let mut run: Vec<u8> = Vec::new();
+    let flush = |run: &mut Vec<u8>, out: &mut String| {
+        let mut bytes = Vec::with_capacity(run.len());
+        let mut i = 0;
+        while i < run.len() {
+            let hex = |c: u8| (c as char).to_digit(16);
+            if run[i] == b'%' {
+                if let (Some(Some(a)), Some(Some(b))) = (run.get(i + 1).map(|&c| hex(c)), run.get(i + 2).map(|&c| hex(c))) {
+                    bytes.push((a * 16 + b) as u8);
+                    i += 3;
+                    continue;
+                }
+            }
+            bytes.push(run[i]);
+            i += 1;
+        }
+        out.push_str(&String::from_utf8_lossy(&bytes));
+        run.clear();
+    };
+    for c in s.chars() {
+        if c.is_ascii() {
+            run.push(c as u8);
+        } else {
+            flush(&mut run, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut run, &mut out);
+    out
+}
+
+/// A query parameter as Starlette reads the query string (urllib.parse.parse_qsl, blank values kept): '+' is a space,
+/// a name given twice keeps its last value; `None` when it isn't there.
+pub(crate) fn query(req: &Request, key: &str) -> Option<String> {
+    let mut found = None;
+    for pair in req.query.split('&').filter(|p| !p.is_empty()) {
+        let (n, v) = pair.split_once('=').unwrap_or((pair, ""));
+        if unquote(&n.replace('+', " ")) == key {
+            found = Some(unquote(&v.replace('+', " ")));
+        }
+    }
+    found
 }
 
 /// The request's JSON body.

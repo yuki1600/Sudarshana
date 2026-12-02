@@ -15,12 +15,14 @@ pub enum Error {
     NotPorted(&'static str),
     /// An answer of its own: a status and its detail (404 for a name not in a listing, say).
     Http(u16, String),
+    /// An exception no handler of the Python's catches (an OverflowError, an AttributeError): 500 wherever it happens.
+    Internal(String),
 }
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::Value(m) | Error::Unavailable(m) | Error::Invalid(m) => f.write_str(m),
+            Error::Value(m) | Error::Unavailable(m) | Error::Invalid(m) | Error::Internal(m) => f.write_str(m),
             Error::Swe(m) => write!(f, "Swiss Ephemeris: {m}"),
             Error::NotPorted(what) => write!(f, "not in the engine yet: {what}"),
             Error::Http(_, m) => f.write_str(m),

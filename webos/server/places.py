@@ -9,7 +9,7 @@ import functools
 import os
 import sqlite3
 from datetime import datetime
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError   # data/zoneinfo (server/__init__.py), as the engine reads
 
 _ROOT = os.path.join(os.path.dirname(__file__), "..")
 _DB = os.path.join(_ROOT, "databases", "places.db")
@@ -104,7 +104,7 @@ def countries() -> list[dict[str, str]]:
             SELECT c.iso2 AS code, c.name
             FROM countries AS c
             WHERE EXISTS (SELECT 1 FROM places p WHERE p.country_iso2 = c.iso2)
-            ORDER BY c.name COLLATE NOCASE
+            ORDER BY c.name COLLATE NOCASE, c.iso2
             """
         ).fetchall()
         if rows:
@@ -129,7 +129,7 @@ def states(country: str) -> list[dict[str, str]]:
             SELECT 1 FROM places p
             WHERE p.country_iso2 = ? AND p.admin1_code = substr(a.key, length(?) + 2)
           )
-        ORDER BY a.name COLLATE NOCASE
+        ORDER BY a.name COLLATE NOCASE, a.key
         """,
         (cc, cc, cc, cc),
     ).fetchall()
@@ -178,7 +178,7 @@ def _search_geonames(prefix: str, limit: int, country: str | None, state: str | 
         WHERE p.name LIKE ? COLLATE NOCASE OR p.asciiname LIKE ? COLLATE NOCASE
            OR p.name LIKE ? COLLATE NOCASE OR p.asciiname LIKE ? COLLATE NOCASE
            OR p.alternatenames LIKE ? COLLATE NOCASE OR p.alternatenames LIKE ? COLLATE NOCASE
-        ORDER BY prefer, rank, p.population DESC, p.name COLLATE NOCASE
+        ORDER BY prefer, rank, p.population DESC, p.name COLLATE NOCASE, p.geonameid
         LIMIT ?
         """,
         [*prefer_args, like, like, word, word, like, like, word, word, alt_start, alt, limit],

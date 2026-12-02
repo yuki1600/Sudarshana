@@ -34,7 +34,8 @@
       "../../webos/ephemeris/data/": "ephemeris/data/",
       "../../webos/ephemeris/jpl/de442.eph": "ephemeris/jpl/de442.eph",
       "../../webos/ephemeris/jpl/de442.bsp": "ephemeris/jpl/de442.bsp",
-      "../../webos/data/": "data/"
+      "../../webos/data/": "data/",
+      "../../webos/databases/places.db": "databases/places.db"
     }
   }
 }

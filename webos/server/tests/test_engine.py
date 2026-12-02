@@ -19,20 +19,21 @@ HAVE = engine.ENGINE is not None
 SERVE_RS = os.path.join(os.path.dirname(__file__), "..", "..", "..", "desktop", "src-tauri", "src", "serve.rs")
 
 
-def client():
-    return TestClient(app, base_url="http://127.0.0.1:8000")
+def client(raise_server_exceptions=True):
+    return TestClient(app, base_url="http://127.0.0.1:8000", raise_server_exceptions=raise_server_exceptions)
 
 
-def both(method: str, path: str, body=None, query: str = ""):
+def both(method: str, path: str, body=None, query: str = "", crash_ok=False):
     """The same request answered by the engine and by the Python route (the engine switched off): (status, JSON) each.
-    ``path`` decoded, as the server hands it on."""
+    ``path`` decoded, as the server hands it on. ``crash_ok``: an exception in the Python route is its 500 (plain text)
+    rather than the test's error."""
     raw = b"" if body is None else json.dumps(body).encode()
     out = engine.ENGINE.handle(method, path, query, raw)
     assert out is not None, "the engine declined %s %s" % (method, path)
     with mock.patch.object(engine, "ON", False):
         url = urllib.parse.quote(path) + ("?" + query if query else "")
-        r = client().request(method, url, content=raw, headers={"content-type": "application/json"})
-    return (out[0], json.loads(out[1])), (r.status_code, r.json())
+        r = client(not crash_ok).request(method, url, content=raw, headers={"content-type": "application/json"})
+    return (out[0], json.loads(out[1])), (r.status_code, r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text)
 
 
 class TestSchemaFile(unittest.TestCase):
@@ -477,6 +478,209 @@ class TestStrengths(unittest.TestCase):
                                      [laj["primary_lajjitadi_avastha"], laj["meaning"], laj["all_qualifying_states"]])
         finally:
             SS.set_nodal_exaltation(settings.SettingsIn().nodal_parasara)
+
+
+def random_births(n, seed):
+    """Births across the years and the globe, at any time of day, for checks the sample charts alone don't reach."""
+    import random
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n):
+        y = rnd.randint(1800, 2100)
+        out.append({"year": y, "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": round(rnd.uniform(0, 24), 4),
+                    "tz_east_hours": rnd.choice([-8.0, -5.0, 0.0, 1.0, 5.5, 9.0, 10.0]), "longitude_east": round(rnd.uniform(-180, 180), 3),
+                    "latitude": round(rnd.uniform(-60, 65), 3), "place": "Somewhere"})
+    return out
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestStrengthRoutes(unittest.TestCase):
+    """The Strengths tab's routes beside the Python, in the settings that change them."""
+
+    VARIANTS = [{}, {"d2": 0, "d3": 2, "d9": 1, "d10": 3, "d30": 1},
+                {"swarudha": 3, "amsa_combustion": True, "amsa_neecha": True, "amsa_defeat": True},
+                {"swarudha": 7, "amsa_dispositor_sayanadi": True, "amsa_poor_vimsopaka": True, "vimsopaka_from_rasi": True},
+                {"nodal_parasara": False, "moolatrikona_bphs": False, "weekday_definition": 1, "mahakala_definition": 2,
+                 "kaala_day_night_separate": False, "combustion_classical": False},
+                {"house_type": 0, "house_cusp_in_middle": False, "av_definition": 0, "av_bhava_driven_sav": True, "swarudha": 1},
+                {"ayanamsa": "RAMAN", "nodes": "mean", "sunrise_definition": 2, "house_type": 5}]
+
+    def test_strengths(self):
+        for i, b in enumerate(TestEngine.births()):
+            for j, s in enumerate(self.VARIANTS):
+                if (i + j) % 2:
+                    continue
+                got, want = both("POST", "/api/strengths", {"birth": b, "settings": s})
+                self.assertEqual(got, want, (i, s))
+
+    def test_strengths_and_yogas_of_many_charts(self):
+        for i, b in enumerate(random_births(70, 17)):
+            got, want = both("POST", "/api/strengths", {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)]})
+            self.assertEqual(got, want, (i, b))
+
+    def test_yogas_of_many_charts(self):
+        import random
+        from core_logic import house_systems as H, sign_strength as SS, yoga_engine as Y
+        names = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+        rnd = random.Random(23)
+        seen = set()
+        try:
+            for case in range(3000):
+                if case % 2:
+                    lons = [rnd.uniform(0, 360) for _ in range(10)]
+                else:   # the grahas in a few signs, for the Naabhasa and the conjunctions
+                    bases = [rnd.randrange(12) for _ in range(rnd.randint(1, 4))]
+                    lons = [(rnd.choice(bases) * 30 + rnd.uniform(0, 30)) % 360 for _ in range(10)]
+                lons[9] = (lons[8] + 180.0) % 360.0
+                hora, ghati = rnd.uniform(0, 360), rnd.uniform(0, 360)
+                group, varga = case % 11, (0 if case % 3 else rnd.randrange(23))
+                bhavas = H.bhava_spans(lons[0], case % 3, [lons[0] + 30.0 * i for i in range(12)], bool(case % 2)) if case % 4 == 0 else None
+                middle, nodal = case % 5 != 0, case % 7 != 0
+                SS.set_nodal_exaltation(nodal)
+                chart = {"planet_longitudes": dict(zip(names, lons[1:])), "lagna_lon": lons[0],
+                         "special_lagnas": {"Hora_Lagna": hora, "Ghati_Lagna": ghati}}
+                want = json.loads(json.dumps(Y.chart_yogas(chart, group, varga, bhavas, middle)))
+                got = call("chart_yogas", lons, hora, ghati, group, varga, bhavas, middle, nodal)
+                self.assertEqual(got, want, case)
+                seen |= {(r["group"], r["index"]) for r in want}
+        finally:
+            SS.set_nodal_exaltation(settings.SettingsIn().nodal_parasara)
+        catalogue = sum(len(g) for g in Y.CATALOGUE)
+        self.assertGreater(len(seen), catalogue * 0.8, "only %d of %d yogas reached" % (len(seen), catalogue))
+
+    def test_aspect_table(self):
+        from core_logic import varga_charts as V
+        extra = [{"aspect_full": 60, "aspect_parasara": False}, {"bhava_nodes_reversed": True, "combustion_by_motion": False}]
+        births = TestEngine.births() + random_births(30, 29)
+        for i, b in enumerate(births):
+            for j, s in enumerate(self.VARIANTS + extra):
+                if (i + j) % 3:
+                    continue
+                d, ref = (1 if (i + j) % 2 else V.DIVISIONS[(i * 5 + j) % 23]), (0 if (i + j) % 4 < 2 else (i + j) % 10)
+                got, want = both("POST", "/api/aspect_table", {"birth": b, "settings": s, "division": d, "ref": ref})
+                self.assertEqual(got, want, (i, s, d, ref))
+        for bad in ({"ref": 10}, {"division": 13}):
+            (es, _), (ps, _) = both("POST", "/api/aspect_table", {"birth": births[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_bars(self):
+        from core_logic import varga_charts as V
+        kinds = ["graha", "bhava", "breakup", "vimsopaka", "vaiseshikamsa", "rashmis"]
+        for i, b in enumerate(TestEngine.births()):
+            for j, s in enumerate(self.VARIANTS):
+                kind, d = kinds[(i + j) % 6], V.DIVISIONS[(i * 7 + j) % 23]
+                got, want = both("POST", "/api/bars", {"birth": b, "settings": s, "kind": kind, "division": d})
+                self.assertEqual(got, want, (i, s, kind, d))
+        for bad in ({"kind": "nope"}, {"division": 13}, {"name": 5}):
+            (es, _), (ps, _) = both("POST", "/api/bars", {"birth": TestEngine.births()[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+
+def _local_hours(ts: int) -> dict:
+    """A UTC-like count of local seconds as the zone form sends it: date and decimal hours (whole minutes)."""
+    import datetime as dt
+    t = dt.datetime(1970, 1, 1) + dt.timedelta(seconds=ts - ts % 60)
+    return {"year": t.year, "month": t.month, "day": t.day, "hour": t.hour + t.minute / 60.0}
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestPlaces(unittest.TestCase):
+    """The birth form's place search and zones, and moving a chart's clock, beside the Python."""
+
+    @classmethod
+    def setUpClass(cls):
+        from server import places
+        if not os.path.isfile(places._DB):
+            raise unittest.SkipTest("no databases/places.db (start.sh builds it)")
+        import sqlite3
+        cls.con = sqlite3.connect(places._DB)
+
+    def same(self, method, path, body=None, query="", whole=True):
+        (es, ej), (ps, pj) = both(method, path, body, query, crash_ok=not whole)
+        if whole or ps == 200:
+            self.assertEqual((es, ej), (ps, pj), (path, query, body))
+        else:
+            self.assertEqual(es, ps, (path, query, body))
+        return pj
+
+    def test_countries_and_states(self):
+        codes = [c["code"] for c in self.same("GET", "/api/countries")]
+        self.assertGreater(len(codes), 100)
+        for c in codes + ["", "  in ", "zz", "In"]:
+            self.same("GET", "/api/states", query=urllib.parse.urlencode({"country": c}))
+        self.same("GET", "/api/states", whole=False)
+
+    def test_search(self):
+        import random
+        rnd = random.Random(3)
+        names = [r[0] for r in self.con.execute("SELECT name FROM places ORDER BY geonameid")]
+        states = list(self.con.execute("SELECT DISTINCT country_iso2, admin1_code FROM places WHERE admin1_code != '' ORDER BY 1, 2"))
+        prefixes = {n[:rnd.randint(2, max(2, min(7, len(n))))] for n in rnd.sample(names, 260)}
+        prefixes |= {"a", "ne", "New ", "san j", "  bang  ", "%", "_a", "zz", "Zür", "São", "Мос", "o'", "St. ", "a+b", "%e0%a4"}
+        for q in sorted(prefixes):
+            params = {"q": q}
+            roll = rnd.random()
+            if roll < 0.3:
+                params["country"] = rnd.choice(["IN", "US", "de", " gb ", "ZZ"])
+            elif roll < 0.5:
+                cc, st = rnd.choice(states)
+                params.update(country=cc, state=st)
+            if rnd.random() < 0.25:
+                params["limit"] = rnd.choice([1, 5, 100, 0, 500, -3])
+            self.same("GET", "/api/places", query=urllib.parse.urlencode(params))
+        for qs in ("", "limit=5", "q=ab&limit=abc", "q=ban+ga&limit=3", "q=%E0%A4%95%E0%A5%8B", "q=del&q=mum", "q=a%zzb"):
+            self.same("GET", "/api/places", query=qs, whole=False)
+
+    def test_zones_around_their_changes(self):
+        import random
+        from zoneinfo import _zoneinfo as pure
+        from server import ZONEINFO
+        rnd = random.Random(11)
+        zones = [r[0] for r in self.con.execute("SELECT DISTINCT timezone FROM places WHERE timezone != '' ORDER BY 1")]
+        self.assertGreater(len(zones), 300)
+        fixed = [(1, 1, 1, 0.0), (1850, 1, 1, 0.0), (1945, 8, 1, 3.5), (1990, 5, 17, 14.5), (2024, 3, 10, 2.5), (2024, 11, 3, 1.5),
+                 (2024, 3, 31, 2.5), (2024, 10, 27, 2.5), (2037, 7, 1, 12.0), (2100, 3, 28, 2.25), (2500, 10, 31, 1.0), (9999, 12, 31, 23.99)]
+        for z in zones:
+            with open(os.path.join(ZONEINFO, z), "rb") as f:
+                zi = pure.ZoneInfo.from_file(f)
+            whens = [dict(zip(("year", "month", "day", "hour"), d)) for d in fixed]
+            n = len(zi._trans_utc)
+            for i in sorted(rnd.sample(range(n), min(n, 5))) if n else []:
+                before = zi._ttinfos[i - 1].utcoff if i else zi._tti_before.utcoff
+                after = zi._ttinfos[i].utcoff
+                for off in {int(before.total_seconds()), int(after.total_seconds())}:
+                    for d in (-5400, -1800, 0, 1800, 5400):
+                        whens.append(_local_hours(zi._trans_utc[i] + off + d))
+            for w in whens:
+                self.same("POST", "/api/zone", {"place": {"timezone": z, "tz_standard": 1.0}, **w})
+
+    def test_zone_requests(self):
+        at = {"year": 1990, "month": 5, "day": 17, "hour": 14.5}
+        for place in ({"timezone": "Asia/Kolkata"}, {"timezone": " Asia/Kolkata "}, {"timezone": "", "tz_standard": 5.5},
+                      {"timezone": None, "tz_standard": "5.5"}, {"tz_standard": "abc"}, {"tz_standard": None}, {"tz_standard": [1]},
+                      {"tz_standard": True}, {}, {"timezone": "Asia/Nowhere", "tz_standard": -3}, {"timezone": "../etc/passwd"},
+                      {"timezone": "/etc/localtime"}, {"timezone": "America"}, {"timezone": "zone.tab"}, {"timezone": "VERSION"},
+                      {"timezone": "a//b"}, {"timezone": "Etc/GMT+5"}, {"timezone": "UTC"}, {"timezone": 0, "tz_standard": 2},
+                      {"timezone": 5}, {"timezone": ["x"]}, {"timezone": "Asia/Kol\u0000kata", "tz_standard": 1}):
+            self.same("POST", "/api/zone", {"place": place, **at}, whole=place.get("timezone") not in (5, ["x"], "America"))
+        for w in ({"month": 13}, {"day": 30, "month": 2}, {"hour": 24.5}, {"hour": -0.5}, {"hour": 23.999}, {"year": 0}, {"year": 10000},
+                  {"hour": "7.25"}, {"year": "1990"}, {"year": 1990.5}, {"hour": None}):
+            self.same("POST", "/api/zone", {"place": {"timezone": "Europe/London"}, **{**at, **w}}, whole=False)
+        self.same("POST", "/api/zone", {"place": "Delhi", **at}, whole=False)
+
+    def test_moving_the_clock(self):
+        import random
+        rnd = random.Random(5)
+        for b in TestEngine.births():
+            for zone in (5.5, -8.0, 0.0, 14.0, -14.5):
+                self.same("POST", "/api/timezone", {"birth": b, "zone": zone}, whole=False)
+            for _ in range(6):
+                body = {"birth": b, "seconds": rnd.choice([0, 1, -1, 60, 3600.5, -86400 * 365.25, 1e-7, 86400 * 30])}
+                if rnd.random() < 0.5:
+                    body["months"] = rnd.choice([1, -1, 12, -12, 13, 1200, -24000])
+                self.same("POST", "/api/step", body, whole=False)
+        self.same("POST", "/api/step", {"birth": {**TestEngine.births()[0], "year": 9999, "month": 12, "day": 31}, "months": 1}, whole=False)
+        self.same("POST", "/api/step", {"birth": TestEngine.births()[0], "settings": {"ayanamsa": "NOPE"}}, whole=False)
 
 
 if __name__ == "__main__":

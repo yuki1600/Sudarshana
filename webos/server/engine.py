@@ -20,8 +20,23 @@ except ImportError:
     ENGINE = None
 
 DATA = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "data"))
+DATABASES = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "databases"))
+
+
+def _zone_dirs() -> list:
+    """Where zoneinfo looks, in its order: its path (data/zoneinfo, server/__init__.py), then the tzdata package."""
+    import zoneinfo
+    dirs = [d for d in zoneinfo.TZPATH if os.path.isdir(d)]
+    try:
+        import tzdata
+        dirs.append(os.path.join(os.path.dirname(tzdata.__file__), "zoneinfo"))
+    except ImportError:
+        pass
+    return dirs
+
+
 if ENGINE is not None:
-    ENGINE.init(E.DEFAULT_EPHE_PATH, E.JPL_EPHE_PATH, E.KERNEL_PATH, DATA)
+    ENGINE.init(E.DEFAULT_EPHE_PATH, E.JPL_EPHE_PATH, E.KERNEL_PATH, DATA, DATABASES, _zone_dirs())
     # this server's defaults, the same as data/settings_schema.json's in the app; the tests pin their own before the app loads
     ENGINE.set_defaults(json.dumps({o["key"]: o["default"] for o in SET.OPTIONS}))
 ON = ENGINE is not None and os.environ.get("SUDARSHANA_ENGINE", "on").lower() != "off"

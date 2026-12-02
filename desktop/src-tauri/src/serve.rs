@@ -137,6 +137,8 @@ pub fn engine_paths<R: Runtime>(app: &AppHandle<R>) -> sudarshana::Paths {
         jpl: s(root.join("ephemeris").join("jpl")),
         kernel: s(root.join("ephemeris").join("jpl").join("de442.bsp")),
         data: s(root.join("data")),
+        databases: s(root.join("databases")),
+        zoneinfo: vec![s(root.join("data").join("zoneinfo"))],
     }
 }
 

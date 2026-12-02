@@ -50,6 +50,19 @@ jobs:
       - name: NASA JPL's DE442
         working-directory: webos
         run: python -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()"
+      # The place search's GeoNames database (places.db, ~21 MB; not in git), built once from GeoNames' dump and kept
+      # between runs; a plain journal, as the app reads it from its read-only bundle
+      - uses: actions/cache@v4
+        with:
+          path: webos/databases/places.db
+          key: places-${{ hashFiles('webos/databases/build_places_db.py') }}
+          enableCrossOsArchive: true
+      - name: The places database
+        working-directory: webos
+        shell: bash
+        run: |
+          [ -f databases/places.db ] || python databases/build_places_db.py
+          python -c "import sqlite3; c = sqlite3.connect('databases/places.db'); c.execute('PRAGMA journal_mode=DELETE'); c.close()"
       - name: The web UI (the app's frontend)
         working-directory: webos/web
         run: npm ci

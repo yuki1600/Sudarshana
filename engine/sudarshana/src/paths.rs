@@ -13,6 +13,11 @@ pub struct Paths {
     pub kernel: String,
     /// the app's data folder (webos/data)
     pub data: String,
+    /// the folder of the generated databases: places.db (webos/databases)
+    pub databases: String,
+    /// where the IANA zones' TZif files are, in the order to search them: the app's data/zoneinfo first (on the web,
+    /// then the tzdata package the server's zoneinfo falls back on)
+    pub zoneinfo: Vec<String>,
 }
 
 static PATHS: OnceLock<Paths> = OnceLock::new();
@@ -20,6 +25,7 @@ static PATHS: OnceLock<Paths> = OnceLock::new();
 /// Say where the files are, once a process; later calls are ignored.
 pub fn init(p: Paths) {
     swisseph::init(swisseph::Files { ephe_dir: p.ephe.clone(), jpl_dir: p.jpl.clone(), jpl_file: "de442.eph".into() });
+    crate::zones::set_dirs(&p.zoneinfo);
     let _ = PATHS.set(p);
 }
 

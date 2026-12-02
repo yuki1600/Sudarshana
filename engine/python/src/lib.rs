@@ -29,8 +29,9 @@ fn engine_err(e: sudarshana::Error) -> PyErr {
 
 /// Tell the engine where its files are (once a process).
 #[pyfunction]
-fn init(ephe: String, jpl: String, kernel: String, data: String) {
-    sudarshana::init(sudarshana::Paths { ephe, jpl, kernel, data });
+#[allow(clippy::too_many_arguments)]
+fn init(ephe: String, jpl: String, kernel: String, data: String, databases: String, zoneinfo: Vec<String>) {
+    sudarshana::init(sudarshana::Paths { ephe, jpl, kernel, data, databases, zoneinfo });
 }
 
 /// The server's own settings defaults ({key: value}, JSON), where they differ from data/settings_schema.json's.

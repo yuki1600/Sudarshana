@@ -31,11 +31,25 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/jhd/parse`, `POST /api/jhd/export` (chart files, .jhd and .vs) | 2026-12-02 |
 | `GET /api/samples`, `GET /api/samples/{name}` | 2026-12-02 |
 | `POST /api/chart` (the chart itself: positions, houses, sunrise, special lagnas, upagrahas, sphutas) | 2026-12-02 |
+| `POST /api/panel` (every chart pane: each view, division and chart kind, the bhava charts) | 2026-12-02 |
+| `POST /api/key_info` (every point in any division) | 2026-12-02 |
+| `POST /api/ashtakavarga` | 2026-12-02 |
+| `GET /api/countries`, `GET /api/states`, `GET /api/places`, `POST /api/zone` (the birth form's place search and zones) | 2026-12-02 |
+| `POST /api/timezone`, `POST /api/step` (moving a chart's clock) | 2026-12-02 |
+| `POST /api/strengths`, `POST /api/bars` (shadbala, bhava bala, vimsopaka, vaiseshikamsa, the yogas, Tajaka's balas) | 2026-12-02 |
+| `POST /api/aspect_table` | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
 the Prashna sphutas, the chart they make (`ephemeris::build_chart`, the base of every other route), the day's
-weekday, hora and Kaala lords under each day definition, and the panchanga.
+weekday, hora and Kaala lords under each day definition, the panchanga, the divisional charts in every scheme, the
+sign-strength rules, the ashtakavarga, Shadbala and Bhava Bala, vimsopaka and vaiseshikamsa, the avasthas, the yoga
+engine, Tajaka's balas, the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
+Python's datetime arithmetic where an answer carries a date (`pydt.rs`).
+
+The places come from `webos/databases/places.db` (GeoNames; built by `databases/build_places_db.py`, bundled in the
+desktop app) and the zones from `webos/data/zoneinfo` (the IANA files, which the server's zoneinfo reads too:
+`webos/tools/zoneinfo.py` refreshes them from the tzdata package), so a place's zone is the same on every platform.
 
 Every other route is still the web server's Python (`webos/server/app`). A request the engine can't answer yet (a
 setting whose calculation isn't ported, such as the Surya Siddhanta model) comes back `None` from `handle`, and the
@@ -46,7 +60,9 @@ Python answers it.
 The Python stays the reference until the Rust matches it; nothing is rewritten in one go (PLATFORM_PLAN.md §8).
 
 1. **Port the calculation** into `sudarshana/src/`, statement by statement, citing the same verses. Use `py::rem`,
-   `py::floordiv` and `f64::powf` where the Python has `%`, `//` and `**`: they keep Python's results to the last bit.
+   `py::floordiv` and `f64::powf` where the Python has `%`, `//` and `**`, `py::sum` where it has `sum()` of floats
+   (CPython's is a compensated sum: a plain `+=` loop differs in the last bit), `py::round` for `round(x, n)` and
+   `pydt` for its datetimes: they keep Python's results to the last bit.
    What isn't ported returns `Error::NotPorted`.
 2. **Prove it equal.** Expose it in `python/src/lib.rs` and compare it with the Python over many charts and settings in
    `webos/server/tests/test_engine.py`: the ephemeris matches to the last bit (2,730 cases of every ayanamsa, both

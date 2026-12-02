@@ -67,7 +67,11 @@ pub fn raw(birth_v: &Value, settings_v: Option<&Value>) -> Result<Ctx> {
 }
 
 /// The request's chart: its body's `birth` and `settings`.
+/// A ChartReq's chart (server/app/chart_routes.py: birth, settings and a name, a string).
 pub fn from_body(b: &Value) -> Result<Ctx> {
+    if b.get("name").is_some_and(|n| !n.is_string()) {
+        return Err(Error::Invalid("name: a string".into()));
+    }
     raw(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?, b.get("settings"))
 }
 

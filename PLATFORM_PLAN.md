@@ -185,9 +185,17 @@ uses), Delta-T as Swiss Ephemeris 2.02 has it, the 22 ayanamsas, the grahas' pos
 engines, topocentric, refraction, mean or true nodes, Swiss Ephemeris 2.02), the 11 bhava systems and the lagna,
 sunrise, sunset and the transits (the midnight Sun and the polar night too), the day or night of a moment, the special
 lagnas, shadow points, kalavelas and sphutas, **the chart itself** (`build_chart`: 18 sample charts x 10 settings, every
-value identical), the settings table, the request models (pydantic's own coercions), chart files, and the first
-routes: `/api/sky`, `/api/settings/schema`, `/api/chart`, `/api/jhd/parse`, `/api/jhd/export`, `/api/samples`. Each is
-identical to the Python, not merely close. Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
+value identical), the settings table, the request models (pydantic's own coercions), chart files, the divisional
+charts, the sign-strength rules, the ashtakavarga, Shadbala, vimsopaka, vaiseshikamsa, the avasthas, the yoga engine,
+Tajaka's balas, the places database and the IANA zones, and these routes: `/api/sky`, `/api/settings/schema`,
+`/api/chart`, `/api/jhd/parse`, `/api/jhd/export`, `/api/samples`, `/api/panel`, `/api/key_info`, `/api/ashtakavarga`,
+`/api/countries`, `/api/states`, `/api/places`, `/api/zone`, `/api/timezone`, `/api/step`, `/api/strengths`,
+`/api/bars`, `/api/aspect_table` (engine/README.md keeps the list). Each is identical to the Python, not merely close.
+Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
+
+The zones: the server's zoneinfo and the engine both read one copy of the IANA files, `webos/data/zoneinfo` (refreshed
+from the tzdata package by `webos/tools/zoneinfo.py`), so a birth's zone is the same on the web, on macOS and on
+Windows (which has no system copy), whatever the computer's own tz files say.
 
 | Order | Subsystem | Python lines (approx.) | Why this order |
 |---|---|---|---|

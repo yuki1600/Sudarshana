@@ -129,6 +129,18 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         "pushkara_position" => json!(N::pushkara_position(f(a, 0), b(a, 1))),
         "drekkana" => json!(N::drekkana(f(a, 0), a[1].as_str().unwrap_or(""))),
         "arudha_pada" => json!(N::arudha_pada(i(a, 0), i(a, 1))),
+        // yoga_engine.chart_yogas over a chart of the given longitudes: [lons 0..9, hora, ghati, group, varga, bhavas|null,
+        // cusp_in_middle, nodal]
+        "chart_yogas" => {
+            let l = floats(a, 0);
+            let lons: [f64; 10] = std::array::from_fn(|p| l[p]);
+            let bhavas: Option<Vec<sudarshana::houses::Span>> = a[5].as_array().map(|v| {
+                v.iter().map(|x| (x[0].as_f64().unwrap_or(0.0), x[1].as_f64().unwrap_or(0.0), x[2].as_f64().unwrap_or(0.0))).collect()
+            });
+            sudarshana::strength::set_nodal_exaltation(b(a, 7));
+            let jc = sudarshana::jchart::JChart::from_lons(lons);
+            json!(sudarshana::yoga::chart_yogas(&jc, f(a, 1), f(a, 2), lons[0], i(a, 3), i(a, 4) as usize, bhavas.as_deref(), b(a, 6)))
+        }
         // shadbala and avasthas
         "chart_shadbala" => {
             let (birth, cfg) = (crate::birth_of(&a[0]).ok_or("birth")?, crate::config_of(&a[1]));
