@@ -1,11 +1,12 @@
 //! The Dasas tab (server/app/dasa_routes.py, server/service.py `dasa`): GET /api/dasas (the 49 dasas) and POST
-//! /api/dasa (a level of one dasa's periods). A derived chart's dasa (`event` and `natal`: fitted to the event's span)
-//! is still the Python's.
+//! /api/dasa (a level of one dasa's periods), and the dasa commands; the dasa of a derived chart (`event`, `natal`) is
+//! fitted to the event's span.
 
 use serde_json::{json, Map, Value};
 
 use super::{body, ctx, found, Request};
 use crate::coerce;
+use crate::dasa::events::{self, Event};
 use crate::dasa::{catalogue, transit, Clock, DasaChart, SIGN_ABBR};
 use crate::ephemeris::{jd_to_calendar, julian_day_ut, Birth};
 use crate::pydt::DateTime;
@@ -121,6 +122,34 @@ fn typed(s: &crate::settings::Settings, key: &str) -> Result<Option<Typed>> {
 /// A DasaReq's fields (server/app/dasa_routes.py): the dasa's key, the path to a period and the dates' shift, the
 /// body valid as pydantic checks it. A derived chart's dasa (`event`, `natal`) is left to the Python.
 fn dasa_req(b: &Value) -> Result<(String, Vec<i64>, f64)> {
+    let (key, path, shift, _) = dasa_req_event(b)?;
+    Ok((key, path, shift))
+}
+
+/// service.EventIn: kind 1 (Tajaka), 2 (pravesha) or 5 (other), a name, the span in days (over 0), Tajaka's counts.
+fn event_in(v: &Value) -> Result<Event> {
+    let o = v.as_object().ok_or_else(|| Error::Invalid("event: an object".into()))?;
+    let kind = match o.get("kind") {
+        None => return Err(Error::Invalid("event.kind: required".into())),
+        Some(Value::Number(n)) if n.is_i64() => n.as_i64().filter(|k| [1, 2, 5].contains(k)).ok_or_else(|| Error::Invalid("event.kind: 1, 2 or 5".into()))?,
+        Some(_) => return Err(Error::NotPorted("an event kind that isn't a whole number")),
+    };
+    let name = match o.get("name") {
+        None => String::new(),
+        Some(v) => coerce::string(v).ok_or_else(|| Error::Invalid("event.name: a string".into()))?.to_string(),
+    };
+    let span_days = o.get("span_days").and_then(coerce::float).filter(|x| *x > 0.0).ok_or_else(|| Error::Invalid("event.span_days: over 0".into()))?;
+    let counts = match o.get("counts") {
+        None => Vec::new(),
+        Some(Value::Array(a)) => a.iter().map(|x| coerce::int(x).ok_or_else(|| Error::Invalid("event.counts: whole numbers".into()))).collect::<Result<_>>()?,
+        Some(_) => return Err(Error::Invalid("event.counts: a list".into())),
+    };
+    Ok(Event { kind, name, span_days, counts })
+}
+
+/// [`dasa_req`] with the derived chart's `event` (the natal chart, `natal` or the body's own `birth`, is the body's to
+/// read).
+fn dasa_req_event(b: &Value) -> Result<(String, Vec<i64>, f64, Option<Event>)> {
     let key = match b.get("key") {
         None => "vimsottari_dasa",
         Some(v) => coerce::string(v).ok_or_else(|| Error::Invalid("key: a string".into()))?,
@@ -134,12 +163,16 @@ fn dasa_req(b: &Value) -> Result<(String, Vec<i64>, f64)> {
         None => 0.0,
         Some(v) => coerce::float(v).ok_or_else(|| Error::Invalid("shift_minutes: a number".into()))?,
     };
-    if b.get("event").is_some_and(|v| !v.is_null()) || b.get("natal").is_some_and(|v| !v.is_null()) {
-        return Err(Error::NotPorted("a derived chart's dasa (fitted to its event)"));
-    }
+    let event = match b.get("event") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(event_in(v)?),
+    };
     crate::birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?;
+    if let Some(n) = b.get("natal").filter(|v| !v.is_null()) {
+        crate::birth::parse(n)?;
+    }
     crate::settings::Settings::from_request(b.get("settings"))?;
-    Ok((key.to_string(), path, shift_minutes))
+    Ok((key.to_string(), path, shift_minutes, event))
 }
 
 /// One dasa of the request's chart, built.
@@ -150,6 +183,7 @@ struct Built {
     kw: Map<String, Value>,
     mds: Vec<crate::dasa::Period>,
     definition: i64,
+    event: Option<Event>,
 }
 
 /// service._on_dasa: dasa `key` of the body's chart built, and `f` run on it, with the dasa's typed strengths in
@@ -158,16 +192,32 @@ fn on_dasa<T>(b: &Value, key: &str, f: impl FnOnce(&Built) -> Result<T>) -> Resu
     if !catalogue::exists(key) {
         return Err(Error::Http(404, format!("no such dasa: {key}")));
     }
+    let event = match b.get("event") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(event_in(v)?),
+    };
     found((|| -> Result<T> {
         let c = ctx::from_body(b)?;
         let dc = dasa_chart(&c)?;
-        let definition = c.s.int("year_definition");
-        let clock = Clock::of(&c.birth, &c.cfg, definition, c.s.float("year_length"))?;
-        let kw: Map<String, Value> = catalogue::options(key, &c.s);
-        let t = typed(&c.s, key)?;
+        let Some(ev) = event else {
+            let t = typed(&c.s, key)?;
+            let definition = c.s.int("year_definition");
+            let clock = Clock::of(&c.birth, &c.cfg, definition, c.s.float("year_length"))?;
+            let kw: Map<String, Value> = catalogue::options(key, &c.s);
+            return strength::with_typed(t, || {
+                let mds = catalogue::build(key, &dc, &clock, &kw)?;
+                f(&Built { c, dc, clock, kw, mds, definition, event: None })
+            });
+        };
+        // the derived chart `birth` of the natal chart `natal` (the birth itself when there is none): its dasa fitted
+        // to the event's span
+        let natal_birth = b.get("natal").filter(|v| !v.is_null()).or_else(|| b.get("birth")).expect("a validated body");
+        let nc = ctx::raw(natal_birth, b.get("settings"))?;
+        let natal = dasa_chart(&nc)?;
+        let t = typed(&c.s, key)?; // after both charts: Ayur Narayana's nodes stay for the rest of the request
         strength::with_typed(t, || {
-            let mds = catalogue::build(key, &dc, &clock, &kw)?;
-            f(&Built { c, dc, clock, kw, mds, definition })
+            let (clock, mds, definition, kw) = events::fit_dasa(key, &dc, &natal, &c.birth, &c.cfg, &c.s, &ev)?;
+            f(&Built { c, dc, clock, kw, mds, definition, event: Some(ev) })
         })
     })())
 }
@@ -178,7 +228,8 @@ pub fn dasa(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let (key, path, shift_minutes) = dasa_req(&b)?;
     on_dasa(&b, &key, |d| {
-        let mut out = match catalogue::level(&key, &d.dc, &d.clock, &d.mds, &path, false, &d.kw, shift_minutes)? {
+        let tajaka = d.event.as_ref().is_some_and(|e| e.kind == events::TAJAKA);
+        let mut out = match catalogue::level(&key, &d.dc, &d.clock, &d.mds, &path, tajaka, &d.kw, shift_minutes)? {
             Value::Object(m) => m,
             _ => unreachable!("a level is an object"),
         };

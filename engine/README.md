@@ -41,7 +41,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/yogas`, `GET /api/yogas/list` (the Yogas tab: any division or group, house placements by bhava) | 2026-12-02 |
 | `POST /api/dasa/best` (which nakshatra dasa suits the chart) | 2026-12-02 |
 | `POST /api/dasa/locate`, `/api/dasa/entry_chart`, `/api/dasa/transit_correlation`, `/api/dasa/sum_of_longitudes` (the dasa commands) | 2026-12-02 |
-| `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa is still the Python's) | 2026-12-02 |
+| `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds) | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,

@@ -8,6 +8,7 @@ mod graha;
 mod kalachakra;
 mod nakshatra;
 mod rasi;
+pub mod events;
 pub mod transit;
 
 use serde_json::Value;
@@ -241,7 +242,7 @@ impl DasaChart {
         }
     }
 
-    fn special(&self, key: &str) -> f64 {
+    pub fn special(&self, key: &str) -> f64 {
         self.special.iter().find(|x| x.0 == key).map_or(0.0, |x| x.1)
     }
 

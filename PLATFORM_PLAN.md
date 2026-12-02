@@ -204,7 +204,7 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 | 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords and the panchanga) **but for** eclipses and the Surya Siddhanta model |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used |
-| 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **The 49 dasas done** (`/api/dasa`); still the Python: a derived chart's dasa fitted to its event |
+| 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. Still the Python: the progressions and the longevity dasas, which come with their own routes |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
 | 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables |

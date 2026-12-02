@@ -165,7 +165,7 @@ pub fn options(key: &str, s: &Settings) -> Map<String, Value> {
 }
 
 /// A whole-number option (a bool counts, as in Python); anything else is left to the Python.
-fn int(kw: &Map<String, Value>, k: &str, default: i64) -> Result<i64> {
+pub(super) fn int(kw: &Map<String, Value>, k: &str, default: i64) -> Result<i64> {
     match kw.get(k) {
         None => Ok(default),
         Some(Value::Bool(b)) => Ok(i64::from(*b)),
@@ -174,7 +174,7 @@ fn int(kw: &Map<String, Value>, k: &str, default: i64) -> Result<i64> {
 }
 
 /// An on/off option: Python's truthiness.
-fn flag(kw: &Map<String, Value>, k: &str, default: bool) -> bool {
+pub(super) fn flag(kw: &Map<String, Value>, k: &str, default: bool) -> bool {
     match kw.get(k) {
         None => default,
         Some(Value::Null) => false,
@@ -186,18 +186,76 @@ fn flag(kw: &Map<String, Value>, k: &str, default: bool) -> bool {
     }
 }
 
+/// What an event chart's dasa passes its builder beyond the dasa's options (dasa_systems.event_dasa, tajaka_dasa):
+/// the years a Tajaka chart moves the natal seed on, the group dasas run past their table, Karana Chaturaseeti's 8
+/// periods, Sudasa's natal Sree Lagna, and the seed sign of the AK Kendradi rasi, Brahma and Sthira dasas.
+#[derive(Debug, Clone, Default)]
+pub struct Extra {
+    pub progress: i64,
+    pub past_table: bool,
+    pub event: bool,
+    pub sl_lon: Option<f64>,
+    pub seed: Option<i64>,
+}
+
 /// Builds a dasa's mahadasas (with their antardasas).
 pub fn build(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>) -> Result<Vec<Period>> {
+    build_with(key, dc, clock, kw, &Extra::default())
+}
+
+/// The name of a dasa's builder (dasa_systems._builder_key): the event charts' rules are by builder.
+pub fn builder(key: &str) -> &'static str {
+    match key {
+        "ashtottari_dasa" => "ashtottari",
+        "yogini_dasa" => "yogini",
+        "dwi_saptati_sama_dasa" => "dwisaptati",
+        "shat_trimsa_sama_dasa" => "shattrimsa",
+        "dwadasottari_dasa" => "dwadasottari",
+        "chaturaseeti_sama_dasa" => "chaturaseeti",
+        "sataabdika_dasa" => "sataabdika",
+        "shodasottari_dasa" => "shodasottari",
+        "panchottari_dasa" => "panchottari",
+        "shashti_hayani_dasa" => "shashtihayani",
+        "saptarshi_nakshatra_dasa" => "saptarshi_dasa",
+        "narayana_dasa_of_d_1_chart" => "narayana_dasa",
+        "lagnamsaka_dasa_from_d_9_chart" => "lagnamsaka_dasa",
+        "padanaathaamsa_dasa_of_d_9_chart" => "padanaathaamsa_dasa",
+        "drigdasa_of_d_1" => "drig_dasa",
+        "lagna_kendradi_rasi_dasa_of_d_1" => "lagna_kendradi_rasi_dasa",
+        "atma_karaka_kendradi_rasi_dasa_of_d_1" => "ak_kendradi_rasi_dasa",
+        "trikona_dasa_of_d_1" => "trikona_dasa",
+        "chara_dasa_of_d_1" => "chara_parasara_dasa",
+        "chara_dasa_of_k_n_rao" => "chara_knrao_dasa",
+        "iranganti_rangacharya_chara_dasa" => "chara_rangacharya_dasa",
+        "yogardha_dasa_of_d_1" => "yogardha_dasa",
+        "ubhaya_paryaya_dasa_of_d_6_chart" => "paryaya_dasa",
+        "niryana_shoola_dasa" => "niryaana_shoola_dasa",
+        "mandooka_dasa_of_d_11" => "mandooka_d11_dasa",
+        "mandooka_dasa_of_k_n_rao" => "mandooka_knrao_dasa",
+        "ak_kendradi_graha_dasa_of_d_1" => "ak_kendradi_graha_dasa",
+        "sudarsana_chakra_dasa_of_d_1" => "sudarsana_chakra_dasa",
+        "buddhi_gati_dasa_of_d_1" => "buddhi_gati_dasa",
+        "tithi_ashtottari_dasa_of_janma_tithi_in_d_1" => "tithi_ashtottari_dasa",
+        "karana_chaturaseeti_sama_dasa" => "karana_chaturaseeti_dasa",
+        "tithi_yogini_dasa_of_janma_tithi" => "tithi_yogini_dasa",
+        // the rest are named after their builder
+        _ => entry(key).map_or("", |e| e.0),
+    }
+}
+
+/// [`build`] with an event chart's [`Extra`] arguments.
+pub fn build_with(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>, x: &Extra) -> Result<Vec<Period>> {
     let nak = |name: &str| -> Result<Vec<Period>> {
         nk::nakshatra_dasa(name, dc, clock, int(kw, "shift", 0)?, flag(kw, "reverse", false), int(kw, "ad_method", 0)?, int(kw, "seed", 0)?,
-                           flag(kw, "tribhagi", false), 0)
+                           flag(kw, "tribhagi", false), x.progress)
     };
     let group = |name: &str| -> Result<Vec<Period>> {
-        nk::group_dasa(name, dc, clock, int(kw, "shift", 0)?, int(kw, "ad_method", 0)?, int(kw, "seed", 0)?, flag(kw, "tribhagi", false), 0, false)
+        nk::group_dasa(name, dc, clock, int(kw, "shift", 0)?, int(kw, "ad_method", 0)?, int(kw, "seed", 0)?, flag(kw, "tribhagi", false),
+                       x.progress, x.past_table)
     };
     match key {
         "vimsottari_dasa" => nk::vimsottari_dasa(dc, clock, int(kw, "shift", 0)?, flag(kw, "reverse", false), int(kw, "ad_method", 0)?,
-                                                 int(kw, "seed", 0)?, flag(kw, "tribhagi", false), 0),
+                                                 int(kw, "seed", 0)?, flag(kw, "tribhagi", false), x.progress),
         "ashtottari_dasa" => group("ashtottari"),
         "kalachakra_dasa" => kalachakra::kalachakra_dasa(dc, clock, int(kw, "method", 5)?, flag(kw, "rohini_4_leo", true)),
         "yogini_dasa" => nak("yogini"),
@@ -209,14 +267,14 @@ pub fn build(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>) 
         "shodasottari_dasa" => nak("shodasottari"),
         "panchottari_dasa" => nak("panchottari"),
         "shashti_hayani_dasa" => group("shashtihayani"),
-        "saptarshi_nakshatra_dasa" => nk::saptarshi_dasa(dc, clock, 0),
+        "saptarshi_nakshatra_dasa" => nk::saptarshi_dasa(dc, clock, x.progress),
         "narayana_dasa_of_d_1_chart" => rasi::narayana_dasa(dc, clock, int(kw, "varga", 0)?, int(kw, "option", 0)?),
         "lagnamsaka_dasa_from_d_9_chart" => rasi::lagnamsaka_dasa(dc, clock, int(kw, "varga", 1)?),
         "padanaathaamsa_dasa_of_d_9_chart" => rasi::padanaathaamsa_dasa(dc, clock, int(kw, "varga", 1)?),
-        "sudasa" => rasi::sudasa(dc, clock, int(kw, "ad_option", 4)?, None),
+        "sudasa" => rasi::sudasa(dc, clock, int(kw, "ad_option", 4)?, x.sl_lon),
         "drigdasa_of_d_1" => rasi::drig_dasa(dc, clock, flag(kw, "parasara", true)),
         "lagna_kendradi_rasi_dasa_of_d_1" => rasi::lagna_kendradi_rasi_dasa(dc, clock),
-        "atma_karaka_kendradi_rasi_dasa_of_d_1" => rasi::ak_kendradi_rasi_dasa(dc, clock, None),
+        "atma_karaka_kendradi_rasi_dasa_of_d_1" => rasi::ak_kendradi_rasi_dasa(dc, clock, x.seed),
         "trikona_dasa_of_d_1" => rasi::trikona_dasa(dc, clock),
         "chara_dasa_of_d_1" => rasi::chara_parasara_dasa(dc, clock, 0, false, flag(kw, "exaltation_exception", true)),
         "chara_dasa_of_k_n_rao" => rasi::chara_knrao_dasa(dc, clock),
@@ -225,8 +283,8 @@ pub fn build(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>) 
         "ubhaya_paryaya_dasa_of_d_6_chart" => rasi::paryaya_dasa(dc, clock, int(kw, "varga", 6)?),
         "shoola_dasa" => rasi::shoola_dasa(dc, clock, int(kw, "ad_start", 1)?),
         "niryana_shoola_dasa" => rasi::niryaana_shoola_dasa(dc, clock),
-        "brahma_dasa" => rasi::brahma_dasa(dc, clock, None),
-        "sthira_dasa" => rasi::sthira_dasa(dc, clock, None),
+        "brahma_dasa" => rasi::brahma_dasa(dc, clock, x.seed),
+        "sthira_dasa" => rasi::sthira_dasa(dc, clock, x.seed),
         "mandooka_dasa_of_d_11" => rasi::mandooka_d11_dasa(dc, clock),
         "mandooka_dasa_of_k_n_rao" => rasi::mandooka_knrao_dasa(dc, clock),
         "navamsa_dasa" => rasi::navamsa_dasa(dc, clock),
@@ -243,12 +301,12 @@ pub fn build(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>) 
         "patyayini_dasa" => rasi::patyayini_dasa(dc, clock),
         "sudarsana_chakra_dasa_of_d_1" => graha::sudarsana_chakra_dasa(dc, clock, int(kw, "varga", 0)?, flag(kw, "ad_from_lord", true)),
         "buddhi_gati_dasa_of_d_1" => graha::buddhi_gati_dasa(dc, clock, int(kw, "varga", 0)?),
-        "rasi_bhukta_vimsottari_dasa" => rasi::rasi_bhukta_vimsottari_dasa(dc, clock, 0),
+        "rasi_bhukta_vimsottari_dasa" => rasi::rasi_bhukta_vimsottari_dasa(dc, clock, x.progress),
         "karaka_dasa" => graha::karaka_dasa(dc, clock),
-        "tithi_ashtottari_dasa_of_janma_tithi_in_d_1" => nk::tithi_ashtottari_dasa(dc, clock, 0),
-        "yoga_vimsottari_dasa" => nk::yoga_vimsottari_dasa(dc, clock, 0),
-        "karana_chaturaseeti_sama_dasa" => nk::karana_chaturaseeti_dasa(dc, clock, 0, false),
-        "tithi_yogini_dasa_of_janma_tithi" => nk::tithi_yogini_dasa(dc, clock, 0),
+        "tithi_ashtottari_dasa_of_janma_tithi_in_d_1" => nk::tithi_ashtottari_dasa(dc, clock, x.progress),
+        "yoga_vimsottari_dasa" => nk::yoga_vimsottari_dasa(dc, clock, x.progress),
+        "karana_chaturaseeti_sama_dasa" => nk::karana_chaturaseeti_dasa(dc, clock, x.progress, x.event),
+        "tithi_yogini_dasa_of_janma_tithi" => nk::tithi_yogini_dasa(dc, clock, x.progress),
         _ => Err(Error::Http(404, format!("no such dasa: {key}"))),
     }
 }

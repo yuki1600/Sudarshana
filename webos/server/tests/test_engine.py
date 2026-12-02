@@ -710,9 +710,40 @@ class TestDasaRoutes(unittest.TestCase):
         for bad in ({"key": 5}, {"path": "x"}, {"path": [1.5]}, {"shift_minutes": "x"}):
             (es, _), (ps, _) = both("POST", "/api/dasa", {"birth": b, **bad})
             self.assertEqual((es, ps), (422, 422), bad)
-        # a derived chart's dasa, fitted to its event's span, is still the Python's
-        body = {"birth": b, "event": {"kind": 0, "start": "2020-01-01T00:00:00", "end": "2021-01-01T00:00:00"}}
-        self.assertIsNone(engine.ENGINE.handle("POST", "/api/dasa", "", json.dumps(body).encode()))
+        for bad in ({"kind": 3, "span_days": 30}, {"kind": 1, "span_days": 0}, {"kind": 5, "span_days": 30, "counts": "x"}):
+            (es, _), (ps, _) = both("POST", "/api/dasa", {"birth": b, "event": bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_a_derived_charts_dasa(self):
+        # a return, pravesha or other event chart: the dasa fitted to its span, a Tajaka chart's seeds from the natal
+        # chart (moved on by its years, the Muntha's sign, a natal point's sign) or its own, and the commands on it
+        import random
+        from server import dasas
+        rnd = random.Random(17)
+        keys = [d["key"] for d in dasas.listing()]
+        routes = ["/api/dasa", "/api/dasa", "/api/dasa/sum_of_longitudes", "/api/dasa/entry_chart", "/api/dasa/locate",
+                  "/api/dasa/transit_correlation"]
+        for n in TestEngine.births()[:3] + random_births(2, 21):
+            for key in keys[::2] if rnd.random() < .5 else keys[1::2]:
+                kind = rnd.choice([1, 1, 2, 5, 5])
+                ev = {"kind": kind, "name": rnd.choice(["", "Solar return", "Lunar return", "Moon", "Entry Ve MD"]),
+                      "span_days": rnd.choice([365.2564, 29.53, 354.4, 3652.4, 12.0])}
+                if kind == 1:
+                    ev["counts"] = rnd.choice([[30], [41], [30, 4], []])
+                s = self.variant(rnd) if rnd.random() < .5 else {}
+                # Muntha method 2 with more than one count is a crash of the Python's (muntha_position has no signs_of)
+                s.update({"muntha_method": rnd.choice([0, 1, 1, 2]) if len(ev.get("counts", [])) < 2 else rnd.choice([0, 1]),
+                          "special_year_tajaka": rnd.random() < .7, "special_year_tp": rnd.random() < .7, "dasa_sesham_mundane": rnd.random() < .5})
+                if rnd.random() < .5:
+                    s["per_dasa"] = {key: {"tajaka_seed": rnd.choice(["event", "natal", "default"])}}
+                d = dict(n, year=n["year"] + rnd.randrange(1, 60), month=rnd.randint(1, 12), day=rnd.randint(1, 28))
+                route = rnd.choice(routes)
+                body = {"birth": d, "natal": n if rnd.random() < .8 else None, "settings": s, "key": key, "event": ev,
+                        "path": [rnd.randrange(0, 9) for _ in range(rnd.randrange(0 if route == "/api/dasa" else 1, 4))]}
+                if route == "/api/dasa/locate":
+                    body.update(depth=3, when={"year": d["year"], "month": d["month"], "day": d["day"], "hour_local": 12.0, "tz_east_hours": 0})
+                got, want = both("POST", route, body)
+                self.assertEqual(got, want, (route, body))
 
 
 def _local_hours(ts: int) -> dict:
