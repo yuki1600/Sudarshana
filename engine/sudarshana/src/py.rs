@@ -43,6 +43,68 @@ pub fn norm360(deg: f64) -> f64 {
     }
 }
 
+/// Python's `round(x, ndigits)`: the exact value rounded half to even, back to the nearest float (Rust's formatting rounds
+/// the exact value the same way: checked against CPython on 26,612 values, ties included).
+pub fn round(x: f64, ndigits: usize) -> f64 {
+    if !x.is_finite() {
+        return x;
+    }
+    format!("{x:.ndigits$}").parse().unwrap_or(x)
+}
+
+/// Python's `str.strip()`: whitespace as Python counts it (Unicode's, and the four separators \x1c-\x1f).
+pub fn strip(s: &str) -> &str {
+    s.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c))
+}
+
+/// Python's `float(text)`: surrounding whitespace, underscores between digits, inf and nan allowed.
+pub fn parse_float(text: &str) -> Option<f64> {
+    let t = strip(text);
+    let b = t.as_bytes();
+    let clean: String = if t.contains('_') {
+        let ok = b.iter().enumerate().all(|(i, &c)| c != b'_' || (i > 0 && i + 1 < b.len() && b[i - 1].is_ascii_digit() && b[i + 1].is_ascii_digit()));
+        if !ok {
+            return None;
+        }
+        t.replace('_', "")
+    } else {
+        t.to_string()
+    };
+    let lower = clean.to_ascii_lowercase();
+    let digits = lower.trim_start_matches(['+', '-']);
+    if !(digits.starts_with(|c: char| c.is_ascii_digit() || c == '.') || ["inf", "infinity", "nan"].contains(&digits)) {
+        return None;
+    }
+    clean.parse().ok()
+}
+
+/// Python's `int(x)` of a float: towards zero; None where Python raises (nan, infinity).
+pub fn trunc(x: f64) -> Option<i64> {
+    (x.is_finite() && x.abs() < 9.2e18).then(|| x.trunc() as i64)
+}
+
+/// Text read as Python's open(..., encoding="utf-8", errors="ignore").read(): bytes that aren't UTF-8 dropped, and
+/// every line end, \r\n or \r, read as \n.
+pub fn read_text(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    loop {
+        match std::str::from_utf8(rest) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let good = e.valid_up_to();
+                out.push_str(std::str::from_utf8(&rest[..good]).unwrap_or(""));
+                let skip = e.error_len().unwrap_or(rest.len() - good);
+                rest = &rest[good + skip..];
+            }
+        }
+    }
+    out.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 /// `int(x // b)` for the sign and nakshatra indices.
 pub fn index(x: f64, b: f64) -> i64 {
     floordiv(x, b) as i64
@@ -62,5 +124,14 @@ mod tests {
         assert_eq!(floordiv(359.99999999999994, 30.0), 11.0);
         assert_eq!(norm360(-30.0), 330.0);
         assert_eq!(index(29.999999999999996, 30.0), 0);
+        assert_eq!(round(0.0078125, 6), 0.007812); // a tie in binary: half to even
+        assert_eq!(round(2.5, 0), 2.0);
+        assert_eq!(parse_float(" 1_000.5 "), Some(1000.5));
+        assert_eq!(parse_float("1__0"), None);
+        assert_eq!(parse_float("abc"), None);
+        assert_eq!(parse_float("-inf"), Some(f64::NEG_INFINITY));
+        assert_eq!(trunc(-7.9), Some(-7));
+        assert_eq!(read_text(b"a\r\nb\rc\xffd"), "a\nb\ncd");
+        assert_eq!(strip("\x1c 5.30\t"), "5.30");
     }
 }

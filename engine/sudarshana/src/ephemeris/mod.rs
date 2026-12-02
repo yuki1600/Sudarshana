@@ -8,6 +8,9 @@ use crate::py;
 use crate::paths;
 use swisseph::{self as swe, Swe};
 
+pub mod sun;
+pub use sun::{day_night_span, house_cusps, lagna_at, sunrise_sunset, DaySpan, Houses, SunTimes};
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The configuration (config.py EphemerisConfig)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -264,7 +267,7 @@ pub fn calc_flags(cfg: &Config, jd_ut: f64) -> i32 {
 
 /// Runs `f` under Swiss Ephemeris 2.02's Delta-T at `jd_ut` when swisseph_202 is on, then gives the library its own
 /// model back (config.py `_delta_t`).
-fn with_delta_t<T>(s: &mut Swe, jd_ut: f64, cfg: &Config, f: impl FnOnce(&mut Swe) -> Result<T>) -> Result<T> {
+pub(crate) fn with_delta_t<T>(s: &mut Swe, jd_ut: f64, cfg: &Config, f: impl FnOnce(&mut Swe) -> Result<T>) -> Result<T> {
     if !cfg.swisseph_202 {
         return f(s);
     }

@@ -107,16 +107,6 @@ fn invalid(key: &str, why: &str) -> Error {
     Error::Invalid(format!("settings.{key}: {why}"))
 }
 
-/// A number as pydantic takes one for a float: a number, a bool (True is 1.0), or a string of one.
-fn as_number(v: &Value) -> Option<f64> {
-    match v {
-        Value::Number(n) => n.as_f64(),
-        Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
-        Value::String(s) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()),
-        _ => None,
-    }
-}
-
 /// A choice as pydantic matches a Literal: a string exactly; a number or a bool by value (3.0 is 3, True is 1); never
 /// a string for a number. The choice's own value is kept, so the options' types are the table's.
 fn pick_choice(v: &Value, choices: &[Value]) -> Option<Value> {
@@ -138,14 +128,9 @@ fn pick_choice(v: &Value, choices: &[Value]) -> Option<Value> {
 fn check(o: &Opt, v: &Value) -> Result<Value> {
     match &o.ty {
         Type::Choice(choices) => pick_choice(v, choices).ok_or_else(|| invalid(&o.key, "not one of its choices")),
-        Type::Bool => match v {
-            Value::Bool(_) => Ok(v.clone()),
-            Value::Number(n) if n.as_f64() == Some(0.0) => Ok(Value::Bool(false)),
-            Value::Number(n) if n.as_f64() == Some(1.0) => Ok(Value::Bool(true)),
-            _ => Err(invalid(&o.key, "a boolean")),
-        },
+        Type::Bool => crate::coerce::boolean(v).map(Value::Bool).ok_or_else(|| invalid(&o.key, "a boolean")),
         Type::Number => {
-            let x = as_number(v).ok_or_else(|| invalid(&o.key, "a number"))?;
+            let x = crate::coerce::float(v).ok_or_else(|| invalid(&o.key, "a number"))?;
             let bad = o.ge.is_some_and(|l| x < l) || o.gt.is_some_and(|l| x <= l) || o.le.is_some_and(|l| x > l)
                 || o.lt.is_some_and(|l| x >= l);
             if bad {

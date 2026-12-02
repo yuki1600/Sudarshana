@@ -22,8 +22,28 @@ pub fn request<R: Runtime>(app: AppHandle<R>, req: Request<Vec<u8>>, responder: 
     tauri::async_runtime::spawn_blocking(move || responder.respond(answer(&app, &req)));
 }
 
+/// A URL's path as an ASGI server hands it to the web app: %xx decoded (a + stays a +).
+fn decode_path(raw: &str) -> String {
+    let b = raw.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn answer<R: Runtime>(app: &AppHandle<R>, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
-    let path = req.uri().path().to_string();
+    let path = decode_path(req.uri().path());
     if path.starts_with("/api/") {
         let (status, body) = api(app, req.method().as_str(), &path, req.uri().query().unwrap_or(""), req.body());
         return respond(status, "application/json", body.into_bytes(), false);
@@ -127,5 +147,15 @@ pub fn own_origin(url: &tauri::Url) -> bool {
         "http" | "https" => url.host_str() == Some("sudarshana.localhost"),
         "blob" | "about" => true, // downloads the page makes, and the empty page before the first load
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn paths_decode_as_asgi() {
+        assert_eq!(super::decode_path("/api/samples/Mahatma%20Gandhi"), "/api/samples/Mahatma Gandhi");
+        assert_eq!(super::decode_path("/a+b/%E0%A4%A8"), "/a+b/न");
+        assert_eq!(super::decode_path("/100%"), "/100%");
     }
 }

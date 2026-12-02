@@ -182,12 +182,15 @@ Each phase leaves the web app working, with all suites green.
 
 Done so far (2026-12-02): the Swiss Ephemeris compiled in (`engine/swisseph`, the exact 2.10.03 sources pyswisseph
 uses), Delta-T as Swiss Ephemeris 2.02 has it, the 22 ayanamsas, the grahas' positions under every setting (both
-engines, topocentric, refraction, mean or true nodes, Swiss Ephemeris 2.02), the settings table, and the first routes:
-`/api/sky`, `/api/settings/schema`. Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
+engines, topocentric, refraction, mean or true nodes, Swiss Ephemeris 2.02), the 11 bhava systems and the lagna,
+sunrise, sunset and the transits (the midnight Sun and the polar night too), the day or night of a moment, the settings
+table, the request models (pydantic's own coercions), chart files, and the first routes: `/api/sky`,
+`/api/settings/schema`, `/api/jhd/parse`, `/api/jhd/export`, `/api/samples`. Each is identical to the Python, not merely
+close. Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 
 | Order | Subsystem | Python lines (approx.) | Why this order |
 |---|---|---|---|
-| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Positions, Delta-T and ayanamsas done**; houses, sunrise, day lords and the Surya Siddhanta to go |
+| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Positions, Delta-T, ayanamsas, houses, sunrise done**; day lords, special points, the chart's build and the Surya Siddhanta to go |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates |

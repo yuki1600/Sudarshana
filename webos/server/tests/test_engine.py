@@ -6,6 +6,7 @@ import json
 import os
 import re
 import unittest
+import urllib.parse
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -20,6 +21,18 @@ SERVE_RS = os.path.join(os.path.dirname(__file__), "..", "..", "..", "desktop", 
 
 def client():
     return TestClient(app, base_url="http://127.0.0.1:8000")
+
+
+def both(method: str, path: str, body=None, query: str = ""):
+    """The same request answered by the engine and by the Python route (the engine switched off): (status, JSON) each.
+    ``path`` decoded, as the server hands it on."""
+    raw = b"" if body is None else json.dumps(body).encode()
+    out = engine.ENGINE.handle(method, path, query, raw)
+    assert out is not None, "the engine declined %s %s" % (method, path)
+    with mock.patch.object(engine, "ON", False):
+        url = urllib.parse.quote(path) + ("?" + query if query else "")
+        r = client().request(method, url, content=raw, headers={"content-type": "application/json"})
+    return (out[0], json.loads(out[1])), (r.status_code, r.json())
 
 
 class TestSchemaFile(unittest.TestCase):
@@ -38,7 +51,8 @@ class TestDesktopCsp(unittest.TestCase):
     @unittest.skipUnless(os.path.isfile(SERVE_RS), "no desktop/ beside webos/")
     def test_the_desktop_app_sends_the_web_apps_csp(self):
         # desktop/src-tauri/src/serve.rs CSP: a Rust string literal, a backslash at a line's end joining the next line
-        src = open(SERVE_RS, encoding="utf-8").read()
+        with open(SERVE_RS, encoding="utf-8") as f:
+            src = f.read()
         literal = re.search(r'pub const CSP: &str = "((?:[^"\\]|\\.|\\\n)*)";', src, re.S).group(1)
         self.assertEqual(re.sub(r"\\\n\s*", "", literal), main.CSP)
 
@@ -90,6 +104,71 @@ class TestEngine(unittest.TestCase):
                 continue   # XALEN without its kernel on this machine
             got = json.loads(engine.ENGINE.planet_positions(jd, json.dumps(dataclasses.asdict(cfg)), json.dumps(dataclasses.asdict(birth)), True))
             self.assertEqual(got, json.loads(json.dumps(want)), (key, var, jd))
+
+    def test_chart_files_are_read_and_written_as_the_python(self):
+        names = engine.ENGINE.handle("GET", "/api/samples", "", b"")
+        self.assertEqual(both("GET", "/api/samples")[0], both("GET", "/api/samples")[1])
+        for name in json.loads(names[1]):
+            got, want = both("GET", "/api/samples/" + name)
+            self.assertEqual(got, want, name)
+            jhd = want[1]["content"]
+            got, want = both("POST", "/api/jhd/parse", {"content": jhd})
+            self.assertEqual(got, want, name)
+            b = want[1]["birth"]
+            for fmt in ("jhd", "vs"):
+                req = {"birth": b, "city": "Porbandar", "country": "India", "dst": True, "gender": 1, "format": fmt, "name": name,
+                       "notes": "x", "tz_standard_east": 5.0}
+                got, want = both("POST", "/api/jhd/export", req)
+                if fmt == "vs":   # saved a moment apart
+                    got[1]["content"], want[1]["content"] = (re.sub(r'"saved_utc": "[^"]*"', "", x[1]["content"]) for x in (got, want))
+                self.assertEqual(got, want, (name, fmt))
+            # and the .vs file reads back as the Python reads it
+            vs = json.loads(engine.ENGINE.handle("POST", "/api/jhd/export", "", json.dumps({"birth": b, "format": "vs", "name": name}).encode())[1])["content"]
+            got, want = both("POST", "/api/jhd/parse", {"content": vs})
+            self.assertEqual(got, want, name)
+        self.assertEqual(both("GET", "/api/samples/No such chart")[0][0], 404)
+        for bad in ("1\n2", "{\"format\": \"other\"}", "a\nb\nc\nd\ne\nf\ng"):
+            got, want = both("POST", "/api/jhd/parse", {"content": bad})
+            self.assertEqual(got[0], want[0], bad)
+
+    def test_sample_charts_as_a_new_account_gets_them(self):
+        # the desktop app's charts folder starts with these, as a new web account's cloud does
+        strip = lambda charts: [(n, re.sub(r'"saved_utc": "[^"]*"', "", v)) for n, v in charts]  # noqa: E731
+        self.assertEqual(strip(engine.ENGINE.sample_charts()), strip(auth.sample_charts()))
+
+    def test_houses_and_sunrise_are_the_pythons(self):
+        # every bhava system and ayanamsa kind; sunrise under each definition, at the equator, mid latitudes and past the
+        # polar circles (the midnight Sun and the polar night); the day or night of a moment, by sunrise and by 6 am LMT
+        places = [(12.97, 77.59, 920.0), (51.48, 0.0, 0.0), (-33.87, 151.21, 20.0), (69.65, 18.96, 10.0), (-77.85, 166.67, 0.0)]
+        dates = [(1990, 5, 17, 14.5, 5.5), (1869, 10, 2, 7.2, 4.65), (2026, 12, 21, 0.25, 1.0), (2026, 6, 21, 23.9, 2.0), (1600, 1, 1, 12.0, 0.0)]
+        systems = [h for h in E.HOUSE_SYSTEM_CODES]
+        keys = ["TRUE_LAHIRI", "PUSHYA_PAKSHA", "LAHIRI", "JAGANNATHA", "CHANDRA_HARI", "TROPICAL"]
+        for (lat, lon, alt), (y, m, d, h, tz) in itertools.product(places, dates):
+            birth = E.BirthData(y, m, d, h, tz, lon, lat, alt, True, "", 1005.0, 15.0)
+            bj = json.dumps(dataclasses.asdict(birth))
+            for key, var in itertools.product(keys, ({}, {"swisseph_202": True}, {"ephemeris": "xalen", "true_positions": False})):
+                cfg = dataclasses.replace(E.EphemerisConfig(), ayanamsa=key, **var)
+                cj = json.dumps(dataclasses.asdict(cfg))
+                jd = birth.jd_ut
+                for system in systems if key in ("TRUE_LAHIRI", "JAGANNATHA") else ["PLACIDUS"]:
+                    try:
+                        want = json.loads(json.dumps(E.house_cusps(jd, lat, lon, system, cfg)))
+                    except Exception as e:   # Placidus and Koch past the polar circles: an error, the same one
+                        with self.assertRaisesRegex(ValueError, "houses", msg=(key, system, lat, type(e))):
+                            engine.ENGINE.house_cusps(jd, lat, lon, system, cj)
+                        continue
+                    self.assertEqual(json.loads(engine.ENGINE.house_cusps(jd, lat, lon, system, cj)), want, (key, var, system, lat, y))
+            for definition, var in itertools.product(range(4), ({}, {"swisseph_202": True}, {"swisseph_202": True, "true_positions": False},
+                                                                 {"ephemeris": "xalen", "swisseph_202": True})):
+                cfg = dataclasses.replace(E.EphemerisConfig(), sunrise_definition=definition, **var)
+                cj = json.dumps(dataclasses.asdict(cfg))
+                try:
+                    want = E.sunrise_sunset(birth, cfg)
+                except E.EphemerisUnavailable:
+                    continue
+                self.assertEqual(json.loads(engine.ENGINE.sunrise_sunset(bj, cj)), want, (definition, var, lat, y))
+                for lmt in (False, True):
+                    self.assertEqual(json.loads(engine.ENGINE.day_night_span(bj, cj, lmt)), E.day_night_span(birth, cfg, lmt), (definition, var, lat, y, lmt))
 
     def test_surya_siddhanta_is_left_to_the_python(self):
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)

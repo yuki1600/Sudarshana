@@ -34,7 +34,9 @@ pub fn run() {
             let handle = app.handle().clone();
             sudarshana::init(serve::engine_paths(&handle));
             let data = app.path().app_data_dir()?;
-            app.manage(local::Local::new(data));
+            let store = local::Local::new(data);
+            store.seed_charts(&sudarshana::api::sample_charts()); // the first run only, as a new web account gets them
+            app.manage(store);
 
             let (nav, popup) = (handle.clone(), handle.clone());
             WebviewWindowBuilder::new(app, "main", app_url())

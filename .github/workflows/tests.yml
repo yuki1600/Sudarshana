@@ -14,7 +14,15 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -r requirements.txt
+      # NASA JPL's DE442 (the kernel and the Swiss Ephemeris' binary file, ~220 MB, SHA-256 checked): fetched once, then
+      # kept between runs; without them the DE442 tests skip, which the step below counts as a failure
+      - uses: actions/cache@v4
+        with:
+          path: webos/ephemeris/jpl
+          key: jpl-de442-v1
+      # the Rust engine too: Settings > Ephemeris "XALEN" is in it (engine/README.md)
+      - run: pip install -r requirements.txt ../engine/python
+      - run: python -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()"
       # The ephemeris tests skip silently without pyswisseph; a skip here means a broken install.
       - name: Run tests (fail on skips)
         run: |

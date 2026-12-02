@@ -6,7 +6,8 @@
 //! (core_logic/ephemeris/config.py). Functions that never read the state (julday, revjul, day_of_week) are free.
 //!
 //! Each method mirrors the pyswisseph function of the same name, side effects included (rise_trans and the local
-//! eclipse searches set the topocentric place first), so a port of Python code calls the same C with the same state.
+//! eclipse searches set the topocentric place first when their flags are topocentric), so a port of Python code calls
+//! the same C with the same state.
 
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::sync::{Mutex, MutexGuard, OnceLock};
@@ -379,7 +380,7 @@ impl Swe {
     }
 
     /// The next rise, set or transit after `jd_ut` of `body` (or the star `star`): (the library's result, -2 for a
-    /// circumpolar body, and the moments). Sets the topocentric place to `geopos` first, as pyswisseph does.
+    /// circumpolar body, and the moments). With FLG_TOPOCTR it sets the topocentric place to `geopos` first, as pyswisseph.
     #[allow(clippy::too_many_arguments)]
     pub fn rise_trans(&mut self, jd_ut: f64, body: i32, star: Option<&str>, rsmi: i32, geopos: [f64; 3], press: f64,
                       temp: f64, flags: i32) -> Result<(i32, [f64; 10]), Error> {
@@ -392,7 +393,9 @@ impl Swe {
         let mut geo = geopos;
         let mut tret = [0.0; 10];
         let mut err = [0 as c_char; 256];
-        unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        if flags & FLG_TOPOCTR != 0 {
+            unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        }
         let ret = unsafe {
             // an empty name is no star, as pyswisseph passes it
             ffi::swe_rise_trans(jd_ut, body, st.as_mut_ptr(), flags, rsmi, geo.as_mut_ptr(), press, temp, tret.as_mut_ptr(),
@@ -422,11 +425,13 @@ impl Swe {
         unsafe { ffi::swe_refrac(alt, press, temp, flag) }
     }
 
-    /// The next solar eclipse seen from `geopos` (sets the topocentric place first, as pyswisseph).
+    /// The next solar eclipse seen from `geopos` (with FLG_TOPOCTR the topocentric place is set first, as pyswisseph).
     pub fn sol_eclipse_when_loc(&mut self, jd: f64, flags: i32, geopos: [f64; 3], backward: bool)
                                 -> Result<(i32, [f64; 10], [f64; 20]), Error> {
         let (mut geo, mut tret, mut attr, mut err) = (geopos, [0.0; 10], [0.0; 20], [0 as c_char; 256]);
-        unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        if flags & FLG_TOPOCTR != 0 {
+            unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        }
         let ret = unsafe {
             ffi::swe_sol_eclipse_when_loc(jd, flags, geo.as_mut_ptr(), tret.as_mut_ptr(), attr.as_mut_ptr(), backward as i32,
                                           err.as_mut_ptr())
@@ -457,11 +462,13 @@ impl Swe {
         Ok((ret, tret))
     }
 
-    /// The next lunar eclipse seen from `geopos` (sets the topocentric place first, as pyswisseph).
+    /// The next lunar eclipse seen from `geopos` (with FLG_TOPOCTR the topocentric place is set first, as pyswisseph).
     pub fn lun_eclipse_when_loc(&mut self, jd: f64, flags: i32, geopos: [f64; 3], backward: bool)
                                 -> Result<(i32, [f64; 10], [f64; 20]), Error> {
         let (mut geo, mut tret, mut attr, mut err) = (geopos, [0.0; 10], [0.0; 20], [0 as c_char; 256]);
-        unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        if flags & FLG_TOPOCTR != 0 {
+            unsafe { ffi::swe_set_topo(geo[0], geo[1], geo[2]) };
+        }
         let ret = unsafe {
             ffi::swe_lun_eclipse_when_loc(jd, flags, geo.as_mut_ptr(), tret.as_mut_ptr(), attr.as_mut_ptr(), backward as i32,
                                           err.as_mut_ptr())

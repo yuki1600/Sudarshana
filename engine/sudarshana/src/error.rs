@@ -13,6 +13,8 @@ pub enum Error {
     Invalid(String),
     /// Not in the engine yet: the caller answers another way (the web: the Python; the desktop: "not offline yet").
     NotPorted(&'static str),
+    /// An answer of its own: a status and its detail (404 for a name not in a listing, say).
+    Http(u16, String),
 }
 
 impl std::fmt::Display for Error {
@@ -21,6 +23,7 @@ impl std::fmt::Display for Error {
             Error::Value(m) | Error::Unavailable(m) | Error::Invalid(m) => f.write_str(m),
             Error::Swe(m) => write!(f, "Swiss Ephemeris: {m}"),
             Error::NotPorted(what) => write!(f, "not in the engine yet: {what}"),
+            Error::Http(_, m) => f.write_str(m),
         }
     }
 }

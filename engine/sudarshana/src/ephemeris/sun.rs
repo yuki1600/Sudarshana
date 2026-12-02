@@ -1,0 +1,193 @@
+//! Houses, the lagna, sunrise and sunset, and the day or night a moment falls in. A port of core_logic/ephemeris/houses.py
+//! and sunrise.py (docs/SOURCES.md sections 1.3 and 1.4). The Surya Siddhanta's own sunrise and houses are not ported
+//! yet: asked for, they answer Error::NotPorted.
+
+use swisseph::{self as swe, Swe};
+
+use super::{ayanamsa_value, calc, calc_flags, julian_day_ut, jd_to_calendar, with_delta_t, Birth, Config};
+use crate::error::{Error, Result};
+use crate::py;
+
+/// Settings > Bhavas' systems and their Swiss Ephemeris letters (None: worked out here, from the equal houses).
+pub const HOUSE_SYSTEMS: [(&str, Option<u8>); 11] = [
+    ("RASI", Some(b'W')), ("EQUAL", Some(b'E')), ("EQUAL_PADA", None), ("PORPHYRY", Some(b'O')), ("PLACIDUS", Some(b'P')),
+    ("KOCH", Some(b'K')), ("REGIOMONTANUS", Some(b'R')), ("CAMPANUS", Some(b'C')), ("AXIAL_ROTATION", Some(b'X')),
+    ("POLICH_PAGE", Some(b'T')), ("ALCABITUS", Some(b'B')),
+];
+
+/// Twelve sidereal cusps, the lagna and the MC (houses.py `house_cusps`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Houses {
+    pub system: String,
+    pub cusps: [f64; 12],
+    pub ascendant: f64,
+    pub mc: f64,
+    pub armc: f64,
+    pub vertex: f64,
+}
+
+/// The cusps of `system` (a key of [`HOUSE_SYSTEMS`]) through swe_houses; equal-by-pada starts the first house at the start
+/// of the ascendant's nakshatra pada (docs/SOURCES.md section 1.4).
+pub fn house_cusps(s: &mut Swe, jd_ut: f64, latitude: f64, longitude_east: f64, system: &str, cfg: &Config) -> Result<Houses> {
+    let key = system.to_uppercase();
+    let letter = HOUSE_SYSTEMS.iter().find(|(k, _)| *k == key).map(|(_, l)| l.unwrap_or(b'E')).ok_or_else(|| {
+        Error::Value(format!("unknown bhava system {system:?}; choose from {:?}", HOUSE_SYSTEMS.iter().map(|h| h.0).collect::<Vec<_>>()))
+    })?;
+    if cfg.siddhanta == 1 {
+        return Err(Error::NotPorted("the Sri Surya Siddhanta's houses"));
+    }
+    let ay = ayanamsa_value(s, jd_ut, cfg, Some(longitude_east))?;
+    let (cusps_t, ascmc) = with_delta_t(s, jd_ut, cfg, |s| Ok(s.houses(jd_ut, latitude, longitude_east, letter)?))?;
+    let asc = py::norm360(ascmc[0] - ay);
+    let mc = py::norm360(ascmc[1] - ay);
+    let mut cusps = cusps_t.map(|c| py::norm360(c - ay));
+    if key == "RASI" {
+        let first = py::index(asc, 30.0);
+        cusps = std::array::from_fn(|i| ((first + i as i64).rem_euclid(12)) as f64 * 30.0);
+    } else if key == "EQUAL_PADA" {
+        let pada = 360.0 / 108.0;
+        let start = (asc / pada).floor() * pada;
+        cusps = std::array::from_fn(|i| py::norm360(start + 30.0 * i as f64));
+    }
+    Ok(Houses { system: key, cusps, ascendant: asc, mc, armc: ascmc[2], vertex: py::norm360(ascmc[3] - ay) })
+}
+
+/// The sidereal ascendant at `jd_ut` for the birth's place.
+pub fn lagna_at(s: &mut Swe, jd_ut: f64, birth: &Birth, cfg: &Config) -> Result<f64> {
+    Ok(house_cusps(s, jd_ut, birth.latitude, birth.longitude_east, "RASI", cfg)?.ascendant)
+}
+
+/// The Sun's rise, set and transits of the local civil day: decimal local hours (from local midnight) and Julian days.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SunTimes {
+    pub sunrise_hours: f64,
+    pub sunset_hours: f64,
+    pub sunrise_jd: f64,
+    pub sunset_jd: f64,
+    pub upper_transit_hours: f64,
+    pub lower_transit_hours: f64,
+    pub upper_transit_jd: f64,
+    pub lower_transit_jd: f64,
+}
+
+/// Sunrise and sunset of the local civil day (sunrise.py `sunrise_sunset`). `cfg.sunrise_definition` (Settings > Sunrise
+/// is when): 0 centre of the disc on the true horizon (the Surya Siddhanta's, 2.60-63), 1 its tip, 2 the tip on the
+/// apparent horizon, 3 the centre on the apparent horizon. The transits too: local noon and midnight after local midnight.
+pub fn sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
+    if cfg.siddhanta == 1 {
+        return Err(Error::NotPorted("the Sri Surya Siddhanta's sunrise"));
+    }
+    let d = cfg.sunrise_definition;
+    let mut bits = 0;
+    if d == 0 || d == 3 {
+        bits |= swe::BIT_DISC_CENTER;
+    }
+    if d == 0 || d == 1 {
+        bits |= swe::BIT_NO_REFRACTION;
+    }
+    let midnight = julian_day_ut(birth.year, birth.month, birth.day, 0.0 - birth.tz_east_hours, birth.gregorian);
+    let geo = [birth.longitude_east, birth.latitude, birth.altitude_m];
+    let mut jds = [0.0; 4];
+    for (i, (label, rs)) in [("sunrise", swe::CALC_RISE), ("sunset", swe::CALC_SET), ("upper_transit", swe::CALC_MTRANSIT),
+                             ("lower_transit", swe::CALC_ITRANSIT)].into_iter().enumerate() {
+        let start = if i == 0 { midnight } else { jds[0] }; // set and transits are searched from the sunrise
+        jds[i] = with_delta_t(s, start, cfg, |s| {
+            let (ret, tret) = s.rise_trans(start, swe::SUN, None, rs | bits, geo, birth.pressure_hpa, birth.temperature_c,
+                                           swe::ephe_flag(start))?;
+            if ret != 0 {
+                // the texts assume the Sun rises and sets, so this is the app's own rule (docs/SOURCES.md section 1.3):
+                // under the midnight Sun the day runs from lower transit to lower transit; in the polar night it has no
+                // length, at the upper transit
+                return polar_day_edge(s, start, geo, label, cfg);
+            }
+            sun_altitude_flags_step(s, tret[0], geo, cfg)
+        })?;
+    }
+    let h = |jd: f64| (jd - midnight) * 24.0;
+    Ok(SunTimes { sunrise_hours: h(jds[0]), sunset_hours: h(jds[1]), sunrise_jd: jds[0], sunset_jd: jds[1],
+                  upper_transit_hours: h(jds[2]), lower_transit_hours: h(jds[3]), upper_transit_jd: jds[2], lower_transit_jd: jds[3] })
+}
+
+/// Sunrise or sunset where the Sun does not cross the horizon (see [`sunrise_sunset`]).
+fn polar_day_edge(s: &mut Swe, start: f64, geo: [f64; 3], label: &str, cfg: &Config) -> Result<f64> {
+    let noon = s.rise_trans(start, swe::SUN, None, swe::CALC_MTRANSIT, geo, 0.0, 0.0, swe::ephe_flag(start))?.1[0];
+    let x = calc(s, cfg, noon, swe::SUN, swe::ephe_flag(noon), None)?;
+    let midnight_sun = s.azalt(noon, swe::ECL2HOR, geo, 0.0, 0.0, [x[0], x[1], x[2]])[1] > 0.0;
+    if !midnight_sun {
+        return Ok(if label == "sunset" { start } else { noon }); // the sunset search starts from the sunrise found
+    }
+    let low = s.rise_trans(start - 1.0, swe::SUN, None, swe::CALC_ITRANSIT, geo, 0.0, 0.0, swe::ephe_flag(start))?.1[0];
+    Ok(if label == "sunrise" { low } else { low + 1.0 })
+}
+
+/// With swisseph_202: the position flags (TRUEPOS ...) reach swe_rise_trans, which Swiss Ephemeris 2.02 honours and 2.10
+/// ignores (an apparent Sun, ~1.5 s earlier at sunrise). Moves the event to where the Sun computed with the configured
+/// flags has the altitude the apparent Sun had.
+fn sun_altitude_flags_step(s: &mut Swe, jd: f64, geo: [f64; 3], cfg: &Config) -> Result<f64> {
+    let eph = swe::ephe_flag(jd);
+    let flags = (calc_flags(cfg, jd) & !swe::FLG_SPEED) | swe::FLG_EQUATORIAL | swe::FLG_TOPOCTR;
+    if !cfg.swisseph_202 || flags == eph | swe::FLG_EQUATORIAL | swe::FLG_TOPOCTR {
+        return Ok(jd); // apparent positions: rise_trans already used them
+    }
+    s.set_topo(geo[0], geo[1], geo[2]);
+    let topo = Some((geo[0], geo[1], geo[2]));
+    let alt = |s: &mut Swe, t: f64, f: i32| -> Result<f64> {
+        let x = calc(s, cfg, t, swe::SUN, f, topo)?;
+        Ok(s.azalt(t, swe::EQU2HOR, geo, 0.0, 0.0, [x[0], x[1], x[2]])[1])
+    };
+    let target = alt(s, jd, eph | swe::FLG_EQUATORIAL | swe::FLG_TOPOCTR)?;
+    let dt = 1.0 / 86400.0;
+    let mut jd = jd;
+    for _ in 0..2 {
+        let a = alt(s, jd, flags)?;
+        let rate = (alt(s, jd + dt, flags)? - a) / dt;
+        jd -= (a - target) / rate;
+    }
+    Ok(jd)
+}
+
+fn local_jd(birth: &Birth, hour_local: f64) -> f64 {
+    julian_day_ut(birth.year, birth.month, birth.day, hour_local - birth.tz_east_hours, birth.gregorian)
+}
+
+/// The birth `days` civil days later (sunrise.py `_shifted_day`).
+pub fn shifted_day(birth: &Birth, days: i64) -> Birth {
+    let (y, m, d, _) = jd_to_calendar(local_jd(birth, 12.0) + days as f64, birth.gregorian);
+    Birth { year: y, month: m, day: d, ..birth.clone() }
+}
+
+/// The day (sunrise .. sunset) or night (sunset .. next sunrise) of the birth moment, in local hours of the birth date (a
+/// night that began the evening before starts below 0), and the Vedic weekday (it turns at sunrise; 0 = Sunday).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DaySpan {
+    pub start_hours: f64,
+    pub end_hours: f64,
+    pub is_night: bool,
+    pub weekday: i64,
+    pub vedic_sunrise_hours: f64,
+}
+
+/// sunrise.py `day_night_span`; `lmt_6am`: 6 am and 6 pm local mean time instead of sunrise and sunset
+/// (UpagrahaDayDefinition).
+pub fn day_night_span(s: &mut Swe, birth: &Birth, cfg: &Config, lmt_6am: bool) -> Result<DaySpan> {
+    let lmt_minus_zone = birth.longitude_east / 15.0 - birth.tz_east_hours;
+    let rise_set = |s: &mut Swe, k: i64| -> Result<(f64, f64)> {
+        if lmt_6am {
+            return Ok((6.0 - lmt_minus_zone + 24.0 * k as f64, 18.0 - lmt_minus_zone + 24.0 * k as f64));
+        }
+        let sun = sunrise_sunset(s, &shifted_day(birth, k), cfg)?;
+        Ok((sun.sunrise_hours + 24.0 * k as f64, sun.sunset_hours + 24.0 * k as f64))
+    };
+    let civil_weekday = (swe::day_of_week(local_jd(birth, 12.0)) as i64 + 1).rem_euclid(7); // swe: Monday = 0
+    let t = birth.hour_local;
+    let (rise0, set0) = rise_set(s, 0)?;
+    Ok(if t < rise0 {
+        let before = rise_set(s, -1)?;
+        DaySpan { start_hours: before.1, end_hours: rise0, is_night: true, weekday: (civil_weekday - 1).rem_euclid(7),
+                  vedic_sunrise_hours: before.0 }
+    } else if t < set0 {
+        DaySpan { start_hours: rise0, end_hours: set0, is_night: false, weekday: civil_weekday, vedic_sunrise_hours: rise0 }
+    } else {
+        DaySpan { start_hours: set0, end_hours: rise_set(s, 1)?.0, is_night: true, weekday: civil_weekday, vedic_sunrise_hours: rise0 }
+    })
+}

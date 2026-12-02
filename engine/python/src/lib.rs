@@ -42,6 +42,12 @@ fn swisseph_version() -> String {
     swisseph::version()
 }
 
+/// The sample charts as a new account gets them: [(name, .vs file)] (server/auth.py sample_charts).
+#[pyfunction]
+fn sample_charts() -> Vec<(String, String)> {
+    sudarshana::api::sample_charts()
+}
+
 /// The routes the engine serves: [(method, path)].
 #[pyfunction]
 fn routes() -> Vec<(&'static str, &'static str)> {
@@ -154,6 +160,38 @@ fn ayanamsa_value(py: Python<'_>, jd_ut: f64, cfg: &str, longitude_east: Option<
     .map_err(engine_err)
 }
 
+/// core_logic.ephemeris.house_cusps(jd_ut, latitude, longitude_east, system, cfg), answered by the engine (JSON).
+#[pyfunction]
+fn house_cusps(py: Python<'_>, jd_ut: f64, latitude: f64, longitude_east: f64, system: &str, cfg: &str) -> PyResult<String> {
+    let cfg = config_of(&parse(cfg)?);
+    let h = py.detach(|| eph::house_cusps(&mut swisseph::lock(), jd_ut, latitude, longitude_east, system, &cfg)).map_err(engine_err)?;
+    Ok(json!({"system": h.system, "cusps": h.cusps, "ascendant": h.ascendant, "mc": h.mc, "armc": h.armc, "vertex": h.vertex}).to_string())
+}
+
+fn birth_arg(b: &str) -> PyResult<Birth> {
+    birth_of(&parse(b)?).ok_or_else(|| PyValueError::new_err("birth: an object"))
+}
+
+/// core_logic.ephemeris.sunrise_sunset(birth, cfg), answered by the engine (JSON).
+#[pyfunction]
+fn sunrise_sunset(py: Python<'_>, birth: &str, cfg: &str) -> PyResult<String> {
+    let (b, cfg) = (birth_arg(birth)?, config_of(&parse(cfg)?));
+    let t = py.detach(|| eph::sunrise_sunset(&mut swisseph::lock(), &b, &cfg)).map_err(engine_err)?;
+    Ok(json!({"sunrise_hours": t.sunrise_hours, "sunset_hours": t.sunset_hours, "sunrise_jd": t.sunrise_jd, "sunset_jd": t.sunset_jd,
+              "upper_transit_hours": t.upper_transit_hours, "lower_transit_hours": t.lower_transit_hours,
+              "upper_transit_jd": t.upper_transit_jd, "lower_transit_jd": t.lower_transit_jd}).to_string())
+}
+
+/// core_logic.ephemeris.day_night_span(birth, cfg, lmt_6am), answered by the engine (JSON).
+#[pyfunction]
+#[pyo3(signature = (birth, cfg, lmt_6am=false))]
+fn day_night_span(py: Python<'_>, birth: &str, cfg: &str, lmt_6am: bool) -> PyResult<String> {
+    let (b, cfg) = (birth_arg(birth)?, config_of(&parse(cfg)?));
+    let d = py.detach(|| eph::day_night_span(&mut swisseph::lock(), &b, &cfg, lmt_6am)).map_err(engine_err)?;
+    Ok(json!({"start_hours": d.start_hours, "end_hours": d.end_hours, "is_night": d.is_night, "weekday": d.weekday,
+              "vedic_sunrise_hours": d.vedic_sunrise_hours}).to_string())
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // jpl_kernel: Settings > Ephemeris "XALEN" (core_logic/ephemeris/jpl.py)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -264,10 +302,14 @@ fn sudarshana_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(swisseph_version, m)?)?;
     m.add_function(wrap_pyfunction!(routes, m)?)?;
+    m.add_function(wrap_pyfunction!(sample_charts, m)?)?;
     m.add_function(wrap_pyfunction!(serves, m)?)?;
     m.add_function(wrap_pyfunction!(handle, m)?)?;
     m.add_function(wrap_pyfunction!(planet_positions, m)?)?;
     m.add_function(wrap_pyfunction!(ayanamsa_value, m)?)?;
+    m.add_function(wrap_pyfunction!(house_cusps, m)?)?;
+    m.add_function(wrap_pyfunction!(sunrise_sunset, m)?)?;
+    m.add_function(wrap_pyfunction!(day_night_span, m)?)?;
 
     let k = submodule(py, m, "jpl_kernel")?;
     k.add_function(wrap_pyfunction!(kernel_load, &k)?)?;

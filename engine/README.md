@@ -28,6 +28,11 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 |---|---|
 | `GET /api/sky` | 2026-12-02 |
 | `GET /api/settings/schema` | 2026-12-02 |
+| `POST /api/jhd/parse`, `POST /api/jhd/export` (chart files, .jhd and .vs) | 2026-12-02 |
+| `GET /api/samples`, `GET /api/samples/{name}` | 2026-12-02 |
+
+Ported and proved identical, not yet a route of their own: the grahas' positions and the 22 ayanamsas, Delta-T, the 11
+bhava systems and the lagna, sunrise, sunset and the transits, the day or night of a moment.
 
 Every other route is still the web server's Python (`webos/server/app`). A request the engine can't answer yet (a
 setting whose calculation isn't ported, such as the Surya Siddhanta model) comes back `None` from `handle`, and the

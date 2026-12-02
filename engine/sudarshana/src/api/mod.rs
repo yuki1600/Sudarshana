@@ -11,12 +11,15 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 
+mod files;
 mod sky;
+
+pub use files::sample_charts;
 
 /// A request as the UI sent it.
 pub struct Request<'a> {
     pub method: &'a str,
-    /// "/api/sky"
+    /// "/api/sky", percent-decoded (as an ASGI server gives it)
     pub path: &'a str,
     /// the query string, without its "?"
     pub query: &'a str,
@@ -39,13 +42,30 @@ struct Route {
 
 /// Every route the engine serves. A route is added here when its whole calculation is in the engine; the Python
 /// route stays as the reference until the port's parity check passes (PLATFORM_PLAN.md section 8).
+/// A path's `{}` stands for one segment, as FastAPI's `{name}`.
 const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/sky", handler: sky::sky },
     Route { method: "GET", path: "/api/settings/schema", handler: settings_schema },
+    Route { method: "POST", path: "/api/jhd/parse", handler: files::parse },
+    Route { method: "POST", path: "/api/jhd/export", handler: files::export },
+    Route { method: "GET", path: "/api/samples", handler: files::samples },
+    Route { method: "GET", path: "/api/samples/{}", handler: files::sample },
 ];
 
+fn matches(pattern: &str, path: &str) -> bool {
+    let (mut p, mut q) = (pattern.split('/'), path.split('/'));
+    loop {
+        match (p.next(), q.next()) {
+            (None, None) => return true,
+            (Some("{}"), Some(seg)) if !seg.is_empty() => {}
+            (Some(a), Some(b)) if a == b => {}
+            _ => return false,
+        }
+    }
+}
+
 fn find(method: &str, path: &str) -> Option<&'static Route> {
-    ROUTES.iter().find(|r| r.method == method && r.path == path)
+    ROUTES.iter().find(|r| r.method == method && matches(r.path, path))
 }
 
 /// Whether the engine serves this route at all (it may still decline a request to it).
@@ -73,12 +93,12 @@ pub fn handle(req: &Request) -> Option<Response> {
         Ok(Err(Error::Invalid(m))) => Some(detail(422, &m)),
         Ok(Err(e @ Error::Swe(_))) => Some(detail(422, &e.to_string())),
         Ok(Err(Error::Unavailable(m))) => Some(detail(503, &m)),
+        Ok(Err(Error::Http(status, m))) => Some(detail(status, &m)),
         Ok(Err(Error::Value(_))) | Err(_) => Some(detail(500, "Internal Server Error")),
     }
 }
 
 /// The request's JSON body.
-#[allow(dead_code)] // the POST routes, as they are ported
 pub(crate) fn body(req: &Request) -> Result<Value> {
     serde_json::from_slice(req.body).map_err(|e| Error::Invalid(format!("the body is not JSON: {e}")))
 }
@@ -107,6 +127,9 @@ mod tests {
         assert!(handle(&r).is_none());
         assert!(!serves("GET", "/api/nothing"));
         assert!(serves("GET", "/api/sky"));
+        assert!(serves("GET", "/api/samples/Mahatma Gandhi"));
+        assert!(!serves("GET", "/api/samples/a/b"));
+        assert!(!serves("GET", "/api/samples/"));
     }
 
     #[test]
