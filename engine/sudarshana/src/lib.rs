@@ -6,6 +6,7 @@
 //! server's Python answers it.
 
 pub mod api;
+pub mod ashtakavarga;
 pub mod birth;
 pub mod coerce;
 pub mod data;

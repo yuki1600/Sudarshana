@@ -253,6 +253,18 @@ class TestEngine(unittest.TestCase):
         got, want = both("POST", "/api/key_info", {"birth": self.births()[0], "division": 13})
         self.assertEqual((got[0], want[0]), (422, 422))
 
+    def test_ashtakavarga_is_the_pythons(self):
+        from core_logic import varga_charts as V
+        variants = [{}, {"av_definition": 0}, {"av_bhava_driven_sav": True}, {"av_parasara_0": False, "av_parasara_3": False, "av_parasara_5": False}]
+        for i, b in enumerate(self.births()):
+            for j, settings in enumerate(variants):
+                for k, d in enumerate(V.DIVISIONS):
+                    if (i + j + k) % 3:
+                        continue
+                    lagna = None if k % 2 else (i + k) % 12
+                    got, want = both("POST", "/api/ashtakavarga", {"birth": b, "settings": settings, "division": d, "lagna": lagna})
+                    self.assertEqual(got, want, (i, settings, d, lagna))
+
     def births(self):
         if not hasattr(TestEngine, "_births"):
             out = []

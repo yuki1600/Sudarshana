@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 
+pub mod av;
 mod chart;
 pub mod ctx;
 mod files;
@@ -57,6 +58,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/chart", handler: chart::chart },
     Route { method: "POST", path: "/api/panel", handler: panel::panel },
     Route { method: "POST", path: "/api/key_info", handler: keyinfo::key_info },
+    Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
