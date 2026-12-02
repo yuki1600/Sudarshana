@@ -5,6 +5,8 @@
 use serde_json::{Map, Value};
 
 use crate::birth;
+use crate::coerce;
+use crate::py;
 use crate::ephemeris::{ayanamsa_value, build_chart, planet_positions_with, Birth, Chart, Config};
 use crate::error::{Error, Result};
 use crate::settings::Settings;
@@ -22,6 +24,114 @@ pub struct Ctx {
     pub ch: Chart,
     pub outer: Vec<(&'static str, f64)>,
     pub nakshatra_correction: f64,
+    /// the birth's `adjust`, when it has one: the chart's bodies moved (a mode's chart that is not a moment)
+    pub adjusted: Option<Adjusted>,
+}
+
+/// What a birth's `adjust` added to its chart beyond moving its bodies (basics.adjusted).
+#[derive(Debug, Clone, Default)]
+pub struct Adjusted {
+    pub prasna_lagna: Option<f64>,
+    pub muntha: Option<f64>,
+    pub muntha_signs: Option<Vec<i64>>,
+    /// Indu and Varnada lagna's signs, which an arc moves as it moves the special lagnas' longitudes
+    pub moved_signs: Option<(f64, f64)>,
+}
+
+/// service.AdjustIn, as pydantic reads it.
+struct AdjustIn {
+    base: Option<Value>,
+    arc: f64,
+    lons: Vec<(String, f64)>,
+    lagna: Option<f64>,
+    prasna_lagna: Option<f64>,
+    muntha: Option<f64>,
+    muntha_signs: Option<Vec<i64>>,
+}
+
+fn adjust_in(v: &Value) -> Result<AdjustIn> {
+    let o = v.as_object().ok_or_else(|| Error::Invalid("birth.adjust: an object".into()))?;
+    let bad = |k: &str| Error::Invalid(format!("birth.adjust.{k}: a number"));
+    let opt = |k: &str| -> Result<Option<f64>> {
+        match o.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(x) => coerce::float(x).map(Some).ok_or_else(|| bad(k)),
+        }
+    };
+    let base = match o.get("base") {
+        None | Some(Value::Null) => None,
+        Some(b @ Value::Object(_)) => Some(b.clone()),
+        Some(_) => return Err(Error::Invalid("birth.adjust.base: an object".into())),
+    };
+    let lons = match o.get("lons") {
+        None => Vec::new(),
+        Some(Value::Object(m)) => m.iter().map(|(k, x)| coerce::float(x).map(|f| (k.clone(), f)).ok_or_else(|| bad("lons"))).collect::<Result<_>>()?,
+        Some(_) => return Err(Error::Invalid("birth.adjust.lons: an object".into())),
+    };
+    let muntha_signs = match o.get("muntha_signs") {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(a)) => Some(a.iter().map(|x| coerce::int(x).ok_or_else(|| bad("muntha_signs"))).collect::<Result<_>>()?),
+        Some(_) => return Err(Error::Invalid("birth.adjust.muntha_signs: a list".into())),
+    };
+    Ok(AdjustIn { base, arc: opt("arc")?.unwrap_or(0.0), lons, lagna: opt("lagna")?, prasna_lagna: opt("prasna_lagna")?, muntha: opt("muntha")?,
+                  muntha_signs })
+}
+
+/// basics.adjusted: the chart with its bodies moved: `base`'s longitudes taken (a chart whose longitudes this one
+/// takes), `arc` added to every point, `lons` in place of some grahas, `lagna` for the lagna. A position keeps its other
+/// fields (its degrees in the sign too, as the Python's dict update leaves them).
+fn adjusted(ch: &mut Chart, adj: &AdjustIn, base: Option<&Chart>) -> Result<Adjusted> {
+    let mut out = Adjusted { prasna_lagna: adj.prasna_lagna, muntha: adj.muntha, muntha_signs: adj.muntha_signs.clone(), moved_signs: None };
+    if let Some(b) = base {
+        ch.lagna_lon = b.lagna_lon;
+        for (n, p) in ch.positions.iter_mut() {
+            p.lon = b.lon(n);
+        }
+        if let (Some(sp), Some(bsp)) = (ch.special.as_mut(), b.special.as_ref()) {
+            sp.sphutas = bsp.sphutas;
+            sp.varnada_lagnas = bsp.varnada_lagnas;
+            sp.special_lagnas = bsp.special_lagnas;
+            sp.indu_lagna_sign = bsp.indu_lagna_sign;
+            sp.varnada_lagna_sign = bsp.varnada_lagna_sign;
+            sp.upagrahas = bsp.upagrahas.clone();
+        }
+    }
+    if adj.arc != 0.0 {
+        let mv = |x: f64| py::rem(x + adj.arc, 360.0);
+        ch.lagna_lon = mv(ch.lagna_lon);
+        for (_, p) in ch.positions.iter_mut() {
+            p.lon = mv(p.lon);
+        }
+        if let Some(sp) = ch.special.as_mut() {
+            sp.varnada_lagnas = sp.varnada_lagnas.map(mv);
+            for x in sp.special_lagnas.iter_mut() {
+                x.1 = mv(x.1);
+            }
+            for x in sp.upagrahas.iter_mut() {
+                x.1 = mv(x.1);
+            }
+            for x in sp.sphutas.iter_mut() {
+                x.1 = mv(x.1);
+            }
+            out.moved_signs = Some((mv(sp.indu_lagna_sign as f64), mv(sp.varnada_lagna_sign as f64)));
+        }
+    }
+    for (n, x) in &adj.lons {
+        // a name not among the grahas is the Python's KeyError
+        let p = ch.positions.iter_mut().find(|(m, _)| m == n).ok_or(Error::NotPorted("a moved body that isn't a graha"))?;
+        p.1.lon = *x;
+    }
+    if let Some(l) = adj.lagna {
+        ch.lagna_lon = l;
+    }
+    let inside = |x: f64| (0.0..360.0).contains(&x);
+    if !inside(ch.lagna_lon) || ch.positions.iter().any(|(_, p)| !inside(p.lon)) {
+        return Err(Error::NotPorted("a moved body outside 0 to 360 degrees"));
+    }
+    for (_, p) in ch.positions.iter_mut() {
+        p.sign_index = py::floordiv(p.lon, 30.0) as i64;
+    }
+    Ok(out)
 }
 
 /// The settings' process-wide tables, for this request (server/settings.py `apply_process_wide`).
@@ -44,9 +154,7 @@ pub fn varga_options(s: &Settings) -> VargaOptions {
 /// The chart of a `birth` (JSON) under `settings` (JSON or absent).
 pub fn raw(birth_v: &Value, settings_v: Option<&Value>) -> Result<Ctx> {
     let bi = birth::parse(birth_v)?;
-    if !bi.adjust.is_null() {
-        return Err(Error::NotPorted("a mode's moved bodies (adjust)"));
-    }
+    let adj = if bi.adjust.is_null() { None } else { Some(adjust_in(&bi.adjust)?) };
     let s = Settings::from_request(settings_v)?;
     apply_process_wide(&s);
     let cfg0 = s.config();
@@ -63,7 +171,21 @@ pub fn raw(birth_v: &Value, settings_v: Option<&Value>) -> Result<Ctx> {
         0.0
     };
     let cfg = Config { topocentric: false, apparent_refraction: false, ..cfg0 };
-    Ok(Ctx { birth, s, cfg, ch, outer, nakshatra_correction })
+    drop(sw);
+    let mut ch = ch;
+    let adjusted = match adj {
+        None => None,
+        Some(a) => {
+            // the base chart under the same settings; one the Python can't read is its to answer (a 500 there)
+            let base = match &a.base {
+                Some(bv) => Some(raw(bv, settings_v).map_err(|_| Error::NotPorted("an adjust whose base isn't a chart"))?.ch),
+                None => None,
+            };
+            apply_process_wide(&s);
+            Some(adjusted(&mut ch, &a, base.as_ref())?)
+        }
+    };
+    Ok(Ctx { birth, s, cfg, ch, outer, nakshatra_correction, adjusted })
 }
 
 /// The request's chart: its body's `birth` and `settings`.
@@ -102,6 +224,15 @@ impl Ctx {
         let mut out = self.ch.to_json();
         out.insert("outer".into(), Value::Object(self.outer.iter().map(|(n, x)| (n.to_string(), serde_json::json!(x))).collect()));
         out.insert("nakshatra_correction".into(), serde_json::json!(self.nakshatra_correction));
+        if let Some(a) = &self.adjusted {
+            out.insert("prasna_lagna".into(), serde_json::json!(a.prasna_lagna));
+            out.insert("muntha".into(), serde_json::json!(a.muntha));
+            out.insert("muntha_signs".into(), serde_json::json!(a.muntha_signs));
+            if let (Some((indu, varnada)), Some(Value::Object(sl))) = (a.moved_signs, out.get_mut("special_lagnas")) {
+                sl.insert("Indu_Lagna_sign".into(), serde_json::json!(indu));
+                sl.insert("Varnada_Lagna_sign".into(), serde_json::json!(varnada));
+            }
+        }
         out
     }
 

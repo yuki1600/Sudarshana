@@ -149,6 +149,15 @@ pub fn points_table(c: &Ctx, d: i64, users: &[(String, f64)], extras: &[(String,
         let karaka = karaka_of.iter().find(|(n, _)| *n == name).map(|(_, k)| k.as_str());
         rows.push(row(&name, lon, nav, c.retrograde(&name), karaka, false)?);
     }
+    if let Some(a) = &c.adjusted {
+        if let Some(pl) = a.prasna_lagna {
+            rows.push(row("Prasna Lagna", pl, nav_of(pl)?, false, None, false)?);
+        }
+        if let Some(m) = a.muntha {
+            // the last row of a Tajaka chart
+            rows.push(row("Muntha", m, nav_of(m)?, false, None, false)?);
+        }
+    }
     for (name, lon) in users {
         rows.push(row(&format!("User: {name}"), *lon, nav_of(*lon)?, false, None, false)?);
     }

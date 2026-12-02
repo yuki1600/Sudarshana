@@ -191,7 +191,7 @@ Tajaka's balas, the 49 dasas (their year clocks, options, typed strengths and ev
 places database and the IANA zones, and these routes: `/api/sky`, `/api/settings/schema`,
 `/api/chart`, `/api/jhd/parse`, `/api/jhd/export`, `/api/samples`, `/api/panel`, `/api/key_info`, `/api/ashtakavarga`,
 `/api/countries`, `/api/states`, `/api/places`, `/api/zone`, `/api/timezone`, `/api/step`, `/api/strengths`,
-`/api/bars`, `/api/aspect_table`, `/api/yogas`, `/api/yogas/list`, `/api/dasas`, `/api/dasa` and its commands, `/api/dasa/best`, `/api/modes/progression` (engine/README.md keeps
+`/api/bars`, `/api/aspect_table`, `/api/yogas`, `/api/yogas/list`, `/api/dasas`, `/api/dasa` and its commands, `/api/dasa/best`, `/api/modes/progression`, each of them for a mode's moved chart too (`adjust`) (engine/README.md keeps
 the list). Each is identical to the Python, not merely close.
 Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 

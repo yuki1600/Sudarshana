@@ -56,6 +56,9 @@ The places come from `webos/databases/places.db` (GeoNames; built by `databases/
 desktop app) and the zones from `webos/data/zoneinfo` (the IANA files, which the server's zoneinfo reads too:
 `webos/tools/zoneinfo.py` refreshes them from the tzdata package), so a place's zone is the same on every platform.
 
+A mode's chart that is not a moment (a birth's `adjust`: a progression's arc or moved grahas, a Prasna lagna, a Tajaka
+chart's Muntha) goes through every route the engine serves, as `server/basics.py` `adjusted` moves it (`api/ctx.rs`).
+
 Every other route is still the web server's Python (`webos/server/app`). A request the engine can't answer yet (a
 setting whose calculation isn't ported, such as the Surya Siddhanta model) comes back `None` from `handle`, and the
 Python answers it.

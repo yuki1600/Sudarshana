@@ -187,8 +187,7 @@ class TestEngine(unittest.TestCase):
             for settings in variants:
                 got, want = both("POST", "/api/chart", {"birth": b, "settings": settings, "name": name})
                 self.assertEqual(got, want, (name, settings))
-        # a mode's moved bodies are still the Python's
-        self.assertIsNone(engine.ENGINE.handle("POST", "/api/chart", "", json.dumps({"birth": {**b, "adjust": {"arc": 1.0}}}).encode()))
+        # a mode's moved bodies: TestModeCharts
 
     def test_day_lords_and_panchanga_are_the_pythons(self):
         # every sample chart, before and after sunrise and noon, under each day definition and Kaala division
@@ -768,6 +767,63 @@ class TestDasaRoutes(unittest.TestCase):
                     body.update(depth=3, when={"year": d["year"], "month": d["month"], "day": d["day"], "hour_local": 12.0, "tz_east_hours": 0})
                 got, want = both("POST", route, body)
                 self.assertEqual(got, want, (route, body))
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestModeCharts(unittest.TestCase):
+    """The charts a mode makes that are not a moment (a birth's `adjust`: a progression's arc or moved grahas, a Prasna
+    lagna, a Tajaka chart's Muntha) through every ported route, beside the Python."""
+
+    VIEWS = ["standard", "with_graha_arudhas", "upagraha", "graha_arudha", "varnada", "chara_karaka", "special_lagna"]
+
+    @staticmethod
+    def python(route, body):
+        with mock.patch.object(engine, "ON", False):
+            r = client(False).post(route, json=body)
+        return r.json() if r.status_code == 200 else {}
+
+    def mode_chart(self, rnd, b, s):
+        r = rnd.random()
+        if r < .3:
+            kind = rnd.choice(["nakshatra", "sudarsana", "bhrigu"])
+            when = {"year": b["year"] + rnd.randrange(1, 60), "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": 10.0, "tz_east_hours": 0}
+            return self.python("/api/modes/progression", {"birth": b, "settings": s, "kind": kind, "when": when, "division": rnd.choice([1, 9, 10])}).get("birth")
+        if r < .5:
+            body = {"birth": b, "settings": s, "year": b["year"] + rnd.randrange(1, 60), "month": rnd.choice([0, 0, 3])}
+            return self.python("/api/modes/tajaka", body).get("birth")    # Muntha method 2 with a month is the Python's crash
+        if r < .7:
+            body = {"birth": b, "kind": rnd.choice(["108", "249", "nadi"]), "n": rnd.randint(1, 108), "replace": rnd.random() < .4}
+            return self.python("/api/modes/prasna", body).get("birth")
+        if r < .9:
+            return {**b, "adjust": {"arc": rnd.uniform(-400, 400), "lons": {"Moon": rnd.uniform(0, 359)}}}
+        return {**b, "adjust": {}}
+
+    def test_every_route_on_a_mode_chart(self):
+        import random
+        from core_logic import varga_charts as V
+        rnd = random.Random(31)
+        for b0 in TestEngine.births()[:6] + random_births(3, 51):
+            for _ in range(4):
+                s = rnd.choice([{}, {"d9": 1}, {"ayanamsa": "RAMAN"}, {"swarudha": 3}, {"muntha_method": 0}, {"muntha_method": 2}])
+                b = self.mode_chart(rnd, b0, s)
+                if not b:
+                    continue
+                d = rnd.choice(V.DIVISIONS)
+                reqs = [("/api/chart", {"birth": b, "settings": s}),
+                        ("/api/panel", {"birth": b, "settings": s, "view": rnd.choice(self.VIEWS),
+                                        "spec": rnd.choice([{"kind": "varga", "d": d}, {"kind": "bhava", "d": rnd.choice([1, 9])}])}),
+                        ("/api/panel", {"birth": b, "settings": s, "spec": {"kind": "bhava", "d": 1}, "natal": b0}),
+                        ("/api/key_info", {"birth": b, "settings": s, "division": d}),
+                        ("/api/ashtakavarga", {"birth": b, "settings": s, "division": d}),
+                        ("/api/strengths", {"birth": b, "settings": s}),
+                        ("/api/bars", {"birth": b, "settings": s, "kind": rnd.choice(["graha", "bhava", "vimsopaka"]), "division": d}),
+                        ("/api/aspect_table", {"birth": b, "settings": s, "division": d, "ref": rnd.randrange(10)}),
+                        ("/api/yogas", {"birth": b, "settings": s, "group": rnd.randrange(11), "division": 1, "bhava": True}),
+                        ("/api/dasa", {"birth": b, "settings": s, "key": rnd.choice(["vimsottari_dasa", "narayana_dasa_of_d_1_chart", "moola_dasa"]), "path": [1]}),
+                        ("/api/dasa/best", {"birth": b, "settings": s})]
+                for route, body in reqs:
+                    got, want = both("POST", route, body)
+                    self.assertEqual(got, want, (route, body))
 
 
 def _local_hours(ts: int) -> dict:

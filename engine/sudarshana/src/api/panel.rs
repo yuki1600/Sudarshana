@@ -384,11 +384,35 @@ pub fn panel_of(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>,
         }
         boxes[g as usize].push(label);
     }
+    let adj = c.adjusted.as_ref();
+    if let Some(pl) = adj.and_then(|a| a.prasna_lagna) {
+        boxes[so.sign(pl)? as usize].push("PLag".into());
+    }
+    // a varga takes the Muntha's own sign there (MunthaPreference), not the varga of its longitude
+    let muntha = match adj.and_then(|a| a.muntha) {
+        None => None,
+        Some(m) => {
+            let signs = adj.and_then(|a| a.muntha_signs.as_ref()).filter(|v| !v.is_empty());
+            let k = V::DIVISIONS.iter().position(|&d| d == spec.d);
+            let g = match (spec.kind == "varga", k, signs) {
+                (true, Some(k), Some(v)) => *crate::dasa::py_index(v, k as i64).ok_or_else(|| Error::Internal("IndexError: list index out of range".into()))?,
+                _ => so.sign(m)?,
+            };
+            if !(0..12).contains(&g) {
+                return Err(Error::Internal(format!("KeyError: {g}")));
+            }
+            boxes[g as usize].push("Mu".into());
+            Some((m, g))
+        }
+    };
     let mut out = Map::new();
     out.insert("title".into(), json!(title_of(spec, c)));
     out.insert("lagna".into(), json!(so.sign(c.ch.lagna_lon)?));
     out.insert("boxes".into(), Value::Object((0..12).map(|g| (g.to_string(), json!(boxes[g]))).collect()));
     out.insert("arudha_view".into(), json!(view == "graha_arudha" || view == "dual_graha_arudha"));
+    if let Some((_, g)) = muntha {
+        out.insert("muntha".into(), json!(g));
+    }
     if spec.kind == "varga" || spec.kind == "bhava" {
         let opt = c.varga_options();
         let nine = c.nine();
@@ -410,6 +434,14 @@ pub fn panel_of(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>,
         for a in ["Ur", "Ne", "Pl"] {
             if let Some(x) = longitudes.get(a).and_then(Value::as_f64) {
                 degrees.insert(a.into(), json!(crate::py::rem(x, 30.0)));
+            }
+        }
+        if let Some((m, _)) = muntha {
+            let x = V::varga_longitude(m, spec.d, &opt)?;
+            degrees.insert("Mu".into(), json!(crate::py::rem(x, 30.0)));
+            if spec.kind == "bhava" {
+                // its longitude too, so a bhava chart names the rasi it moved from, as the grahas'
+                longitudes.insert("Mu".into(), json!(x));
             }
         }
         out.insert("degrees".into(), Value::Object(degrees));
