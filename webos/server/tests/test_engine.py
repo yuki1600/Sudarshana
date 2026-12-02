@@ -593,6 +593,87 @@ class TestStrengthRoutes(unittest.TestCase):
             self.assertEqual((es, ps), (422, 422), bad)
 
 
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestDasaRoutes(unittest.TestCase):
+    """The Dasas tab beside the Python: every dasa, its levels, the year definitions, each dasa's options and what a
+    rasi dasa's Options type over the strengths."""
+
+    @staticmethod
+    def variant(rnd):
+        """Settings that change the dasas, drawn at random: the year, the nakshatra dasas' seed and steps, each dasa's options."""
+        coin = lambda p=.5: rnd.random() < p   # noqa: E731
+        s = {"year_definition": rnd.choice([0, 7, 6, 3, 1, 4, 2]), "year_length": rnd.choice([360.0, 400.5]),
+             "dasa_seed": rnd.randrange(21), "dasa_shift": rnd.randrange(9), "dasa_ad_method": rnd.randrange(6),
+             "dasa_tribhagi": coin(.3), "dasa_reverse": coin(.3), "kalachakra_method": rnd.randrange(7), "kalachakra_rohini_leo": coin(),
+             "narayana_varga": rnd.randrange(23), "lagnamsaka_varga": rnd.randrange(23), "padanathamsa_varga": rnd.randrange(23),
+             "paryaya_varga": rnd.randrange(23), "sudasa_ad": rnd.randrange(5), "shoola_ad": rnd.randrange(3), "drig_parasara": coin(),
+             "chara_exaltation": coin(), "moola_lagna": coin(.7), "moola_moon": coin(.7), "moola_sun": coin(.7), "moola_no_correction": coin(),
+             "naisargika_no_lord": coin(), "naisargika_3_10": coin(), "naisargika_others": coin(), "tara_parasara": coin(),
+             "tara_direction_from_star": coin(), "tara_sesham": rnd.randrange(3), "sudarsana_varga": rnd.randrange(23),
+             "sudarsana_ad_lord": coin(), "buddhi_varga": rnd.randrange(23), "nodal_parasara": coin()}
+        if coin(.2):
+            s.update(ayanamsa="TROPICAL", sidereal_nakshatras_in_tropical=coin(.7))
+        if coin(.2):
+            s.update(d3=2, d9=1, d10=3)
+        return s
+
+    @staticmethod
+    def typed(rnd):
+        t = {}
+        if rnd.random() < .5:
+            t["aq"] = rnd.choice([7, 8])
+        if rnd.random() < .5:
+            t["sc"] = rnd.choice([3, 9])
+        if rnd.random() < .4:
+            t.update(start=rnd.randrange(12), start_exception=rnd.randrange(3))
+        if rnd.random() < .4:
+            t["stronger"] = [rnd.choice([None, 0, 1]) for _ in range(6)]
+        if rnd.random() < .4:
+            t["exception"] = [rnd.choice([None, 0, 1, 2]) for _ in range(6)]
+        return t
+
+    def test_every_dasa_and_its_levels(self):
+        from server import dasas
+        self.assertEqual(*both("GET", "/api/dasas"))
+        births = TestEngine.births()
+        for k, d in enumerate(dasas.listing()):
+            for path in ([], [k % 3], [1, k % 4, 2]):
+                body = {"birth": births[k % len(births)], "key": d["key"], "path": path}
+                got, want = both("POST", "/api/dasa", body)
+                self.assertEqual(got, want, body)
+
+    def test_options_years_and_typed_strengths(self):
+        import random
+        from server import dasas
+        rnd = random.Random(3)
+        listing = dasas.listing()
+        for i, b in enumerate(TestEngine.births()[:2] + random_births(4, 7)):
+            for d in listing[i % 2::2]:
+                s = self.variant(rnd)
+                if d["strengths"] and rnd.random() < .6:
+                    per = {"typed": self.typed(rnd)}
+                    if d["key"] == "narayana_dasa_of_d_1_chart":
+                        per["option"] = rnd.choice([0, 1, 2, 3])   # 3: Ayur Narayana, the nodes' other signs
+                    s["per_dasa"] = {d["key"]: per}
+                body = {"birth": b, "settings": s, "key": d["key"], "path": [rnd.randrange(-2, 9) for _ in range(rnd.randrange(5))]}
+                if rnd.random() < .2:
+                    body["shift_minutes"] = rnd.choice([-90.5, 30, 1e3])
+                got, want = both("POST", "/api/dasa", body)
+                self.assertEqual(got, want, body)
+
+    def test_errors_and_what_is_left_to_the_python(self):
+        b = TestEngine.births()[0]
+        self.assertEqual(*both("POST", "/api/dasa", {"birth": b, "key": "nope"}))   # 404 "no such dasa: nope"
+        for bad in ({"path": [0] * 6}, {"path": [99]}, {"key": "kalachakra_dasa", "path": [0, 0, 0, 40]}):
+            self.assertEqual(*both("POST", "/api/dasa", {"birth": b, **bad}))      # 422, the same detail
+        for bad in ({"key": 5}, {"path": "x"}, {"path": [1.5]}, {"shift_minutes": "x"}):
+            (es, _), (ps, _) = both("POST", "/api/dasa", {"birth": b, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        # a derived chart's dasa, fitted to its event's span, is still the Python's
+        body = {"birth": b, "event": {"kind": 0, "start": "2020-01-01T00:00:00", "end": "2021-01-01T00:00:00"}}
+        self.assertIsNone(engine.ENGINE.handle("POST", "/api/dasa", "", json.dumps(body).encode()))
+
+
 def _local_hours(ts: int) -> dict:
     """A UTC-like count of local seconds as the zone form sends it: date and decimal hours (whole minutes)."""
     import datetime as dt

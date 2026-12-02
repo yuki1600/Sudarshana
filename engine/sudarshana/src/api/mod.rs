@@ -14,6 +14,7 @@ use crate::error::{Error, Result};
 mod aspect_table;
 pub mod av;
 mod chart;
+mod dasa;
 pub mod ctx;
 mod files;
 pub mod keyinfo;
@@ -73,6 +74,8 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/aspect_table", handler: aspect_table::aspect_table },
     Route { method: "POST", path: "/api/yogas", handler: strengths::yogas },
     Route { method: "GET", path: "/api/yogas/list", handler: strengths::yoga_list },
+    Route { method: "GET", path: "/api/dasas", handler: dasa::dasas },
+    Route { method: "POST", path: "/api/dasa", handler: dasa::dasa },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {

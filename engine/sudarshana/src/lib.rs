@@ -11,6 +11,7 @@ pub mod aspects;
 pub mod avasthas;
 pub mod birth;
 pub mod coerce;
+pub mod dasa;
 pub mod data;
 pub mod deltat;
 pub mod ephemeris;

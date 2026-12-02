@@ -1,0 +1,339 @@
+//! The Dasas screen (server/dasas.py): the 49 dasas, their options (the Settings screen's, then what a dasa's own
+//! Options dialog changed, `per_dasa`), the labels of their periods, and a level of periods as a click divides it.
+
+use serde_json::{json, Map, Value};
+
+use super::kalachakra::{kalachakra_pada, kalachakra_rule, kalachakra_sign, sudarsana_rule};
+use super::{graha, kalachakra, nakshatra as nk, rasi, sub_periods, Clock, DasaChart, Period, Rule, PLANET_ABBR, SIGN_ABBR};
+use crate::error::{Error, Result};
+use crate::jchart::VARGA_NUMBER;
+use crate::settings::Settings;
+
+pub const LEVELS: [&str; 6] = ["Maha Dasas", "Antardasas", "Pratyantardasas", "Sookshma-antardasas", "Praana-antardasas", "Deha-antardasas"];
+const PLANET_2: [&str; 10] = ["", "Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"];
+const KARAKA_ABBR: [&str; 8] = ["AK", "AmK", "BK", "MK", "PiK", "PK", "GK", "DK"];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Label {
+    Planet,
+    Sign,
+    Kalachakra,
+    Saptarshi,
+    Sudarsana,
+    Karaka,
+}
+
+/// (key, title, group, label, varga_title)
+const CATALOGUE: [(&str, &str, &str, Label, Option<&str>); 49] = [
+    ("vimsottari_dasa", "Vimsottari", "nakshatra", Label::Planet, None),
+    ("ashtottari_dasa", "Ashtottari", "nakshatra", Label::Planet, None),
+    ("kalachakra_dasa", "Kalachakra", "nakshatra", Label::Kalachakra, None),
+    ("yogini_dasa", "Yogini", "nakshatra", Label::Planet, None),
+    ("dwi_saptati_sama_dasa", "Dwisaptati sama", "nakshatra", Label::Planet, None),
+    ("shat_trimsa_sama_dasa", "Shattrimsa sama", "nakshatra", Label::Planet, None),
+    ("dwadasottari_dasa", "Dwadasottari", "nakshatra", Label::Planet, None),
+    ("chaturaseeti_sama_dasa", "Chaturaseeti sama", "nakshatra", Label::Planet, None),
+    ("sataabdika_dasa", "Sataabdika", "nakshatra", Label::Planet, None),
+    ("shodasottari_dasa", "Shodasottari", "nakshatra", Label::Planet, None),
+    ("panchottari_dasa", "Panchottari", "nakshatra", Label::Planet, None),
+    ("shashti_hayani_dasa", "Shashtihayani", "nakshatra", Label::Planet, None),
+    ("saptarshi_nakshatra_dasa", "Saptarshi nakshatra", "nakshatra", Label::Saptarshi, None),
+    ("narayana_dasa_of_d_1_chart", "Narayana", "rasi", Label::Sign, Some("Narayana of")),
+    ("lagnamsaka_dasa_from_d_9_chart", "Lagnamsaka", "rasi", Label::Sign, Some("Lagnamsaka from")),
+    ("padanaathaamsa_dasa_of_d_9_chart", "Padanaathaamsa", "rasi", Label::Sign, Some("Padanaathaamsa of")),
+    ("sudasa", "Sudasa", "rasi", Label::Sign, None),
+    ("drigdasa_of_d_1", "Drigdasa of D-1", "rasi", Label::Sign, None),
+    ("lagna_kendradi_rasi_dasa_of_d_1", "Lagna Kendradi rasi of D-1", "rasi", Label::Sign, None),
+    ("atma_karaka_kendradi_rasi_dasa_of_d_1", "AK Kendradi rasi of D-1", "rasi", Label::Sign, None),
+    ("trikona_dasa_of_d_1", "Trikona of D-1", "rasi", Label::Sign, None),
+    ("chara_dasa_of_d_1", "Chara (Parasara) of D-1", "rasi", Label::Sign, None),
+    ("chara_dasa_of_k_n_rao", "Chara (K.N. Rao)", "rasi", Label::Sign, None),
+    ("iranganti_rangacharya_chara_dasa", "Chara (Rangacharya)", "rasi", Label::Sign, None),
+    ("yogardha_dasa_of_d_1", "Yogardha of D-1", "rasi", Label::Sign, None),
+    ("ubhaya_paryaya_dasa_of_d_6_chart", "Paryaaya", "rasi", Label::Sign, Some("Paryaaya of")),
+    ("shoola_dasa", "Shoola", "rasi", Label::Sign, None),
+    ("niryana_shoola_dasa", "Niryaana shoola", "rasi", Label::Sign, None),
+    ("brahma_dasa", "Brahma", "rasi", Label::Sign, None),
+    ("sthira_dasa", "Sthira", "rasi", Label::Sign, None),
+    ("mandooka_dasa_of_d_11", "Mandooka of D-11", "rasi", Label::Sign, None),
+    ("mandooka_dasa_of_k_n_rao", "Mandooka (K.N. Rao)", "rasi", Label::Sign, None),
+    ("navamsa_dasa", "Navamsa", "rasi", Label::Sign, None),
+    ("varnada_dasa", "Varnada", "rasi", Label::Sign, None),
+    ("moola_dasa", "Moola", "other", Label::Planet, None),
+    ("naisargika_dasa", "Naisargika", "other", Label::Planet, None),
+    ("tara_dasa", "Tara", "other", Label::Planet, None),
+    ("kaala_dasa", "Kaala", "other", Label::Planet, None),
+    ("chakra_dasa", "Chakra", "other", Label::Sign, None),
+    ("ak_kendradi_graha_dasa_of_d_1", "AK Kendradi graha of D-1", "other", Label::Planet, None),
+    ("patyayini_dasa", "Patyayini", "other", Label::Planet, None),
+    ("sudarsana_chakra_dasa_of_d_1", "Sudarsana Chakra", "other", Label::Sudarsana, Some("Sudarsana Chakra of")),
+    ("buddhi_gati_dasa_of_d_1", "Buddhi gati", "other", Label::Planet, Some("Buddhi gati of")),
+    ("rasi_bhukta_vimsottari_dasa", "Rasi bhukta Vimsottari", "other", Label::Planet, None),
+    ("karaka_dasa", "Karaka", "other", Label::Karaka, None),
+    ("tithi_ashtottari_dasa_of_janma_tithi_in_d_1", "Tithi Ashtottari", "other", Label::Planet, None),
+    ("yoga_vimsottari_dasa", "Yoga Vimsottari", "other", Label::Planet, None),
+    ("karana_chaturaseeti_sama_dasa", "Karana Chaturaseeti sama", "other", Label::Planet, None),
+    ("tithi_yogini_dasa_of_janma_tithi", "Tithi Yogini", "other", Label::Planet, None),
+];
+
+const NAK_FAMILY: [&str; 11] = ["vimsottari_dasa", "ashtottari_dasa", "yogini_dasa", "dwi_saptati_sama_dasa", "shat_trimsa_sama_dasa",
+                                "dwadasottari_dasa", "chaturaseeti_sama_dasa", "sataabdika_dasa", "shodasottari_dasa", "panchottari_dasa",
+                                "shashti_hayani_dasa"];
+
+fn entry(key: &str) -> Option<&'static (&'static str, &'static str, &'static str, Label, Option<&'static str>)> {
+    CATALOGUE.iter().find(|e| e.0 == key)
+}
+
+/// Whether the screen lists this dasa.
+pub fn exists(key: &str) -> bool {
+    entry(key).is_some()
+}
+
+/// GET /api/dasas: every dasa, its tab, and whether its Options have a Strengths box (the rasi dasas).
+pub fn listing() -> Value {
+    Value::Array(CATALOGUE.iter().map(|(key, title, group, _, _)| json!({"key": key, "title": title, "group": group, "strengths": *group == "rasi"})).collect())
+}
+
+/// A dasa's options as its builder's arguments: the Settings screen's, then what its own Options dialog changed.
+pub fn options(key: &str, s: &Settings) -> Map<String, Value> {
+    let v = |k: &str| s.get(k).clone();
+    let mut base = Map::new();
+    let mut put = |k: &str, x: Value| {
+        base.insert(k.into(), x);
+    };
+    if NAK_FAMILY.contains(&key) {
+        put("seed", v("dasa_seed"));
+        put("shift", v("dasa_shift"));
+        put("ad_method", v("dasa_ad_method"));
+        put("tribhagi", v("dasa_tribhagi"));
+        if key == "vimsottari_dasa" {
+            put("reverse", v("dasa_reverse"));
+        }
+    } else {
+        match key {
+            "kalachakra_dasa" => {
+                put("method", v("kalachakra_method"));
+                put("rohini_4_leo", v("kalachakra_rohini_leo"));
+            }
+            "narayana_dasa_of_d_1_chart" => {
+                put("varga", v("narayana_varga"));
+                put("option", json!(0));
+            }
+            "lagnamsaka_dasa_from_d_9_chart" => put("varga", v("lagnamsaka_varga")),
+            "padanaathaamsa_dasa_of_d_9_chart" => put("varga", v("padanathamsa_varga")),
+            "ubhaya_paryaya_dasa_of_d_6_chart" => put("varga", v("paryaya_varga")),
+            "sudasa" => put("ad_option", v("sudasa_ad")),
+            "shoola_dasa" => put("ad_start", v("shoola_ad")),
+            "drigdasa_of_d_1" => put("parasara", v("drig_parasara")),
+            "chara_dasa_of_d_1" => put("exaltation_exception", v("chara_exaltation")),
+            "moola_dasa" => {
+                put("use_lagna", v("moola_lagna"));
+                put("use_moon", v("moola_moon"));
+                put("use_sun", v("moola_sun"));
+                put("no_correction", v("moola_no_correction"));
+            }
+            "naisargika_dasa" => {
+                put("no_ad_for_md_lord", v("naisargika_no_lord"));
+                put("third_tenth_no_ad", v("naisargika_3_10"));
+                put("others_no_ad", v("naisargika_others"));
+            }
+            "tara_dasa" => {
+                put("parasara", v("tara_parasara"));
+                put("direction_from_star", v("tara_direction_from_star"));
+                put("use_sesham", json!(s.int("tara_sesham") > 0));
+                put("sesham_rev_apasavya", json!(s.int("tara_sesham") == 2));
+            }
+            "sudarsana_chakra_dasa_of_d_1" => {
+                put("varga", v("sudarsana_varga"));
+                put("ad_from_lord", v("sudarsana_ad_lord"));
+            }
+            "buddhi_gati_dasa_of_d_1" => put("varga", v("buddhi_varga")),
+            _ => {}
+        }
+    }
+    if let Some(Value::Object(per)) = s.per_dasa.get(key) {
+        for (k, x) in per {
+            if base.contains_key(k) {
+                base.insert(k.clone(), x.clone());
+            }
+        }
+    }
+    if base.get("option").is_some_and(|o| o.as_f64() == Some(3.0) && !o.is_boolean()) {
+        base.insert("option".into(), json!(0)); // Ayur Narayana is the normal dasa with other nodal signs (`typed`)
+    }
+    base
+}
+
+/// A whole-number option (a bool counts, as in Python); anything else is left to the Python.
+fn int(kw: &Map<String, Value>, k: &str, default: i64) -> Result<i64> {
+    match kw.get(k) {
+        None => Ok(default),
+        Some(Value::Bool(b)) => Ok(i64::from(*b)),
+        Some(v) => v.as_i64().ok_or(Error::NotPorted("a dasa option that isn't a whole number")),
+    }
+}
+
+/// An on/off option: Python's truthiness.
+fn flag(kw: &Map<String, Value>, k: &str, default: bool) -> bool {
+    match kw.get(k) {
+        None => default,
+        Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64() != Some(0.0),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Array(a)) => !a.is_empty(),
+        Some(Value::Object(o)) => !o.is_empty(),
+    }
+}
+
+/// Builds a dasa's mahadasas (with their antardasas).
+pub fn build(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Value>) -> Result<Vec<Period>> {
+    let nak = |name: &str| -> Result<Vec<Period>> {
+        nk::nakshatra_dasa(name, dc, clock, int(kw, "shift", 0)?, flag(kw, "reverse", false), int(kw, "ad_method", 0)?, int(kw, "seed", 0)?,
+                           flag(kw, "tribhagi", false), 0)
+    };
+    let group = |name: &str| -> Result<Vec<Period>> {
+        nk::group_dasa(name, dc, clock, int(kw, "shift", 0)?, int(kw, "ad_method", 0)?, int(kw, "seed", 0)?, flag(kw, "tribhagi", false), 0, false)
+    };
+    match key {
+        "vimsottari_dasa" => nk::vimsottari_dasa(dc, clock, int(kw, "shift", 0)?, flag(kw, "reverse", false), int(kw, "ad_method", 0)?,
+                                                 int(kw, "seed", 0)?, flag(kw, "tribhagi", false), 0),
+        "ashtottari_dasa" => group("ashtottari"),
+        "kalachakra_dasa" => kalachakra::kalachakra_dasa(dc, clock, int(kw, "method", 5)?, flag(kw, "rohini_4_leo", true)),
+        "yogini_dasa" => nak("yogini"),
+        "dwi_saptati_sama_dasa" => nak("dwisaptati"),
+        "shat_trimsa_sama_dasa" => nak("shattrimsa"),
+        "dwadasottari_dasa" => nak("dwadasottari"),
+        "chaturaseeti_sama_dasa" => nak("chaturaseeti"),
+        "sataabdika_dasa" => nak("sataabdika"),
+        "shodasottari_dasa" => nak("shodasottari"),
+        "panchottari_dasa" => nak("panchottari"),
+        "shashti_hayani_dasa" => group("shashtihayani"),
+        "saptarshi_nakshatra_dasa" => nk::saptarshi_dasa(dc, clock, 0),
+        "narayana_dasa_of_d_1_chart" => rasi::narayana_dasa(dc, clock, int(kw, "varga", 0)?, int(kw, "option", 0)?),
+        "lagnamsaka_dasa_from_d_9_chart" => rasi::lagnamsaka_dasa(dc, clock, int(kw, "varga", 1)?),
+        "padanaathaamsa_dasa_of_d_9_chart" => rasi::padanaathaamsa_dasa(dc, clock, int(kw, "varga", 1)?),
+        "sudasa" => rasi::sudasa(dc, clock, int(kw, "ad_option", 4)?, None),
+        "drigdasa_of_d_1" => rasi::drig_dasa(dc, clock, flag(kw, "parasara", true)),
+        "lagna_kendradi_rasi_dasa_of_d_1" => rasi::lagna_kendradi_rasi_dasa(dc, clock),
+        "atma_karaka_kendradi_rasi_dasa_of_d_1" => rasi::ak_kendradi_rasi_dasa(dc, clock, None),
+        "trikona_dasa_of_d_1" => rasi::trikona_dasa(dc, clock),
+        "chara_dasa_of_d_1" => rasi::chara_parasara_dasa(dc, clock, 0, false, flag(kw, "exaltation_exception", true)),
+        "chara_dasa_of_k_n_rao" => rasi::chara_knrao_dasa(dc, clock),
+        "iranganti_rangacharya_chara_dasa" => rasi::chara_rangacharya_dasa(dc, clock),
+        "yogardha_dasa_of_d_1" => rasi::yogardha_dasa(dc, clock),
+        "ubhaya_paryaya_dasa_of_d_6_chart" => rasi::paryaya_dasa(dc, clock, int(kw, "varga", 6)?),
+        "shoola_dasa" => rasi::shoola_dasa(dc, clock, int(kw, "ad_start", 1)?),
+        "niryana_shoola_dasa" => rasi::niryaana_shoola_dasa(dc, clock),
+        "brahma_dasa" => rasi::brahma_dasa(dc, clock, None),
+        "sthira_dasa" => rasi::sthira_dasa(dc, clock, None),
+        "mandooka_dasa_of_d_11" => rasi::mandooka_d11_dasa(dc, clock),
+        "mandooka_dasa_of_k_n_rao" => rasi::mandooka_knrao_dasa(dc, clock),
+        "navamsa_dasa" => rasi::navamsa_dasa(dc, clock),
+        "varnada_dasa" => rasi::varnada_dasa(dc, clock),
+        "moola_dasa" => graha::moola_dasa(dc, clock, flag(kw, "use_lagna", true), flag(kw, "use_moon", true), flag(kw, "use_sun", true),
+                                          flag(kw, "no_correction", false)),
+        "naisargika_dasa" => graha::naisargika_dasa(dc, clock, flag(kw, "no_ad_for_md_lord", true), flag(kw, "third_tenth_no_ad", false),
+                                                    flag(kw, "others_no_ad", false)),
+        "tara_dasa" => graha::tara_dasa(dc, clock, flag(kw, "parasara", false), flag(kw, "direction_from_star", false), flag(kw, "use_sesham", true),
+                                        flag(kw, "sesham_rev_apasavya", false)),
+        "kaala_dasa" => rasi::kaala_dasa(dc, clock),
+        "chakra_dasa" => rasi::chakra_dasa(dc, clock),
+        "ak_kendradi_graha_dasa_of_d_1" => graha::ak_kendradi_graha_dasa(dc, clock, 0),
+        "patyayini_dasa" => rasi::patyayini_dasa(dc, clock),
+        "sudarsana_chakra_dasa_of_d_1" => graha::sudarsana_chakra_dasa(dc, clock, int(kw, "varga", 0)?, flag(kw, "ad_from_lord", true)),
+        "buddhi_gati_dasa_of_d_1" => graha::buddhi_gati_dasa(dc, clock, int(kw, "varga", 0)?),
+        "rasi_bhukta_vimsottari_dasa" => rasi::rasi_bhukta_vimsottari_dasa(dc, clock, 0),
+        "karaka_dasa" => graha::karaka_dasa(dc, clock),
+        "tithi_ashtottari_dasa_of_janma_tithi_in_d_1" => nk::tithi_ashtottari_dasa(dc, clock, 0),
+        "yoga_vimsottari_dasa" => nk::yoga_vimsottari_dasa(dc, clock, 0),
+        "karana_chaturaseeti_sama_dasa" => nk::karana_chaturaseeti_dasa(dc, clock, 0, false),
+        "tithi_yogini_dasa_of_janma_tithi" => nk::tithi_yogini_dasa(dc, clock, 0),
+        _ => Err(Error::Http(404, format!("no such dasa: {key}"))),
+    }
+}
+
+/// The sub-period rule of the dasas that divide by their own table.
+fn rule(key: &str, dc: &DasaChart, kw: &Map<String, Value>) -> Result<Option<Rule>> {
+    Ok(match key {
+        "kalachakra_dasa" => {
+            let (method, leo) = (int(kw, "method", 5)?, flag(kw, "rohini_4_leo", true));
+            Some(Box::new(move |p: &Period| kalachakra_rule(p, method, leo)))
+        }
+        "sudarsana_chakra_dasa_of_d_1" => {
+            let v = int(kw, "varga", 0)?;
+            let sg = *super::py_index(&dc.jc.signs, v).ok_or_else(|| Error::Value("list index out of range".into()))?;
+            Some(sudarsana_rule(sg, flag(kw, "ad_from_lord", true)))
+        }
+        _ => None,
+    })
+}
+
+fn nakshatra_abbr(i: i64) -> String {
+    crate::py::strip(crate::data::string("nakshatra_abbr", i.rem_euclid(27) as usize)).to_string()
+}
+
+fn label(l: Label, p: &Period) -> String {
+    let sign = |s: i64| SIGN_ABBR[s.rem_euclid(12) as usize];
+    match l {
+        Label::Planet => {
+            if p.lord != 0 {
+                PLANET_ABBR[p.lord as usize].to_string()
+            } else {
+                "Asc".to_string()
+            }
+        }
+        Label::Sign => sign(p.lord).to_string(),
+        Label::Kalachakra => {
+            let pada = kalachakra_pada(p.lord);
+            format!("{} ({}{})", sign(p.sign.unwrap_or_else(|| kalachakra_sign(p.lord as usize))), nakshatra_abbr(pada / 4), pada % 4 + 1)
+        }
+        Label::Saptarshi => nakshatra_abbr(p.lord),
+        Label::Sudarsana => format!("{}:{}:{}", sign(p.lord), sign(p.moon.unwrap_or(0)), sign(p.sun.unwrap_or(0))),
+        Label::Karaka => format!("{} {}", KARAKA_ABBR[p.karaka.unwrap_or(0) as usize], PLANET_2[p.lord as usize]),
+    }
+}
+
+/// dasas.level: the periods at `path` (indices from the mahadasa down), as a click on a period divides it; the
+/// dates moved by `shift_minutes` (Shift dasa dates).
+pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], tajaka: bool, kw: &Map<String, Value>,
+             shift_minutes: f64) -> Result<Value> {
+    let (_, title, _, lab, varga_title) = entry(key).ok_or_else(|| Error::Http(404, format!("no such dasa: {key}")))?;
+    if path.len() >= LEVELS.len() {
+        return Err(Error::Value("no level below the deha-antardasas".into()));
+    }
+    let periods: Vec<Period> = if path.is_empty() {
+        mds.to_vec()
+    } else {
+        let r = rule(key, dc, kw)?;
+        sub_periods(mds, clock, path, r.as_ref())?.map_err(|e| Error::Value(format!("no such period: {e}")))?
+    };
+    let lab = if key == "rasi_bhukta_vimsottari_dasa" && (!path.is_empty() || tajaka) { Label::Sign } else { *lab };
+    let tribhagi = key == "vimsottari_dasa" && flag(kw, "tribhagi", false);
+    let title = match varga_title {
+        Some(vt) => {
+            let v = int(kw, "varga", 0)?;
+            let n = *super::py_index(&VARGA_NUMBER, v).ok_or_else(|| Error::Value("list index out of range".into()))?;
+            format!("{vt} D-{n}")
+        }
+        None => title.to_string(),
+    };
+    let shift = if shift_minutes != 0.0 { Some(crate::pydt::minutes(shift_minutes)?) } else { None };
+    let rows = periods
+        .iter()
+        .map(|p| {
+            let text = if tribhagi {
+                PLANET_2[p.lord as usize].to_string() + &p.nak.map_or(String::new(), |n| format!(" ({})", nakshatra_abbr(n)))
+            } else {
+                label(lab, p)
+            };
+            let (start, end) = match shift {
+                Some(us) => (p.start.plus(us)?, p.end.plus(us)?),
+                None => (p.start, p.end),
+            };
+            Ok(json!({"label": text, "start": start.isoformat(), "end": end.isoformat(), "years": p.years}))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(json!({"title": format!("{title} Dasa"), "key": key, "path": path, "level": LEVELS[path.len()], "periods": rows,
+              "can_split": path.len() < LEVELS.len() - 1}))
+}

@@ -39,13 +39,14 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/strengths`, `POST /api/bars` (shadbala, bhava bala, vimsopaka, vaiseshikamsa, the yogas, Tajaka's balas) | 2026-12-02 |
 | `POST /api/aspect_table` | 2026-12-02 |
 | `POST /api/yogas`, `GET /api/yogas/list` (the Yogas tab: any division or group, house placements by bhava) | 2026-12-02 |
+| `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa is still the Python's) | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
 the Prashna sphutas, the chart they make (`ephemeris::build_chart`, the base of every other route), the day's
 weekday, hora and Kaala lords under each day definition, the panchanga, the divisional charts in every scheme, the
 sign-strength rules, the ashtakavarga, Shadbala and Bhava Bala, vimsopaka and vaiseshikamsa, the avasthas, the yoga
-engine, Tajaka's balas, the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
+engine, Tajaka's balas, the dasas and their year clocks, the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
 Python's datetime arithmetic where an answer carries a date (`pydt.rs`).
 
 The places come from `webos/databases/places.db` (GeoNames; built by `databases/build_places_db.py`, bundled in the
