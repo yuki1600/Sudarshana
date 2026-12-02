@@ -673,6 +673,35 @@ class TestDasaRoutes(unittest.TestCase):
             got, want = both("POST", "/api/dasa/best", {"birth": b, "settings": s})
             self.assertEqual(got, want, (b, s))
 
+    def test_the_dasa_commands(self):
+        # Locate an event, Entry chart, Dasa-Transit Correlation and Sum of longitudes, on random periods: the
+        # rasi-bhukta (a sign under a graha's label), saptarshi (nakshatra lords), karaka and kalachakra cases each time
+        import random
+        from server import dasas
+        rnd = random.Random(9)
+        keys = [d["key"] for d in dasas.listing()]
+        for b in TestEngine.births()[:4] + random_births(2, 13):
+            for key in rnd.sample(keys, 5) + ["rasi_bhukta_vimsottari_dasa", "saptarshi_nakshatra_dasa", "karaka_dasa", "kalachakra_dasa"]:
+                s = self.variant(rnd) if rnd.random() < .5 else {}
+                path = [rnd.randrange(-1, 10) for _ in range(rnd.randrange(0, 6))]
+                bodies = [("/api/dasa/sum_of_longitudes", {"path": path}), ("/api/dasa/entry_chart", {"path": path}),
+                          ("/api/dasa/transit_correlation", {"path": [rnd.randrange(0, 9) for _ in range(rnd.randrange(2, 4))]}),
+                          ("/api/dasa/locate", {"depth": rnd.randint(1, 6), "when": {
+                              "year": b["year"] + rnd.randrange(-5, 110), "month": rnd.randint(1, 12), "day": rnd.randint(1, 31),
+                              "hour_local": rnd.uniform(0, 23.99), "tz_east_hours": rnd.choice([0, 5.5, -7])}})]
+                for route, extra in bodies:
+                    body = {"birth": b, "settings": s, "key": key, **extra}
+                    got, want = both("POST", route, body)
+                    self.assertEqual(got, want, (route, body))
+        for route, bad in [("/api/dasa/locate", {"when": {"year": 0, "month": 1, "day": 1, "hour_local": 1, "tz_east_hours": 0}}),
+                           ("/api/dasa/locate", {"when": {"year": 2001, "month": 2, "day": 30, "hour_local": 1, "tz_east_hours": 0}}),
+                           ("/api/dasa/entry_chart", {"path": []}), ("/api/dasa/entry_chart", {"key": "x", "path": [1]}),
+                           ("/api/dasa/sum_of_longitudes", {"path": [99]}), ("/api/dasa/transit_correlation", {"path": [-1]})]:
+            self.assertEqual(*both("POST", route, {"birth": TestEngine.births()[0], **bad}))   # the same status and detail
+        for bad in ({"depth": 7, "when": {"year": 2001, "month": 2, "day": 3, "hour_local": 1, "tz_east_hours": 0}}, {}):
+            (es, _), (ps, _) = both("POST", "/api/dasa/locate", {"birth": TestEngine.births()[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_errors_and_what_is_left_to_the_python(self):
         b = TestEngine.births()[0]
         self.assertEqual(*both("POST", "/api/dasa", {"birth": b, "key": "nope"}))   # 404 "no such dasa: nope"

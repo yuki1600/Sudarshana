@@ -6,7 +6,9 @@ use serde_json::{json, Map, Value};
 
 use super::{body, ctx, found, Request};
 use crate::coerce;
-use crate::dasa::{catalogue, Clock, DasaChart};
+use crate::dasa::{catalogue, transit, Clock, DasaChart, SIGN_ABBR};
+use crate::ephemeris::{jd_to_calendar, julian_day_ut, Birth};
+use crate::pydt::DateTime;
 use crate::error::{Error, Result};
 use crate::jchart::JChart;
 use crate::strength::{self, Typed};
@@ -116,10 +118,9 @@ fn typed(s: &crate::settings::Settings, key: &str) -> Result<Option<Typed>> {
     typed_of(get("typed"))
 }
 
-/// POST /api/dasa: the periods at `path` (indices from the mahadasa down) of dasa `key`, dated by the user's dasa
-/// years and moved by `shift_minutes`.
-pub fn dasa(req: &Request) -> Result<Value> {
-    let b = body(req)?;
+/// A DasaReq's fields (server/app/dasa_routes.py): the dasa's key, the path to a period and the dates' shift, the
+/// body valid as pydantic checks it. A derived chart's dasa (`event`, `natal`) is left to the Python.
+fn dasa_req(b: &Value) -> Result<(String, Vec<i64>, f64)> {
     let key = match b.get("key") {
         None => "vimsottari_dasa",
         Some(v) => coerce::string(v).ok_or_else(|| Error::Invalid("key: a string".into()))?,
@@ -136,30 +137,176 @@ pub fn dasa(req: &Request) -> Result<Value> {
     if b.get("event").is_some_and(|v| !v.is_null()) || b.get("natal").is_some_and(|v| !v.is_null()) {
         return Err(Error::NotPorted("a derived chart's dasa (fitted to its event)"));
     }
-    // the body is valid (as pydantic checks it) before the key is looked up
     crate::birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?;
     crate::settings::Settings::from_request(b.get("settings"))?;
+    Ok((key.to_string(), path, shift_minutes))
+}
+
+/// One dasa of the request's chart, built.
+struct Built {
+    c: ctx::Ctx,
+    dc: DasaChart,
+    clock: Clock,
+    kw: Map<String, Value>,
+    mds: Vec<crate::dasa::Period>,
+    definition: i64,
+}
+
+/// service._on_dasa: dasa `key` of the body's chart built, and `f` run on it, with the dasa's typed strengths in
+/// force; an unknown key is a 404, a ValueError anywhere (the chart, the clock, a period) a 422.
+fn on_dasa<T>(b: &Value, key: &str, f: impl FnOnce(&Built) -> Result<T>) -> Result<T> {
     if !catalogue::exists(key) {
         return Err(Error::Http(404, format!("no such dasa: {key}")));
     }
-    // a ValueError anywhere (the chart, the clock, a period) is a 422, as _on_dasa catches it
-    let (lv, definition) = found((|| -> Result<(Value, i64)> {
-        let c = ctx::from_body(&b)?;
+    found((|| -> Result<T> {
+        let c = ctx::from_body(b)?;
         let dc = dasa_chart(&c)?;
         let definition = c.s.int("year_definition");
         let clock = Clock::of(&c.birth, &c.cfg, definition, c.s.float("year_length"))?;
         let kw: Map<String, Value> = catalogue::options(key, &c.s);
         let t = typed(&c.s, key)?;
-        let lv = strength::with_typed(t, || -> Result<Value> {
+        strength::with_typed(t, || {
             let mds = catalogue::build(key, &dc, &clock, &kw)?;
-            catalogue::level(key, &dc, &clock, &mds, &path, false, &kw, shift_minutes)
-        })?;
-        Ok((lv, definition))
-    })())?;
-    let mut out = match lv {
-        Value::Object(m) => m,
-        _ => unreachable!("a level is an object"),
+            f(&Built { c, dc, clock, kw, mds, definition })
+        })
+    })())
+}
+
+/// POST /api/dasa: the periods at `path` (indices from the mahadasa down) of dasa `key`, dated by the user's dasa
+/// years and moved by `shift_minutes`.
+pub fn dasa(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let (key, path, shift_minutes) = dasa_req(&b)?;
+    on_dasa(&b, &key, |d| {
+        let mut out = match catalogue::level(&key, &d.dc, &d.clock, &d.mds, &path, false, &d.kw, shift_minutes)? {
+            Value::Object(m) => m,
+            _ => unreachable!("a level is an object"),
+        };
+        out.insert("years".into(), json!(year_name(d.definition)));
+        Ok(Value::Object(out))
+    })
+}
+
+/// POST /api/dasa/sum_of_longitudes
+pub fn sum_of_longitudes(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let (key, path, _) = dasa_req(&b)?;
+    on_dasa(&b, &key, |d| Ok(json!({"text": catalogue::sum_longitudes(&key, &d.dc, &d.clock, &d.mds, &path, &d.kw)?})))
+}
+
+const LEVEL_ABBR: [&str; 6] = ["MD", "AD", "PD", "SD", "PAD", "DAD"];
+const ORDINAL: [&str; 12] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "11th", "12th"];
+/// modes.OTHER: the event kind of a chart that is neither a Tajaka nor a pravesha chart
+const OTHER: i64 = 5;
+
+/// modes._at: the birth at a local moment, the same place and zone.
+fn at(birth: &Birth, t: &DateTime) -> Birth {
+    Birth { year: t.year as i32, month: t.month as i32, day: t.day as i32,
+            hour_local: t.hour as f64 + t.minute as f64 / 60.0 + (t.second as f64 + t.microsecond as f64 / 1e6) / 3600.0, ..birth.clone() }
+}
+
+/// POST /api/dasa/entry_chart: the chart at the period's start, its dasas fitted into the period (modes.entry_chart).
+pub fn entry_chart(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let (key, path, _) = dasa_req(&b)?;
+    on_dasa(&b, &key, |d| {
+        let trail = catalogue::period_at(&key, &d.dc, &d.clock, &d.mds, &path, &d.kw)?;
+        let p = trail.last().expect("a path leads to a period");
+        let title = format!("Entry {} {}", catalogue::dasa_label(&key, p)?, LEVEL_ABBR[path.len() - 1]);
+        let span_days = p.end.minus(&p.start) as f64 / 1e6 / 86400.0;
+        Ok(json!({"title": title, "birth": crate::birth::to_json(&at(&d.c.birth, &p.start)), "start": p.start.isoformat(),
+                  "end": p.end.isoformat(), "event": {"kind": OTHER, "name": title, "span_days": span_days}}))
+    })
+}
+
+/// POST /api/dasa/transit_correlation: for the chosen period, when Jupiter, Saturn, Rahu and Ketu are in each house
+/// from its lord's sign; dates in the chart's zone (windows.dasa_transit).
+pub fn transit_correlation(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let (key, path, _) = dasa_req(&b)?;
+    on_dasa(&b, &key, |d| {
+        let trail = catalogue::period_at(&key, &d.dc, &d.clock, &d.mds, &path, &d.kw)?;
+        let period = trail.last().expect("a path leads to a period");
+        let r = catalogue::lord_sign(&key, &d.dc, period)?;
+        let birth = &d.c.birth;
+        let jd = |t: &DateTime| {
+            let h = t.hour as f64 + t.minute as f64 / 60.0 + (t.second as f64 + t.microsecond as f64 / 1e6) / 3600.0 - birth.tz_east_hours;
+            julian_day_ut(t.year as i32, t.month as i32, t.day as i32, h, birth.gregorian)
+        };
+        let day = |x: f64| {
+            let (y, m, dd, _) = jd_to_calendar(x + birth.tz_east_hours / 24.0, birth.gregorian);
+            format!("{y:04}-{m:02}-{dd:02}")
+        };
+        let found = transit::dasa_transit_correlation(birth, jd(&period.start), jd(&period.end), r, &d.c.cfg)?;
+        let title = format!("{} {}", catalogue::dasa_label(&key, period)?, LEVEL_ABBR[path.len() - 1]);
+        let sign = *crate::dasa::py_index(&SIGN_ABBR, r).ok_or_else(|| Error::Value("list index out of range".into()))?;
+        let rows: Vec<Value> = found
+            .iter()
+            .enumerate()
+            .map(|(h, spans)| {
+                let cells: Map<String, Value> = transit::BODIES
+                    .iter()
+                    .zip(spans)
+                    .map(|(n, sp)| (n.to_string(), json!(sp.iter().map(|&(a, b)| format!("From {} to {}", day(a), day(b))).collect::<Vec<_>>())))
+                    .collect();
+                json!({"house": format!("{} bhava from {sign}", ORDINAL[h]), "cells": cells})
+            })
+            .collect();
+        Ok(json!({"title": title, "rows": rows}))
+    })
+}
+
+/// POST /api/dasa/locate: Locate an event, the path of the periods running at `when` down to level `depth` and their
+/// labels; none outside the dasa (windows.locate).
+pub fn locate(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let (key, _, _) = dasa_req(&b)?;
+    let depth = match b.get("depth") {
+        None => 2,
+        Some(v) => coerce::int(v).filter(|d| (1..=6).contains(d)).ok_or_else(|| Error::Invalid("depth: 1 to 6".into()))?,
     };
-    out.insert("years".into(), json!(year_name(definition)));
-    Ok(Value::Object(out))
+    let birth = crate::birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?.birth;
+    let w = b.get("when").and_then(Value::as_object).ok_or_else(|| Error::Invalid("when: a moment".into()))?;
+    let num = |k: &str, int: bool| -> Result<f64> {
+        let v = w.get(k).ok_or_else(|| Error::Invalid(format!("when.{k}: required")))?;
+        if int { coerce::int(v).map(|x| x as f64) } else { coerce::float(v) }.ok_or_else(|| Error::Invalid(format!("when.{k}: a number")))
+    };
+    let (year, month, day) = (num("year", true)?, num("month", true)?, num("day", true)?);
+    let (hour, tz) = (num("hour_local", false)?, num("tz_east_hours", false)?);
+    if !(1.0..=12.0).contains(&month) || !(1.0..=31.0).contains(&day) || !(0.0..24.0).contains(&hour) || !(-14.0..=14.0).contains(&tz) {
+        return Err(Error::Invalid("when: out of range".into()));
+    }
+    if year.abs() > i32::MAX as f64 {
+        return Err(Error::NotPorted("a year past 32 bits"));
+    }
+    // MomentIn.on: a date the calendar does not have is rejected
+    if birth.gregorian {
+        if !(1.0..=9999.0).contains(&year) {
+            return Err(Error::Http(422, format!("not a date: year {year} is out of range")));
+        }
+        if day as i64 > crate::pydt::days_in_month(year as i64, month as i64) {
+            return Err(Error::Http(422, "not a date: day is out of range for month".into()));
+        }
+    }
+    let moment = Birth { year: year as i32, month: month as i32, day: day as i32, hour_local: hour, tz_east_hours: tz, ..birth.clone() };
+    // the event's moment, on the clock of the dasa's dates
+    let (y, m, dd, h) = jd_to_calendar(moment.jd_ut() + birth.tz_east_hours / 24.0, birth.gregorian);
+    let when = crate::pydt::when(i64::from(y), i64::from(m), i64::from(dd), h).map_err(|e| match e {
+        Error::Value(m) => Error::Internal(m),
+        e => e,
+    })?;
+    on_dasa(&b, &key, |d| {
+        let (mut path, mut labels) = (Vec::new(), Vec::new());
+        for _ in 0..depth {
+            let level = match catalogue::level_periods(&key, &d.dc, &d.clock, &d.mds, &path, false, &d.kw) {
+                Ok((_, rows)) => rows,
+                Err(Error::Value(_)) => break, // no level this deep here: some of rasi-bhukta's antardasas
+                Err(e) => return Err(e),
+            };
+            let Some(i) = level.iter().position(|(_, p)| p.start <= when && when <= p.end) else { break };
+            path.push(i as i64);
+            labels.push(level[i].0.clone());
+        }
+        Ok(json!({"path": path, "labels": labels}))
+    })
 }

@@ -8,6 +8,7 @@ mod graha;
 mod kalachakra;
 mod nakshatra;
 mod rasi;
+pub mod transit;
 
 use serde_json::Value;
 

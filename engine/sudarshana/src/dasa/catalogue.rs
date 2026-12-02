@@ -294,10 +294,10 @@ fn label(l: Label, p: &Period) -> String {
     }
 }
 
-/// dasas.level: the periods at `path` (indices from the mahadasa down), as a click on a period divides it; the
-/// dates moved by `shift_minutes` (Shift dasa dates).
-pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], tajaka: bool, kw: &Map<String, Value>,
-             shift_minutes: f64) -> Result<Value> {
+/// dasas.level without its answer's shape: the title and the periods at `path` (indices from the mahadasa down) with
+/// their labels, as a click on a period divides it.
+pub fn level_periods(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], tajaka: bool, kw: &Map<String, Value>)
+                     -> Result<(String, Vec<(String, Period)>)> {
     let (_, title, _, lab, varga_title) = entry(key).ok_or_else(|| Error::Http(404, format!("no such dasa: {key}")))?;
     if path.len() >= LEVELS.len() {
         return Err(Error::Value("no level below the deha-antardasas".into()));
@@ -308,6 +308,8 @@ pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i
         let r = rule(key, dc, kw)?;
         sub_periods(mds, clock, path, r.as_ref())?.map_err(|e| Error::Value(format!("no such period: {e}")))?
     };
+    // the periods below the sign-bhukta mahadasas are labelled as signs, not planets; in a Tajaka chart the mahadasas
+    // too: the sign whose index is the lord's point number
     let lab = if key == "rasi_bhukta_vimsottari_dasa" && (!path.is_empty() || tajaka) { Label::Sign } else { *lab };
     let tribhagi = key == "vimsottari_dasa" && flag(kw, "tribhagi", false);
     let title = match varga_title {
@@ -318,15 +320,29 @@ pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i
         }
         None => title.to_string(),
     };
-    let shift = if shift_minutes != 0.0 { Some(crate::pydt::minutes(shift_minutes)?) } else { None };
     let rows = periods
-        .iter()
+        .into_iter()
         .map(|p| {
+            // Tribhagi: each mahadasa is a third of a cycle, "Sa (Push)", and below it "Sa"
             let text = if tribhagi {
                 PLANET_2[p.lord as usize].to_string() + &p.nak.map_or(String::new(), |n| format!(" ({})", nakshatra_abbr(n)))
             } else {
-                label(lab, p)
+                label(lab, &p)
             };
+            (text, p)
+        })
+        .collect();
+    Ok((format!("{title} Dasa"), rows))
+}
+
+/// dasas.level: the periods at `path`, the dates moved by `shift_minutes` (Shift dasa dates).
+pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], tajaka: bool, kw: &Map<String, Value>,
+             shift_minutes: f64) -> Result<Value> {
+    let (title, rows) = level_periods(key, dc, clock, mds, path, tajaka, kw)?;
+    let shift = if shift_minutes != 0.0 { Some(crate::pydt::minutes(shift_minutes)?) } else { None };
+    let rows = rows
+        .iter()
+        .map(|(text, p)| {
             let (start, end) = match shift {
                 Some(us) => (p.start.plus(us)?, p.end.plus(us)?),
                 None => (p.start, p.end),
@@ -334,6 +350,77 @@ pub fn level(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i
             Ok(json!({"label": text, "start": start.isoformat(), "end": end.isoformat(), "years": p.years}))
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok(json!({"title": format!("{title} Dasa"), "key": key, "path": path, "level": LEVELS[path.len()], "periods": rows,
+    Ok(json!({"title": title, "key": key, "path": path, "level": LEVELS[path.len()], "periods": rows,
               "can_split": path.len() < LEVELS.len() - 1}))
+}
+
+/// The dasa commands that answer with a period (server/windows.py `period_at`): the period `path` leads to, and the
+/// periods above it. A lord with no table of its own is Python's KeyError, which the routes answer as an unknown dasa.
+pub fn period_at(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], kw: &Map<String, Value>) -> Result<Vec<Period>> {
+    if path.is_empty() {
+        return Err(Error::Value("choose a period first".into()));
+    }
+    let r = rule(key, dc, kw)?;
+    let mut trail = Vec::with_capacity(path.len());
+    for k in 0..path.len() {
+        let level = if k == 0 {
+            mds.to_vec()
+        } else {
+            sub_periods(mds, clock, &path[..k], r.as_ref())?.map_err(|_| Error::Http(404, format!("no such dasa: {key}")))?
+        };
+        if !(0..level.len() as i64).contains(&path[k]) {
+            return Err(Error::Value("no such period".into()));
+        }
+        trail.push(level[path[k] as usize].clone());
+    }
+    Ok(trail)
+}
+
+/// Whether the dasa's periods are grahas (dasas._planet): Vimsottari, Ashtottari, Yogini ...
+pub fn of_grahas(key: &str) -> bool {
+    entry(key).is_some_and(|e| e.3 == Label::Planet)
+}
+
+/// The dasa's own label of a period (d.label, which the commands use at every level): Python's IndexError where a
+/// lord is past its table (a sign under a graha's label: Rasi bhukta Vimsottari's antardasas).
+pub fn dasa_label(key: &str, p: &Period) -> Result<String> {
+    let lab = entry(key).ok_or_else(|| Error::Http(404, format!("no such dasa: {key}")))?.3;
+    let past = |n: usize| !(0..n as i64).contains(&p.lord);
+    let past_end = match lab {
+        Label::Planet | Label::Karaka => past(PLANET_ABBR.len()),
+        Label::Sign | Label::Sudarsana => past(SIGN_ABBR.len()),
+        Label::Saptarshi => past(27),
+        Label::Kalachakra => false,
+    };
+    if past_end {
+        return Err(Error::Value("list index out of range".into()));
+    }
+    Ok(label(lab, p))
+}
+
+/// The sign a period's transits are counted from (windows._lord_sign): a graha's sign in the rasi chart, else the
+/// period's own sign.
+pub fn lord_sign(key: &str, dc: &DasaChart, p: &Period) -> Result<i64> {
+    if of_grahas(key) || key == "karaka_dasa" {
+        return dc.jc.signs[0].get(p.lord as usize).copied().filter(|_| p.lord >= 0).ok_or_else(|| Error::Value("list index out of range".into()));
+    }
+    Ok(p.sign.unwrap_or(p.lord))
+}
+
+/// "Sum of longitudes of planets upto this level" (windows.sum_longitudes): Sun .. Saturn add their longitude, Rahu
+/// and Ketu 360 minus it (dasa_systems.sum_of_longitudes).
+pub fn sum_longitudes(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], path: &[i64], kw: &Map<String, Value>) -> Result<String> {
+    if !of_grahas(key) {
+        return Ok("Available only in dasas of grahas, such as Vimsottari dasa, Ashtottari dasa, Yogini dasa etc.".into());
+    }
+    let mut total = 0.0;
+    for p in period_at(key, dc, clock, mds, path, kw)? {
+        let l = *super::py_index(&dc.jc.lons, p.lord).ok_or_else(|| Error::Value("list index out of range".into()))?;
+        total += if p.lord < 8 { l } else { 360.0 - l };
+    }
+    let x = crate::py::rem(crate::py::rem(total, 360.0), 360.0);
+    let secs = crate::py::round(crate::py::rem(x, 30.0) * 3600.0, 2);
+    Ok(format!("Sum of longitudes of grahas upto selected level is {:2} {} {:02}' {:05.2}\".", crate::py::floordiv(secs, 3600.0) as i64,
+               SIGN_ABBR[crate::py::floordiv(x, 30.0) as usize], crate::py::floordiv(crate::py::rem(secs, 3600.0), 60.0) as i64,
+               crate::py::rem(secs, 60.0)))
 }
