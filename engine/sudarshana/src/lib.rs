@@ -11,6 +11,7 @@ pub mod coerce;
 pub mod deltat;
 pub mod ephemeris;
 pub mod error;
+pub mod houses;
 pub mod jhd;
 pub mod lagnas;
 pub mod natal;

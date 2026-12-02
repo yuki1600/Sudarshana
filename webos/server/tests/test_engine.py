@@ -205,6 +205,39 @@ class TestEngine(unittest.TestCase):
                     self.assertEqual(json.loads(engine.ENGINE.day_lords(bj, cj, sep, wd, md)), E.day_lords(birth, cfg, sep, wd, md), (name, hour, var))
                 self.assertEqual(json.loads(engine.ENGINE.panchanga(bj, cj)), E.panchanga(birth, E.build_chart(birth, cfg), cfg), (name, hour, var))
 
+    def test_panels_are_the_pythons(self):
+        # /api/panel: every view, every division, bhava charts from several references and house types, custom and sub
+        # vargas, the arudha options, and a transit's bhava chart placed in the natal houses
+        from core_logic import varga_charts as V
+        names = json.loads(engine.ENGINE.handle("GET", "/api/samples", "", b"")[1])
+        births = []
+        for name in names:
+            jhd = json.loads(engine.ENGINE.handle("GET", "/api/samples/" + name, "", b"")[1])["content"]
+            births.append(json.loads(engine.ENGINE.handle("POST", "/api/jhd/parse", "", json.dumps({"content": jhd}).encode())[1])["birth"])
+        views = ["standard", "with_graha_arudhas", "upagraha", "graha_arudha", "dual_graha_arudha", "chandra_arudha", "surya_arudha",
+                 "varnada", "chara_karaka", "special_lagna"]
+        specs = [{"kind": "varga", "d": d} for d in V.DIVISIONS] + [{"kind": "bhava", "d": d} for d in (1, 9, 10)] + [
+            {"kind": "custom", "d": 13, "cyclic": c, "from_sign": f, "reverse_even": r, "start": st} for c, f, r, st in ((False, True, True, 6), (True, False, False, 0))] + [
+            {"kind": "sub", "m": 9, "n": 3}, {"kind": "sub", "m": 12, "n": 1}]
+        variants = [{}, {"bhava_ref": 0, "house_type": 3}, {"bhava_ref": 0, "house_type": 4, "house_cusp_in_middle": False}, {"bhava_ref": 8, "bhava_nodes_reversed": True},
+                    {"bhava_ref": 2, "house_type_graha": 2}, {"arudha_longitude": True, "arudha_base": 10}, {"arudha_longitude": True, "arudha_div_longs": True, "arudha_base": 8},
+                    {"chara_karakas": 3, "arudha_exceptions_graha": False, "arudha_nodes": False}, {"chara_karakas": 2}, {"d9": 1, "d2": 0, "d10": 4}]
+        for i, b in enumerate(births):
+            for j, settings in enumerate(variants):
+                for k, spec in enumerate(specs):
+                    if (i + j + k) % 3:
+                        continue   # a third of the grid, each view and division still met many times
+                    view = views[(i + j + k) % len(views)]
+                    optional = [None, {"outer": True}, {"nodes": False, "arudhas": False, "md": False}][(i + k) % 3]
+                    req = {"birth": b, "spec": spec, "view": view, "optional": optional, "settings": settings}
+                    if spec["kind"] == "bhava" and k % 2:
+                        req["natal"] = births[(i + 1) % len(births)]
+                    got, want = both("POST", "/api/panel", req)
+                    self.assertEqual(got, want, (i, settings, spec, view, optional))
+        for bad in ({"kind": "varga", "d": 13}, {"kind": "sub", "m": 9, "n": 13}, {"kind": "custom", "d": 4000}):
+            got, want = both("POST", "/api/panel", {"birth": births[0], "spec": bad})
+            self.assertEqual((got[0], want[0]), (422, 422), bad)
+
     def test_surya_siddhanta_is_left_to_the_python(self):
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
         with self.assertRaisesRegex(ValueError, "not in the engine yet"):

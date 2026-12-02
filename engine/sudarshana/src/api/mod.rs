@@ -12,7 +12,9 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 
 mod chart;
+pub mod ctx;
 mod files;
+pub mod panel;
 mod sky;
 
 pub use files::sample_charts;
@@ -52,6 +54,7 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/samples", handler: files::samples },
     Route { method: "GET", path: "/api/samples/{}", handler: files::sample },
     Route { method: "POST", path: "/api/chart", handler: chart::chart },
+    Route { method: "POST", path: "/api/panel", handler: panel::panel },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
