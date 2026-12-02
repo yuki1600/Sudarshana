@@ -189,6 +189,22 @@ class TestEngine(unittest.TestCase):
         # a mode's moved bodies are still the Python's
         self.assertIsNone(engine.ENGINE.handle("POST", "/api/chart", "", json.dumps({"birth": {**b, "adjust": {"arc": 1.0}}}).encode()))
 
+    def test_day_lords_and_panchanga_are_the_pythons(self):
+        # every sample chart, before and after sunrise and noon, under each day definition and Kaala division
+        names = json.loads(engine.ENGINE.handle("GET", "/api/samples", "", b"")[1])
+        for name, hour in itertools.product(names, (None, 3.25, 11.9, 23.75)):
+            jhd = json.loads(engine.ENGINE.handle("GET", "/api/samples/" + name, "", b"")[1])["content"]
+            b = json.loads(engine.ENGINE.handle("POST", "/api/jhd/parse", "", json.dumps({"content": jhd}).encode())[1])["birth"]
+            if hour is not None:
+                b["hour_local"] = hour
+            birth = E.BirthData(**b)
+            for var in ({}, {"swisseph_202": True, "ayanamsa": "PUSHYA_PAKSHA", "nodes": "true"}, {"sunrise_definition": 2}):
+                cfg = dataclasses.replace(E.EphemerisConfig(), **var)
+                cj, bj = json.dumps(dataclasses.asdict(cfg)), json.dumps(dataclasses.asdict(birth))
+                for sep, wd, md in itertools.product((True, False), (0, 1), (1, 2)):
+                    self.assertEqual(json.loads(engine.ENGINE.day_lords(bj, cj, sep, wd, md)), E.day_lords(birth, cfg, sep, wd, md), (name, hour, var))
+                self.assertEqual(json.loads(engine.ENGINE.panchanga(bj, cj)), E.panchanga(birth, E.build_chart(birth, cfg), cfg), (name, hour, var))
+
     def test_surya_siddhanta_is_left_to_the_python(self):
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
         with self.assertRaisesRegex(ValueError, "not in the engine yet"):

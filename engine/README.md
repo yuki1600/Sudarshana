@@ -34,7 +34,8 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
-the Prashna sphutas, and the chart they make (`ephemeris::build_chart`), the base of every other route.
+the Prashna sphutas, the chart they make (`ephemeris::build_chart`, the base of every other route), the day's
+weekday, hora and Kaala lords under each day definition, and the panchanga.
 
 Every other route is still the web server's Python (`webos/server/app`). A request the engine can't answer yet (a
 setting whose calculation isn't ported, such as the Surya Siddhanta model) comes back `None` from `handle`, and the

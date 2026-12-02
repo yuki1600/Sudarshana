@@ -191,7 +191,7 @@ identical to the Python, not merely close. Not yet: the Surya Siddhanta model (t
 
 | Order | Subsystem | Python lines (approx.) | Why this order |
 |---|---|---|---|
-| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done but for** the day lords and panchanga (day.py), the dasa year clocks, eclipses and the Surya Siddhanta model |
+| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords and the panchanga) **but for** the dasa year clocks, eclipses and the Surya Siddhanta model |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates |
@@ -210,7 +210,8 @@ the desktop app needs them; they protect nothing, but an offline app can't do wi
 - Hardening (§6): the release profile, the page's isolation and the CSP are in place; data-file encryption to do.
 - ~~Signed and notarized installers from CI~~: `.github/workflows/desktop.yml` builds the universal Mac app and Windows
   x64 and ARM64 on every push to `dev` and `main`, signs when the secrets are set, and attaches them to a draft
-  release for a `v*` tag.
+  release for a `v*` tag. First run 2026-12-02: all three built (macOS 10 min, Windows 6-8 min); the installers are
+  109 MB (.dmg) and 95 MB (.exe), most of it the Swiss Ephemeris' files. Unsigned until the secrets are set.
 - The Tauri updater, with signed updates.
 
 **Phase 4 (optional): one language on the server**

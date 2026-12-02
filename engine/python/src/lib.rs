@@ -192,6 +192,29 @@ fn day_night_span(py: Python<'_>, birth: &str, cfg: &str, lmt_6am: bool) -> PyRe
               "vedic_sunrise_hours": d.vedic_sunrise_hours}).to_string())
 }
 
+/// core_logic.ephemeris.day_lords(birth, cfg, ...), answered by the engine (JSON).
+#[pyfunction]
+#[pyo3(signature = (birth, cfg, kaala_day_night_separate=true, weekday_definition=0, mahakala_definition=1))]
+fn day_lords(py: Python<'_>, birth: &str, cfg: &str, kaala_day_night_separate: bool, weekday_definition: i64, mahakala_definition: i64)
+             -> PyResult<String> {
+    let (b, cfg) = (birth_arg(birth)?, config_of(&parse(cfg)?));
+    let d = py.detach(|| eph::day_lords(&mut swisseph::lock(), &b, &cfg, kaala_day_night_separate, weekday_definition, mahakala_definition))
+        .map_err(engine_err)?;
+    Ok(d.to_string())
+}
+
+/// core_logic.ephemeris.panchanga(birth, build_chart(birth, cfg), cfg), answered by the engine (JSON).
+#[pyfunction]
+fn panchanga(py: Python<'_>, birth: &str, cfg: &str) -> PyResult<String> {
+    let (b, cfg) = (birth_arg(birth)?, config_of(&parse(cfg)?));
+    let p = py.detach(|| {
+        let mut s = swisseph::lock();
+        let c = eph::build_chart(&mut s, &b, &cfg, "PORPHYRY", false)?;
+        eph::panchanga(&mut s, &b, c.lon("Sun"), c.lon("Moon"), sudarshana::lagnas::sign_of(c.lagna_lon), &cfg)
+    }).map_err(engine_err)?;
+    Ok(p.to_string())
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // jpl_kernel: Settings > Ephemeris "XALEN" (core_logic/ephemeris/jpl.py)
 // ---------------------------------------------------------------------------------------------------------------------
@@ -310,6 +333,8 @@ fn sudarshana_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(house_cusps, m)?)?;
     m.add_function(wrap_pyfunction!(sunrise_sunset, m)?)?;
     m.add_function(wrap_pyfunction!(day_night_span, m)?)?;
+    m.add_function(wrap_pyfunction!(day_lords, m)?)?;
+    m.add_function(wrap_pyfunction!(panchanga, m)?)?;
 
     let k = submodule(py, m, "jpl_kernel")?;
     k.add_function(wrap_pyfunction!(kernel_load, &k)?)?;
