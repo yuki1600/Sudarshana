@@ -454,6 +454,20 @@ pub fn planet_positions(jd_ut: f64, cfg: &Config, birth: Option<&Birth>, include
 
 /// [`planet_positions`] for a caller already holding the library.
 pub fn planet_positions_with(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, include_outer: bool) -> Result<Positions> {
+    let mut names: Vec<&'static str> = CLASSICAL_PLANETS.to_vec();
+    if include_outer {
+        names.extend(OUTER_PLANETS);
+    }
+    positions_of(s, jd_ut, cfg, birth, &names, true)
+}
+
+/// Some of [`planet_positions`]' bodies, each exactly as it computes them (every body is computed on its own): the
+/// clocks that search the Sun's or the Moon's longitude need no others.
+pub fn body_positions(s: &mut Swe, jd_ut: f64, cfg: &Config, names: &[&'static str]) -> Result<Positions> {
+    positions_of(s, jd_ut, cfg, None, names, false)
+}
+
+fn positions_of(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, names: &[&'static str], nodes: bool) -> Result<Positions> {
     if cfg.siddhanta == 1 {
         return Err(Error::NotPorted("the Sri Surya Siddhanta model"));
     }
@@ -488,17 +502,13 @@ pub fn planet_positions_with(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Optio
         Place { lon, lat, speed, retrograde: speed < 0.0, sign_index: py::index(lon, 30.0), deg_in_sign: py::rem(lon, 30.0), dist,
                 lat_speed, dist_speed }
     };
-    let mut names: Vec<&'static str> = CLASSICAL_PLANETS.to_vec();
-    if include_outer {
-        names.extend(OUTER_PLANETS);
-    }
     let node_id = if cfg.nodes == Nodes::Mean { swe::MEAN_NODE } else { swe::TRUE_NODE };
     let (mut raw, mut xx) = with_delta_t(s, jd_ut, cfg, |s| {
         let mut raw = Vec::with_capacity(names.len());
-        for n in &names {
+        for n in names {
             raw.push(calc(s, cfg, jd_ut, planet_id(n), flags, topo)?);
         }
-        Ok((raw, calc(s, cfg, jd_ut, node_id, flags, topo)?))
+        Ok((raw, if nodes { calc(s, cfg, jd_ut, node_id, flags, topo)? } else { [0.0; 6] }))
     })?;
     if cfg.apparent_refraction && !cfg.true_positions && !star_plane {
         let b = birth.ok_or_else(|| Error::Value("ApparentRefraction needs the birth place".into()))?;
@@ -511,7 +521,9 @@ pub fn planet_positions_with(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Optio
         xx = refr(xx);
     }
     let mut out: Positions = names.iter().zip(&raw).map(|(n, r)| (*n, pack(r[0], r[1], r[3], r[2], r[4], r[5]))).collect();
-    out.push(("Rahu", pack(xx[0], xx[1], xx[3], xx[2], xx[4], xx[5])));
-    out.push(("Ketu", pack(xx[0] + 180.0, -xx[1], xx[3], xx[2], -xx[4], xx[5])));
+    if nodes {
+        out.push(("Rahu", pack(xx[0], xx[1], xx[3], xx[2], xx[4], xx[5])));
+        out.push(("Ketu", pack(xx[0] + 180.0, -xx[1], xx[3], xx[2], -xx[4], xx[5])));
+    }
     Ok(out)
 }

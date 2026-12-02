@@ -281,3 +281,37 @@ pub fn bars(req: &Request) -> Result<Value> {
     };
     Ok(Value::Array(out))
 }
+
+/// POST /api/yogas: the yogas of a division, a group or all; `bhava` (the D-1 only): house placements and house lords
+/// by the lagna's houses in the chosen house system.
+pub fn yogas(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let group = match b.get("group") {
+        None => 0,
+        Some(v) => coerce::int(v).filter(|g| (0..=10).contains(g)).ok_or_else(|| Error::Invalid("group: 0 to 10".into()))?,
+    };
+    let d = match b.get("division") {
+        None => 1,
+        Some(v) => coerce::int(v).filter(|d| V::DIVISIONS.contains(d)).ok_or_else(|| Error::Invalid("division: one of the divisions".into()))?,
+    };
+    let bhava = match b.get("bhava") {
+        None => false,
+        Some(v) => coerce::boolean(v).ok_or_else(|| Error::Invalid("bhava: true or false".into()))?,
+    };
+    let c = ctx::from_body(&b)?;
+    let bh = if bhava && d == 1 { Some(panel::bhavas(&c, 0)?) } else { None };
+    Ok(Value::Array(yogas_of(&c, group, d, bh.as_deref(), c.s.bool("house_cusp_in_middle"))))
+}
+
+/// GET /api/yogas/list: "Just show a list of supported yogas".
+pub fn yoga_list(_req: &Request) -> Result<Value> {
+    use crate::yoga_tables::{basis_name, BASIS, CATALOGUE, GROUPS};
+    let mut out = Vec::new();
+    for (g, cat) in CATALOGUE.iter().enumerate() {
+        for (i, (n, d, r)) in cat.iter().enumerate() {
+            out.push(json!({"index": i + 1, "type": GROUPS[g + 1], "name": n, "definition": d, "result": r,
+                            "basis": basis_name(BASIS[g].as_bytes()[i] as char)}));
+        }
+    }
+    Ok(Value::Array(out))
+}

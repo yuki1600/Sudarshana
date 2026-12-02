@@ -32,7 +32,7 @@ pub mod time;
 pub mod vargas;
 mod vargas_tables;
 pub mod yoga;
-mod yoga_tables;
+pub mod yoga_tables;
 pub mod zones;
 
 pub use error::{Error, Result};

@@ -38,6 +38,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/timezone`, `POST /api/step` (moving a chart's clock) | 2026-12-02 |
 | `POST /api/strengths`, `POST /api/bars` (shadbala, bhava bala, vimsopaka, vaiseshikamsa, the yogas, Tajaka's balas) | 2026-12-02 |
 | `POST /api/aspect_table` | 2026-12-02 |
+| `POST /api/yogas`, `GET /api/yogas/list` (the Yogas tab: any division or group, house placements by bhava) | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,

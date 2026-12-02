@@ -106,7 +106,7 @@ pub fn typed_start() -> Option<i64> {
 }
 
 /// The Aquarius / Scorpio co-lords: Saturn / Rahu own Aquarius, Mars / Ketu Scorpio.
-fn pair_sign(p: usize) -> i64 {
+pub fn pair_sign(p: usize) -> i64 {
     match p {
         7 | 8 => 10,
         _ => 7,
@@ -203,7 +203,7 @@ fn deg(p: usize, rasi_lons: &[f64]) -> f64 {
 }
 
 /// The dasa years of a sign (PVR 18, Narayana dasa), for the co-lord step of `stronger_co_lord_dasa`.
-fn sign_count(lord_sign: i64, own: i64, p: usize) -> i64 {
+pub fn sign_count(lord_sign: i64, own: i64, p: usize) -> i64 {
     let mut n = (if own.div_euclid(3) % 2 == 0 { lord_sign - own } else { own - lord_sign }).rem_euclid(12);
     if n == 0 {
         n = 12;

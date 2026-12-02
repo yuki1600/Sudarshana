@@ -563,6 +563,23 @@ class TestStrengthRoutes(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/aspect_table", {"birth": births[0], **bad})
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_yogas(self):
+        from core_logic import varga_charts as V
+        got, want = both("GET", "/api/yogas/list")
+        self.assertEqual(got, want)
+        births = TestEngine.births() + random_births(20, 31)
+        for i, b in enumerate(births):
+            for j, s in enumerate(self.VARIANTS):
+                if (i + j) % 3:
+                    continue
+                d = 1 if (i + j) % 2 else V.DIVISIONS[(i * 3 + j) % 23]
+                body = {"birth": b, "settings": s, "group": (i + j) % 11, "division": d, "bhava": (i + j) % 4 < 2}
+                got, want = both("POST", "/api/yogas", body)
+                self.assertEqual(got, want, body)
+        for bad in ({"group": 11}, {"division": 13}, {"bhava": "maybe"}):
+            (es, _), (ps, _) = both("POST", "/api/yogas", {"birth": births[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_bars(self):
         from core_logic import varga_charts as V
         kinds = ["graha", "bhava", "breakup", "vimsopaka", "vaiseshikamsa", "rashmis"]
