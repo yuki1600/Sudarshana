@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::{body, found, query, Request};
+use super::{body, query, Request};
 use crate::ephemeris::{jd_to_calendar, julian_day_ut, Birth};
 use crate::error::{Error, Result};
 use crate::{birth, coerce, places, pydt, settings::Settings};
@@ -74,7 +74,7 @@ pub fn timezone(req: &Request) -> Result<Value> {
         return Err(Error::Invalid("zone: -14 to 14".into()));
     }
     let jd = birth.jd_ut();
-    found(moved(&local(&Birth { tz_east_hours: zone, ..birth }, jd)))
+    super::modes::found_or_overflow(moved(&local(&Birth { tz_east_hours: zone, ..birth }, jd)))
 }
 
 /// modes.add_months: the same day and time so many calendar months on (the day cut to the month's end).
@@ -103,5 +103,5 @@ pub fn step(req: &Request) -> Result<Value> {
         Some(v) => coerce::int(v).ok_or_else(|| Error::Invalid("months: a whole number".into()))?,
     };
     let next = if months != 0 { add_months(&birth, months)? } else { local(&birth, birth.jd_ut() + seconds / 86_400.0) };
-    found(moved(&next))
+    super::modes::found_or_overflow(moved(&next))
 }

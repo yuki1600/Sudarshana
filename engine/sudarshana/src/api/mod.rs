@@ -18,6 +18,7 @@ mod dasa;
 pub mod ctx;
 mod files;
 pub mod keyinfo;
+mod modes;
 pub mod panel;
 mod places;
 mod sky;
@@ -81,6 +82,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/dasa/entry_chart", handler: dasa::entry_chart },
     Route { method: "POST", path: "/api/dasa/transit_correlation", handler: dasa::transit_correlation },
     Route { method: "POST", path: "/api/dasa/sum_of_longitudes", handler: dasa::sum_of_longitudes },
+    Route { method: "POST", path: "/api/modes/progression", handler: modes::progression },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {

@@ -8,7 +8,7 @@ use super::{body, ctx, found, Request};
 use crate::coerce;
 use crate::dasa::events::{self, Event};
 use crate::dasa::{catalogue, transit, Clock, DasaChart, SIGN_ABBR};
-use crate::ephemeris::{jd_to_calendar, julian_day_ut, Birth};
+use crate::ephemeris::{jd_to_calendar, julian_day_ut};
 use crate::pydt::DateTime;
 use crate::error::{Error, Result};
 use crate::jchart::JChart;
@@ -250,12 +250,6 @@ const ORDINAL: [&str; 12] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8
 /// modes.OTHER: the event kind of a chart that is neither a Tajaka nor a pravesha chart
 const OTHER: i64 = 5;
 
-/// modes._at: the birth at a local moment, the same place and zone.
-fn at(birth: &Birth, t: &DateTime) -> Birth {
-    Birth { year: t.year as i32, month: t.month as i32, day: t.day as i32,
-            hour_local: t.hour as f64 + t.minute as f64 / 60.0 + (t.second as f64 + t.microsecond as f64 / 1e6) / 3600.0, ..birth.clone() }
-}
-
 /// POST /api/dasa/entry_chart: the chart at the period's start, its dasas fitted into the period (modes.entry_chart).
 pub fn entry_chart(req: &Request) -> Result<Value> {
     let b = body(req)?;
@@ -265,7 +259,7 @@ pub fn entry_chart(req: &Request) -> Result<Value> {
         let p = trail.last().expect("a path leads to a period");
         let title = format!("Entry {} {}", catalogue::dasa_label(&key, p)?, LEVEL_ABBR[path.len() - 1]);
         let span_days = p.end.minus(&p.start) as f64 / 1e6 / 86400.0;
-        Ok(json!({"title": title, "birth": crate::birth::to_json(&at(&d.c.birth, &p.start)), "start": p.start.isoformat(),
+        Ok(json!({"title": title, "birth": crate::birth::to_json(&super::modes::at(&d.c.birth, &p.start)), "start": p.start.isoformat(),
                   "end": p.end.isoformat(), "event": {"kind": OTHER, "name": title, "span_days": span_days}}))
     })
 }
@@ -317,29 +311,7 @@ pub fn locate(req: &Request) -> Result<Value> {
         Some(v) => coerce::int(v).filter(|d| (1..=6).contains(d)).ok_or_else(|| Error::Invalid("depth: 1 to 6".into()))?,
     };
     let birth = crate::birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?.birth;
-    let w = b.get("when").and_then(Value::as_object).ok_or_else(|| Error::Invalid("when: a moment".into()))?;
-    let num = |k: &str, int: bool| -> Result<f64> {
-        let v = w.get(k).ok_or_else(|| Error::Invalid(format!("when.{k}: required")))?;
-        if int { coerce::int(v).map(|x| x as f64) } else { coerce::float(v) }.ok_or_else(|| Error::Invalid(format!("when.{k}: a number")))
-    };
-    let (year, month, day) = (num("year", true)?, num("month", true)?, num("day", true)?);
-    let (hour, tz) = (num("hour_local", false)?, num("tz_east_hours", false)?);
-    if !(1.0..=12.0).contains(&month) || !(1.0..=31.0).contains(&day) || !(0.0..24.0).contains(&hour) || !(-14.0..=14.0).contains(&tz) {
-        return Err(Error::Invalid("when: out of range".into()));
-    }
-    if year.abs() > i32::MAX as f64 {
-        return Err(Error::NotPorted("a year past 32 bits"));
-    }
-    // MomentIn.on: a date the calendar does not have is rejected
-    if birth.gregorian {
-        if !(1.0..=9999.0).contains(&year) {
-            return Err(Error::Http(422, format!("not a date: year {year} is out of range")));
-        }
-        if day as i64 > crate::pydt::days_in_month(year as i64, month as i64) {
-            return Err(Error::Http(422, "not a date: day is out of range for month".into()));
-        }
-    }
-    let moment = Birth { year: year as i32, month: month as i32, day: day as i32, hour_local: hour, tz_east_hours: tz, ..birth.clone() };
+    let moment = super::modes::moment_on(&b, &birth)?;
     // the event's moment, on the clock of the dasa's dates
     let (y, m, dd, h) = jd_to_calendar(moment.jd_ut() + birth.tz_east_hours / 24.0, birth.gregorian);
     let when = crate::pydt::when(i64::from(y), i64::from(m), i64::from(dd), h).map_err(|e| match e {

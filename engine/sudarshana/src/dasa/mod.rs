@@ -288,3 +288,37 @@ fn by_lord(lords: &[i64], years: &[f64]) -> (Vec<f64>, f64) {
     }
     (t, crate::py::sum(years.iter().copied()))
 }
+
+/// "Nakshatra Dasa Progression" (dasa_systems.nakshatra_progression_arc): every body and lagna of the natal chart moves
+/// by this arc. The longitude the running period stands for: from the start of the seed's nakshatra, each level's
+/// period index in equal parts (a nakshatra for each mahadasa, a ninth of that for each antardasa ..), plus the elapsed
+/// fraction of the deepest period; the arc is that less the seed's longitude. A moment no period holds, a period with
+/// no length or no table is the Python's crash (a 500).
+pub fn nakshatra_progression_arc(mds: &[Period], clock: &Clock, when: DateTime, seed_lon: f64) -> Result<f64> {
+    const LEVELS: usize = 6;
+    let crash = |m: &str| crate::Error::Internal(m.to_string());
+    let (mut lon, mut step) = (crate::py::floordiv(seed_lon, NAK) * NAK, NAK);
+    let mut level: Vec<Period> = mds.to_vec();
+    let mut path: Vec<i64> = Vec::new();
+    for depth in 0..LEVELS {
+        let i = level.iter().position(|p| p.start <= when && when <= p.end).ok_or_else(|| crash("StopIteration"))?;
+        lon += i as f64 * step;
+        path.push(i as i64);
+        let p = level[i].clone();
+        if depth == LEVELS - 1 {
+            let whole = p.end.minus(&p.start) as f64 / 1e6;
+            if whole == 0.0 {
+                return Err(crash("ZeroDivisionError: float division by zero"));
+            }
+            lon += (when.minus(&p.start) as f64 / 1e6) / whole * step;
+            break;
+        }
+        step /= if depth > 0 { level.len() as f64 } else { 9.0 };
+        level = if depth == 0 {
+            p.antardasas.clone().ok_or_else(|| crash("KeyError: 'antardasas'"))?
+        } else {
+            sub_periods(mds, clock, &path, None)?.map_err(|e| crash(&format!("KeyError: {e}")))?
+        };
+    }
+    Ok(crate::py::rem(lon - seed_lon, 360.0))
+}

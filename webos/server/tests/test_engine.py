@@ -702,6 +702,30 @@ class TestDasaRoutes(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/dasa/locate", {"birth": TestEngine.births()[0], **bad})
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_progressions(self):
+        # every kind, division, nakshatra dasa and seed; a moment past the end of the dasa is the Python's crash
+        # (StopIteration in nakshatra_progression_arc), the same 500 from both
+        import random
+        divisions = [1, 9, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 108]
+        from server import dasas
+        rnd = random.Random(23)
+        for b in TestEngine.births()[:8] + random_births(4, 41):
+            for kind in ("solar", "nakshatra", "sudarsana", "bhrigu"):
+                for _ in range(2):
+                    s = {"d9": rnd.randrange(2), "d3": rnd.randrange(3)} if rnd.random() < .3 else {}
+                    when = {"year": b["year"] + rnd.randrange(-3, 100), "month": rnd.randint(1, 12), "day": rnd.randint(1, 28),
+                            "hour_local": rnd.uniform(0, 23.9), "tz_east_hours": 3.0}
+                    body = {"birth": b, "settings": s, "kind": kind, "when": when, "division": rnd.choice(divisions),
+                            "dasa": rnd.choice(sorted(dasas.NAK_FAMILY)), "seed": rnd.randrange(10)}
+                    (es, eb), (ps, pb) = both("POST", "/api/modes/progression", body, crash_ok=True)
+                    self.assertEqual(es, ps, body)
+                    if ps != 500:
+                        self.assertEqual(eb, pb, body)
+        for bad in ({"kind": "x"}, {"kind": "solar", "division": 13}, {"kind": "solar", "seed": 10}, {"kind": "nakshatra", "dasa": "kalachakra_dasa"}):
+            body = {"birth": TestEngine.births()[0], "when": {"year": 2001, "month": 2, "day": 3, "hour_local": 1, "tz_east_hours": 0}, **bad}
+            (es, _), (ps, _) = both("POST", "/api/modes/progression", body)
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_errors_and_what_is_left_to_the_python(self):
         b = TestEngine.births()[0]
         self.assertEqual(*both("POST", "/api/dasa", {"birth": b, "key": "nope"}))   # 404 "no such dasa: nope"

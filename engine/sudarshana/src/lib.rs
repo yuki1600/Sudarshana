@@ -23,6 +23,7 @@ pub mod lagnas;
 pub mod natal;
 pub mod paths;
 pub mod places;
+pub mod progression;
 pub mod py;
 pub mod pydt;
 pub mod settings;
