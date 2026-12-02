@@ -229,6 +229,7 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
     openCharts, activeChartId, activateChart, closeChart } = useChart();
   const font = (d: number) => setDisplay({ listFont: Math.min(7, Math.max(0, display.listFont + d)), chartFont: Math.min(7, Math.max(0, display.chartFont + d)) });
   const noChart = !natal;
+  const local = useQuery({ queryKey: ["me"], queryFn: api.me }).data?.local;
   const { open: showChartsMenu, node: chartsMenu, close: closeChartsMenu, update: updateChartsMenu } = useMenu();   // its own, so hovering opens and leaving closes it
   const shownChart = openCharts.find((c) => c.id === activeChartId) ?? openCharts[0];
   const many = openCharts.length > 1;
@@ -289,7 +290,7 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
     fontUp: <IconButton id="fontUp" icon="fontUp" label="Bigger fonts" onClick={() => font(1)} disabled={display.listFont >= 7} />,
     settings: <IconButton id="settings" icon="settings" label="Settings" onClick={onSettings} />,
     info: <IconButton id="info" icon="info" label="About and credits" onClick={onAbout} />,
-    signOut: <IconButton id="signOut" icon="signOut" label="Sign out" onClick={onSignOut} />,
+    signOut: !local && <IconButton id="signOut" icon="signOut" label="Sign out" onClick={onSignOut} />,   // the desktop app has no sign-in
   };
   const chartBlock = (
     <>

@@ -2,6 +2,8 @@
 unless noted). The API validates against it and the Settings screen is generated from it, so a screen control always
 has a request field behind it. Only options an engine reads are listed. One dasa's own values go in ``per_dasa``, by dasa key (server/dasas.py)."""
 import dataclasses
+import json
+import os
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -346,3 +348,19 @@ def year_mapper(birth, cfg, s, definition=None):
     days = {0: 365.24219, 1: 360.0, 2: s.year_length, 6: 365.256364}[d]
     born = datetime(birth.year, birth.month, birth.day) + timedelta(hours=birth.hour_local)
     return lambda years: born + timedelta(days=days * years)
+
+
+SCHEMA_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "settings_schema.json")
+
+
+def write_schema() -> None:
+    """data/settings_schema.json: schema() as the Rust engine reads it (engine/sudarshana/src/settings.rs embeds it), so both
+    validate a request's settings against one table. Run after changing OPTIONS: `python -m server.settings`
+    (server/tests/test_engine.py fails until it is)."""
+    with open(SCHEMA_FILE, "w", encoding="utf-8") as f:
+        json.dump(schema(), f, ensure_ascii=False, indent=1)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    write_schema()

@@ -1,0 +1,19 @@
+[package]
+name = "sudarshana-engine"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The web server's module over Sudarshana's engine (PyO3): its /api router, and jpl_kernel and traditions for core_logic"
+
+[lib]
+name = "sudarshana_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: one wheel for every CPython from 3.9 (the venv's 3.12, the Dockerfile's 3.11)
+pyo3 = { version = "0.30", features = ["abi3-py39", "extension-module"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sudarshana = { path = "../sudarshana" }
+swisseph = { path = "../swisseph" }
+jpl-kernel = { path = "../jpl_kernel" }
+traditions = { path = "../traditions" }

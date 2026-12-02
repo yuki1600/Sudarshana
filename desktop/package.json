@@ -1,0 +1,15 @@
+{
+  "name": "sudarshana-desktop",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Sudarshana for macOS and Windows: the web app's UI (webos/web) and the Rust engine (engine/) in one Tauri app",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "icons": "tauri icon icon.svg -o src-tauri/icons"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

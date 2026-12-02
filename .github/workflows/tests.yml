@@ -21,3 +21,20 @@ jobs:
           set -o pipefail
           python -m unittest discover -s core_logic/tests -t . 2>&1 | tee test-output.txt
           ! grep -q "skipped=" test-output.txt
+
+  # The Rust engine (engine/): its own tests, then its answers against the Python's (server/tests/test_engine.py)
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust tests
+        working-directory: engine
+        run: cargo test --workspace --exclude sudarshana-engine
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: The engine against the Python
+        working-directory: webos
+        run: |
+          pip install -r requirements.txt ../engine/python
+          python -m unittest server.tests.test_engine -v

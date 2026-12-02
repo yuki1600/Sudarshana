@@ -1,10 +1,9 @@
 //! The Traditions tab's calculations (server/traditions.py, docs/SOURCES.md section 19), from the XALEN Ephemeris
 //! crates: Western techniques on the app's own positions, the Chinese and world traditions on the birth's moment and
 //! date, I Ching, numerology and Lal Kitab. Every function takes plain numbers and names and returns JSON, the crates'
-//! own result types as they serialise.
+//! own result types as they serialise. The web server's `traditions` module wraps them (engine/python); an `Err` is
+//! its ValueError.
 
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 use serde_json::{json, Value};
 
 use xalen_chinese::{self as cn, fengshui, qimen, ziwei, EarthlyBranch, HeavenlyStem};
@@ -20,16 +19,19 @@ use xalen_western::{
 };
 use xalen_world::{aztec, celtic, egyptian, mahabote, mayan, nine_star_ki, persian, saju, tibetan};
 
-fn out(v: Value) -> PyResult<String> {
-    serde_json::to_string(&v).map_err(|e| PyValueError::new_err(e.to_string()))
+/// A result, its error the message a ValueError carries.
+pub type R<T> = Result<T, String>;
+
+fn out(v: Value) -> R<String> {
+    serde_json::to_string(&v).map_err(|e| e.to_string())
 }
 
-fn input(s: &str) -> PyResult<Value> {
-    serde_json::from_str(s).map_err(|e| PyValueError::new_err(e.to_string()))
+fn input(s: &str) -> R<Value> {
+    serde_json::from_str(s).map_err(|e| e.to_string())
 }
 
-fn num(v: &Value, k: &str) -> PyResult<f64> {
-    v[k].as_f64().ok_or_else(|| PyValueError::new_err(format!("{k}: a number")))
+fn num(v: &Value, k: &str) -> R<f64> {
+    v[k].as_f64().ok_or_else(|| format!("{k}: a number"))
 }
 
 fn norm(d: f64) -> f64 {
@@ -51,10 +53,9 @@ const HOUSES: [(&str, HouseSystem); 15] = [
 
 /// The house cusps, ascendant, MC and vertex (tropical degrees) of a system named as in HOUSES, at UT ``jd_ut`` with the
 /// true obliquity ``obliquity`` (degrees).
-#[pyfunction]
-fn houses(jd_ut: f64, lat: f64, lon: f64, obliquity: f64, system: &str) -> PyResult<String> {
+pub fn houses(jd_ut: f64, lat: f64, lon: f64, obliquity: f64, system: &str) -> R<String> {
     let sys = HOUSES.iter().find(|(n, _)| *n == system).map(|(_, s)| *s)
-        .ok_or_else(|| PyValueError::new_err(format!("unknown house system {system}")))?;
+        .ok_or_else(|| format!("unknown house system {system}"))?;
     let h = compute_houses(jd_ut, &GeoLocation::new(lat, lon), obliquity.to_radians(), sys);
     let d = |r: f64| norm(r.to_degrees());
     out(json!({"system": system, "cusps": h.cusps.iter().map(|c| d(*c)).collect::<Vec<_>>(), "ascendant": d(h.ascendant),
@@ -63,8 +64,7 @@ fn houses(jd_ut: f64, lat: f64, lon: f64, obliquity: f64, system: &str) -> PyRes
 
 /// Chiron (XALEN's apparent place, null where its orbit does not hold) and the mean and true Black Moon Lilith at TT
 /// ``jd_tt``: tropical degrees of date.
-#[pyfunction]
-fn extra_bodies(jd_tt: f64) -> PyResult<String> {
+pub fn extra_bodies(jd_tt: f64) -> R<String> {
     let t = JdTT(jd_tt);
     let chiron = Almanac::default_vedic().geocentric_ecliptic_tt(Body::Chiron, t).ok().map(|p| norm(p.longitude.to_degrees()));
     out(json!({"Chiron": chiron, "Lilith": norm(mean_lilith(t).to_degrees()),
@@ -80,10 +80,9 @@ const CLASSICAL: [&str; 7] = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupite
 
 /// Everything the Western sub tab shows from the natal positions. Input: {bodies: [{name, lon, lat, speed}], asc, mc,
 /// obliquity, birth_jd, now_jd, age}; the bodies tropical, the Sun first.
-#[pyfunction]
-fn western(data: &str) -> PyResult<String> {
+pub fn western(data: &str) -> R<String> {
     let v = input(data)?;
-    let bodies = v["bodies"].as_array().ok_or_else(|| PyValueError::new_err("bodies"))?;
+    let bodies = v["bodies"].as_array().ok_or_else(|| String::from("bodies"))?;
     let (asc, mc, obl) = (num(&v, "asc")?, num(&v, "mc")?, num(&v, "obliquity")?);
     let (birth_jd, now_jd) = (num(&v, "birth_jd")?, num(&v, "now_jd")?);
     let age = v["age"].as_u64().unwrap_or(0) as u32;
@@ -150,15 +149,13 @@ fn western(data: &str) -> PyResult<String> {
 }
 
 /// The secondary-progressed moment for ``target_jd`` (a day after birth for each year of life).
-#[pyfunction]
-fn progressed_jd(birth_jd: f64, target_jd: f64) -> f64 {
+pub fn progressed_jd(birth_jd: f64, target_jd: f64) -> f64 {
     progressions::progressed_jd(birth_jd, target_jd, progressions::ProgressionType::Secondary)
 }
 
 /// Solar-arc directions: every natal point moved by the progressed Sun's arc. ``natal``: [[name, lon], ...].
-#[pyfunction]
-fn solar_arc(natal_sun: f64, progressed_sun: f64, natal: &str) -> PyResult<String> {
-    let v: Vec<(String, f64)> = serde_json::from_str(natal).map_err(|e| PyValueError::new_err(e.to_string()))?;
+pub fn solar_arc(natal_sun: f64, progressed_sun: f64, natal: &str) -> R<String> {
+    let v: Vec<(String, f64)> = serde_json::from_str(natal).map_err(|e| e.to_string())?;
     let pairs: Vec<(&str, f64)> = v.iter().map(|(n, l)| (n.as_str(), *l)).collect();
     out(json!(progressions::solar_arc_directions(natal_sun, progressed_sun, &pairs)))
 }
@@ -178,10 +175,9 @@ fn month_stem(year_stem: HeavenlyStem, month: usize) -> HeavenlyStem {
 /// ``lunar_year`` / ``lunar_month`` / ``lunar_day``: the Chinese lunar date (core_logic/chinese_calendar.py), whose year's
 /// stem and branch Zi Wei takes; ``year``/``month``/``day``: the
 /// local civil date, for Flying Stars, Ba Zhai and Qi Men.
-#[pyfunction]
 #[allow(clippy::too_many_arguments)]
-fn chinese(solar_year: i32, solar_month: usize, jd_local: f64, hour: f64, lunar_year: i32, lunar_month: u32, lunar_day: u32, male: bool,
-           year: i32, month: u32, day: u32) -> PyResult<String> {
+pub fn chinese(solar_year: i32, solar_month: usize, jd_local: f64, hour: f64, lunar_year: i32, lunar_month: u32, lunar_day: u32, male: bool,
+           year: i32, month: u32, day: u32) -> R<String> {
     let y = cn::sexagenary_year(solar_year);
     let m = cn::Pillar { stem: month_stem(y.stem, solar_month), branch: EarthlyBranch::from_index((solar_month + 1) % 12) };
     let d = cn::sexagenary_day(jd_local);
@@ -215,9 +211,8 @@ fn chinese(solar_year: i32, solar_month: usize, jd_local: f64, hour: f64, lunar_
 /// calendars, the Egyptian decans of the Sun and the ascendant, the Celtic tree and the Persian Jarbakhtar.
 /// ``jd_local``: the local civil Julian day; ``sun`` and ``asc``: tropical degrees; ``almuten``: the strongest of the seven
 /// grahas by essential dignity, where the Jarbakhtar begins.
-#[pyfunction]
 #[allow(clippy::too_many_arguments)]
-fn world(year: i32, month: u32, day: u32, hour: u32, jd_local: f64, male: bool, sun: f64, asc: f64, birth_year: f64, almuten: &str) -> PyResult<String> {
+pub fn world(year: i32, month: u32, day: u32, hour: u32, jd_local: f64, male: bool, sun: f64, asc: f64, birth_year: f64, almuten: &str) -> R<String> {
     let s = saju::compute_saju(year, month, day, hour);
     let gender = if male { saju::Gender::Male } else { saju::Gender::Female };
     let decan = |l: f64| { let d = egyptian::decan_for_degree(l); json!(d) };
@@ -240,8 +235,7 @@ fn world(year: i32, month: u32, day: u32, hour: u32, jd_local: f64, male: bool, 
 
 /// The hexagram of a date and hour (Mei Hua Yi Shu), its changing line's text, and the relating, nuclear and opposite
 /// hexagrams with their six line texts.
-#[pyfunction]
-fn iching(year: i32, month: u32, day: u32, hour: u32) -> PyResult<String> {
+pub fn iching(year: i32, month: u32, day: u32, hour: u32) -> R<String> {
     let r = ic::hexagram_from_date(year, month, day, hour);
     let full = |h: &ic::Hexagram| json!({"hexagram": h, "lines": ic::line_texts(h.number)});
     out(json!({"changing_line": r.changing_line, "line_text": r.changing_line_text, "primary": full(r.primary), "relating": full(r.relating),
@@ -249,8 +243,7 @@ fn iching(year: i32, month: u32, day: u32, hour: u32) -> PyResult<String> {
 }
 
 /// The core numbers of a name and birth date, in the Pythagorean or Chaldean system, with their meanings.
-#[pyfunction]
-fn numerology(name: &str, year: u32, month: u32, day: u32, chaldean: bool, current_year: u32) -> PyResult<String> {
+pub fn numerology(name: &str, year: u32, month: u32, day: u32, chaldean: bool, current_year: u32) -> R<String> {
     let system = if chaldean { System::Chaldean } else { System::Pythagorean };
     let p = nu::full_profile(year, month, day, name, system);
     let py = nu::personal_year(month, day, current_year);
@@ -262,18 +255,17 @@ fn numerology(name: &str, year: u32, month: u32, day: u32, chaldean: bool, curre
 
 /// Lal Kitab from the houses of the nine grahas (``houses``: {"Sun": 1-12, ...}, counted from the lagna) and the year of
 /// life for the Varshphal.
-#[pyfunction]
-fn lalkitab(houses: &str, year_of_life: u32) -> PyResult<String> {
+pub fn lalkitab(houses: &str, year_of_life: u32) -> R<String> {
     let v = input(houses)?;
     let mut chart = LalKitabChart::empty();
-    let map = v.as_object().ok_or_else(|| PyValueError::new_err("houses"))?;
+    let map = v.as_object().ok_or_else(|| String::from("houses"))?;
     for (name, h) in map {
-        let planet: lk::Planet = serde_json::from_value(json!(name)).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let planet: lk::Planet = serde_json::from_value(json!(name)).map_err(|e| e.to_string())?;
         chart.place(planet, h.as_u64().unwrap_or(1) as usize);
     }
     let mut rows = Vec::new();
     for (name, h) in map {
-        let planet: lk::Planet = serde_json::from_value(json!(name)).map_err(|e| PyValueError::new_err(e.to_string()))?;
+        let planet: lk::Planet = serde_json::from_value(json!(name)).map_err(|e| e.to_string())?;
         let house = h.as_u64().unwrap_or(1) as usize;
         let others: Vec<lk::Planet> = chart.planets_in(house).iter().copied().filter(|p| *p != planet).collect();
         rows.push(json!({"planet": planet, "house": house, "effect": lk::planet_effect(planet, house),
@@ -284,18 +276,7 @@ fn lalkitab(houses: &str, year_of_life: u32) -> PyResult<String> {
                "rulers": (1..=12usize).map(|h| json!(lk::houses::natural_rulers(h))).collect::<Vec<_>>()}))
 }
 
-#[pymodule]
-fn traditions(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(houses, m)?)?;
-    m.add_function(wrap_pyfunction!(extra_bodies, m)?)?;
-    m.add_function(wrap_pyfunction!(western, m)?)?;
-    m.add_function(wrap_pyfunction!(progressed_jd, m)?)?;
-    m.add_function(wrap_pyfunction!(solar_arc, m)?)?;
-    m.add_function(wrap_pyfunction!(chinese, m)?)?;
-    m.add_function(wrap_pyfunction!(world, m)?)?;
-    m.add_function(wrap_pyfunction!(iching, m)?)?;
-    m.add_function(wrap_pyfunction!(numerology, m)?)?;
-    m.add_function(wrap_pyfunction!(lalkitab, m)?)?;
-    m.add("HOUSE_SYSTEMS", HOUSES.iter().map(|(n, _)| *n).collect::<Vec<_>>())?;
-    Ok(())
+/// The house systems `houses` takes, by name.
+pub fn house_systems() -> Vec<&'static str> {
+    HOUSES.iter().map(|(n, _)| *n).collect()
 }

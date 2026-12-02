@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Sudarshana",
+  "version": "0.2.0",
+  "identifier": "com.sudarshana.app",
+  "build": {
+    "frontendDist": "../../webos/web/dist",
+    "beforeDevCommand": "npm --prefix ../webos/web run build",
+    "beforeBuildCommand": "npm --prefix ../webos/web run build"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": null,
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Sudarshana",
+    "category": "Lifestyle",
+    "shortDescription": "A Vedic astrology workstation",
+    "longDescription": "Parashari, Jaimini, Tajaka, KP and Muhurta: charts, dasas, strengths, transits and the calendars, calculated on this computer.",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": {
+      "../../webos/ephemeris/data/": "ephemeris/data/",
+      "../../webos/data/": "data/"
+    }
+  }
+}

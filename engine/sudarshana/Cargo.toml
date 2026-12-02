@@ -1,0 +1,13 @@
+[package]
+name = "sudarshana"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Sudarshana's engine: every calculation, and the /api router the web server and the desktop app both answer with"
+
+[dependencies]
+swisseph = { path = "../swisseph" }
+jpl-kernel = { path = "../jpl_kernel" }
+# preserve_order: a response's keys in the order the code writes them, as the Python's dicts
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde = { version = "1", features = ["derive"] }

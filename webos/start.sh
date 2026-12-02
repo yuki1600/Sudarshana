@@ -9,20 +9,20 @@ PORT="${PORT:-8000}"
 PY=.venv/bin/python
 $PY -c "import fastapi, uvicorn, swisseph, ccxt, httpx" 2>/dev/null || $PY -m pip install -q -r requirements.txt
 
-# The Rust engine's modules (../engine/): jpl_kernel (Settings > Ephemeris "XALEN") and traditions
-# (the Traditions tab), each rebuilt when its source changes. Without Rust the Swiss Ephemeris still works; the two then say
-# what is missing
+# The Rust engine (../engine/) as the module sudarshana_engine: the routes it has taken over (server/engine.py), Settings >
+# Ephemeris "XALEN" and the Traditions tab. Rebuilt when any of its sources, or the settings table it embeds, changes.
+# Without Rust the Python answers every route; XALEN and Traditions then say what is missing
 export PATH="$HOME/.cargo/bin:$PATH"
-for crate in jpl_kernel traditions; do
-  if command -v cargo >/dev/null; then
-    if ! $PY -c "import $crate" 2>/dev/null || [ ! -f .venv/.$crate ] \
-       || [ -n "$(find ../engine/$crate/src ../engine/$crate/Cargo.toml -newer .venv/.$crate -print -quit)" ]; then
-      $PY -m pip install -q ../engine/$crate && touch .venv/.$crate
-    fi
-  elif ! $PY -c "import $crate" 2>/dev/null; then
-    echo "engine/$crate needs Rust to build (https://rustup.rs); the Swiss Ephemeris works without it." >&2
+if command -v cargo >/dev/null; then
+  if ! $PY -c "import sudarshana_engine" 2>/dev/null || [ ! -f .venv/.engine ] \
+     || [ -n "$(find ../engine -path '*/target' -prune -o \( -name '*.rs' -o -name '*.toml' -o -name '*.c' -o -name '*.h' -o -name Cargo.lock \) -newer .venv/.engine -print -quit)" ] \
+     || [ data/settings_schema.json -nt .venv/.engine ]; then
+    $PY -m pip uninstall -y -q jpl-kernel traditions 2>/dev/null || true   # the two modules it replaced (2026-12-02)
+    $PY -m pip install -q ../engine/python && touch .venv/.engine
   fi
-done
+elif ! $PY -c "import sudarshana_engine" 2>/dev/null; then
+  echo "The Rust engine (../engine) needs Rust to build (https://rustup.rs); the Python answers without it." >&2
+fi
 # NASA JPL's DE442 for both ephemerides (ephemeris/jpl/): the kernel XALEN reads and the binary file the Swiss Ephemeris
 # reads, which JPL publishes as ASCII (330 MB, converted once). Until they are there the Swiss Ephemeris uses its .se1 files
 $PY -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()" || echo "Could not fetch NASA JPL's DE442 files to ephemeris/jpl/." >&2

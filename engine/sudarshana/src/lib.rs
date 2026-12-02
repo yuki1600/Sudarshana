@@ -1,0 +1,21 @@
+//! Sudarshana's engine: every calculation, and the `/api` the UI calls, in one library.
+//!
+//! The web server (webos/server, through engine/python) and the desktop app (desktop/, linked in) both answer the UI's
+//! requests with [`api::handle`], so a feature is written once and every platform has it (PLATFORM_PLAN.md section 3).
+//! While the port from webos/core_logic goes on, a request the engine can't answer yet comes back `None` and the web
+//! server's Python answers it.
+
+pub mod api;
+pub mod deltat;
+pub mod ephemeris;
+pub mod error;
+pub mod paths;
+pub mod py;
+pub mod settings;
+pub mod time;
+
+pub use error::{Error, Result};
+pub use paths::{init, Paths};
+
+/// The engine's version: one number for the web server's module and the desktop app.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

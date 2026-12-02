@@ -121,7 +121,8 @@ export function AccountPanel({ onSignOut, onTheme }: { onSignOut: () => void; on
         <Note part="themes" />
       </section>
 
-      <form onSubmit={run("password", "Password changed. Other devices are signed out.", (d) => {
+      {/* the desktop app's local profile has no password, devices or account to delete */}
+      {!a.local && <form onSubmit={run("password", "Password changed. Other devices are signed out.", (d) => {
         if (s(d, "new") !== s(d, "confirm")) throw new Error("The new password and its confirmation don't match.");
         return api.changePassword(s(d, "current"), s(d, "new"));
       })}>
@@ -133,13 +134,13 @@ export function AccountPanel({ onSignOut, onTheme }: { onSignOut: () => void; on
         {a.hasPassword && <p className="muted hint">Forgot your current password? <Forgot /></p>}
         <Note part="password" />
         <menu><button className="primary" disabled={busy === "password"}>{busy === "password" ? "Saving…" : a.hasPassword ? "Change password" : "Set password"}</button></menu>
-      </form>
+      </form>}
 
-      <section>
+      {!a.local && <section>
         <h4>Signed-in devices</h4>
         <p className="muted">Sign out of Sudarshana on every browser and device, this one included.</p>
         <menu><button type="button" onClick={async () => { await api.signOutEverywhere().catch(() => {}); onSignOut(); }}>Sign out everywhere</button></menu>
-      </section>
+      </section>}
 
       <section>
         <h4>Terms of Service</h4>
@@ -148,7 +149,7 @@ export function AccountPanel({ onSignOut, onTheme }: { onSignOut: () => void; on
         <TermsDialog open={terms} onClose={() => setTerms(false)} />
       </section>
 
-      <form className="account-danger" onSubmit={run("delete", "", async (d) => {
+      {!a.local && <form className="account-danger" onSubmit={run("delete", "", async (d) => {
         if (!confirm("Delete your account and every chart saved with it? This can't be undone.")) throw new Error("Nothing was deleted.");
         await api.deleteAccount(s(d, "password"));
         onSignOut();
@@ -158,7 +159,7 @@ export function AccountPanel({ onSignOut, onTheme }: { onSignOut: () => void; on
         {a.hasPassword && <div className="setting"><label htmlFor="acct-delete-pw">Password</label><input id="acct-delete-pw" name="password" type="password" required maxLength={256} autoComplete="current-password" /></div>}
         <Note part="delete" />
         <menu><button className="danger" disabled={busy === "delete"}>{busy === "delete" ? "Deleting…" : "Delete account"}</button></menu>
-      </form>
+      </form>}
     </div>
   );
 }

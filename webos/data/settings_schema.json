@@ -1,0 +1,4583 @@
+[
+ {
+  "name": "Model and ayanamsa",
+  "options": [
+   {
+    "key": "siddhanta",
+    "label": "Graha model",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Drik Siddhanta (as observed by modern planetariums)"
+     },
+     {
+      "value": 1,
+      "label": "Sri Surya Siddhanta (generalized Makaranda version)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "ephemeris",
+    "label": "Ephemeris (Drik Siddhanta)",
+    "default": "swiss",
+    "choices": [
+     {
+      "value": "swiss",
+      "label": "Swiss Ephemeris"
+     },
+     {
+      "value": "xalen",
+      "label": "XALEN Ephemeris"
+     }
+    ],
+    "help": "The engine that turns NASA JPL's DE442 (its newest planetary ephemeris, 1550 to 2650; outside it the Swiss Ephemeris' own files) into the grahas' positions. Both read it, and agree to thousandths of an arc second (the mean node, a formula in each, to a fraction of one). Houses, ayanamsas, sunrise and eclipses come from the Swiss Ephemeris either way.",
+    "kind": "choice"
+   },
+   {
+    "key": "ayanamsa",
+    "label": "Ayanamsa",
+    "default": "PUSHYA_PAKSHA",
+    "choices": [
+     {
+      "value": "TRUE_LAHIRI",
+      "label": "True Lahiri/Chitrapaksha (Spica in the middle of Chitra always)"
+     },
+     {
+      "value": "LAHIRI",
+      "label": "Traditional Lahiri"
+     },
+     {
+      "value": "PUSHYA_PAKSHA",
+      "label": "Pushya-paksha ayanamsa"
+     },
+     {
+      "value": "RAMAN",
+      "label": "Raman"
+     },
+     {
+      "value": "KP",
+      "label": "Krishnamoorthy (KP)"
+     },
+     {
+      "value": "CUSTOM_STAR",
+      "label": "Fixed star based CUSTOM ayanamsa"
+     },
+     {
+      "value": "JAGANNATHA",
+      "label": "Jagannatha (Spica in the middle of Chitra always, fixed solar rotation plane)"
+     },
+     {
+      "value": "ROHINI_PAKSHA",
+      "label": "Rohini-paksha ayanamsa (Aldebaran in the middle of Rohini always)"
+     },
+     {
+      "value": "SSS",
+      "label": "Sri Surya Siddhanta"
+     },
+     {
+      "value": "DEVA_DATTA",
+      "label": "Deva-datta"
+     },
+     {
+      "value": "USHA_SHASHI",
+      "label": "Usha-Shashi"
+     },
+     {
+      "value": "YUKTESHWAR",
+      "label": "Yukteshwar"
+     },
+     {
+      "value": "JN_BHASIN",
+      "label": "JN Bhasin"
+     },
+     {
+      "value": "CHANDRA_HARI",
+      "label": "Chandra Hari"
+     },
+     {
+      "value": "FAGAN",
+      "label": "Fagan"
+     },
+     {
+      "value": "DELUCE",
+      "label": "Deluce"
+     },
+     {
+      "value": "DJWHAL_KHUL",
+      "label": "Djwhal Khul"
+     },
+     {
+      "value": "ALDEBARAN_15TA",
+      "label": "Aldebaran at 15Ta0"
+     },
+     {
+      "value": "GALCENT_0SG",
+      "label": "Galaxy center at 0Sg0"
+     },
+     {
+      "value": "HIPPARCHOS",
+      "label": "Hipparchos"
+     },
+     {
+      "value": "SASSANIAN",
+      "label": "Sassanian"
+     },
+     {
+      "value": "TROPICAL",
+      "label": "Tropical (sayana)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "ayanamsa_offset_deg",
+    "label": "Add this correction to the ayanamsa (degrees, may be negative)",
+    "default": 0.0,
+    "choices": null,
+    "help": null,
+    "kind": "number",
+    "ge": -30,
+    "le": 30
+   },
+   {
+    "key": "custom_star",
+    "label": "Custom ayanamsa: star code",
+    "default": ",alVir",
+    "choices": null,
+    "help": "Used only with the fixed star based custom ayanamsa. Swiss Ephemeris star code, e.g. ,alVir",
+    "kind": "text",
+    "max_length": 40,
+    "pattern": "^[,\\w ]+$"
+   },
+   {
+    "key": "custom_star_longitude",
+    "label": "Custom ayanamsa: star's sidereal longitude (degrees)",
+    "default": 180.0,
+    "choices": null,
+    "help": null,
+    "kind": "number",
+    "ge": 0,
+    "lt": 360
+   },
+   {
+    "key": "custom_star_fixed_plane",
+    "label": "Custom ayanamsa: use a fixed solar rotation plane",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "sidereal_nakshatras_in_tropical",
+    "label": "Use sidereal zodiac for nakshatras and nakshatra dasas when using tropical zodiac (Spica fixed in the middle of Chitra)",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "swisseph_202",
+    "label": "Use the reference Swiss Ephemeris 2.02 (its Delta-T, ayanamsas and star catalogue)",
+    "default": true,
+    "choices": null,
+    "help": "Off: the current Swiss Ephemeris'. Positions change by fractions of an arc second; dates of old charts can move more.",
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Grahas",
+  "options": [
+   {
+    "key": "topocentric",
+    "label": "Positions as seen from",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Geocentric positions"
+     },
+     {
+      "value": true,
+      "label": "Topocentric positions"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "true_positions",
+    "label": "Positions",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "True positions"
+     },
+     {
+      "value": false,
+      "label": "Apparent positions"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "apparent_refraction",
+    "label": "Refraction (apparent positions only)",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Don't use refraction"
+     },
+     {
+      "value": true,
+      "label": "Use refraction"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "no_aberration",
+    "label": "Annual aberration of light",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Use annual aberration of light"
+     },
+     {
+      "value": true,
+      "label": "Don't use annual aberration of light"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "no_gravitational_deflection",
+    "label": "Gravitational deflection",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Use gravitational deflection"
+     },
+     {
+      "value": true,
+      "label": "Don't use gravitational deflection"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "no_nutation",
+    "label": "Nutation",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Use nutation"
+     },
+     {
+      "value": true,
+      "label": "Don't use nutation"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "nodes",
+    "label": "Rahu and Ketu",
+    "default": "true",
+    "choices": [
+     {
+      "value": "mean",
+      "label": "Mean nodes"
+     },
+     {
+      "value": "true",
+      "label": "True nodes"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "nodal_parasara",
+    "label": "Nodal exaltation",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "Rahu exalted in Ta, Ketu in Sc (some versions of BPHS)"
+     },
+     {
+      "value": false,
+      "label": "Rahu exalted in Ge/Ta, Ketu in Sg/Le (Pt Sanjay Rath)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "chara_karakas",
+    "label": "Chara karaka scheme",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Eight chara karakas"
+     },
+     {
+      "value": 1,
+      "label": "Seven chara karakas (no Pitri karaka, Sri K.N. Rao)"
+     },
+     {
+      "value": 2,
+      "label": "Seven chara karakas (PK merged with MK)"
+     },
+     {
+      "value": 3,
+      "label": "Mixed 7/8 chara karakas of Parasara"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Outer grahas",
+  "options": [
+   {
+    "key": "uranus_own",
+    "label": "Uranus's own sign",
+    "default": 10,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   },
+   {
+    "key": "uranus_exalted",
+    "label": "Uranus exalted in",
+    "default": 7,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries (debilitated in Libra)"
+     },
+     {
+      "value": 1,
+      "label": "Taurus (debilitated in Scorpio)"
+     },
+     {
+      "value": 2,
+      "label": "Gemini (debilitated in Sagittarius)"
+     },
+     {
+      "value": 3,
+      "label": "Cancer (debilitated in Capricorn)"
+     },
+     {
+      "value": 4,
+      "label": "Leo (debilitated in Aquarius)"
+     },
+     {
+      "value": 5,
+      "label": "Virgo (debilitated in Pisces)"
+     },
+     {
+      "value": 6,
+      "label": "Libra (debilitated in Aries)"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio (debilitated in Taurus)"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius (debilitated in Gemini)"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn (debilitated in Cancer)"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius (debilitated in Leo)"
+     },
+     {
+      "value": 11,
+      "label": "Pisces (debilitated in Virgo)"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   },
+   {
+    "key": "neptune_own",
+    "label": "Neptune's own sign",
+    "default": 11,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   },
+   {
+    "key": "neptune_exalted",
+    "label": "Neptune exalted in",
+    "default": 4,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries (debilitated in Libra)"
+     },
+     {
+      "value": 1,
+      "label": "Taurus (debilitated in Scorpio)"
+     },
+     {
+      "value": 2,
+      "label": "Gemini (debilitated in Sagittarius)"
+     },
+     {
+      "value": 3,
+      "label": "Cancer (debilitated in Capricorn)"
+     },
+     {
+      "value": 4,
+      "label": "Leo (debilitated in Aquarius)"
+     },
+     {
+      "value": 5,
+      "label": "Virgo (debilitated in Pisces)"
+     },
+     {
+      "value": 6,
+      "label": "Libra (debilitated in Aries)"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio (debilitated in Taurus)"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius (debilitated in Gemini)"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn (debilitated in Cancer)"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius (debilitated in Leo)"
+     },
+     {
+      "value": 11,
+      "label": "Pisces (debilitated in Virgo)"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   },
+   {
+    "key": "pluto_own",
+    "label": "Pluto's own sign",
+    "default": 7,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   },
+   {
+    "key": "pluto_exalted",
+    "label": "Pluto exalted in",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries (debilitated in Libra)"
+     },
+     {
+      "value": 1,
+      "label": "Taurus (debilitated in Scorpio)"
+     },
+     {
+      "value": 2,
+      "label": "Gemini (debilitated in Sagittarius)"
+     },
+     {
+      "value": 3,
+      "label": "Cancer (debilitated in Capricorn)"
+     },
+     {
+      "value": 4,
+      "label": "Leo (debilitated in Aquarius)"
+     },
+     {
+      "value": 5,
+      "label": "Virgo (debilitated in Pisces)"
+     },
+     {
+      "value": 6,
+      "label": "Libra (debilitated in Aries)"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio (debilitated in Taurus)"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius (debilitated in Gemini)"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn (debilitated in Cancer)"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius (debilitated in Leo)"
+     },
+     {
+      "value": 11,
+      "label": "Pisces (debilitated in Virgo)"
+     },
+     {
+      "value": -1,
+      "label": "None"
+     }
+    ],
+    "help": "Not in the classics: modern proposals, the most cited is the default; own signs Uranus Aquarius, Neptune Pisces, Pluto Scorpio by default.",
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Sunrise and special lagnas",
+  "options": [
+   {
+    "key": "sunrise_definition",
+    "label": "Sunrise is when",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "The center of Sun's disk is truly on the eastern horizon"
+     },
+     {
+      "value": 1,
+      "label": "The tip of Sun's disk is truly on the eastern horizon"
+     },
+     {
+      "value": 2,
+      "label": "The tip of Sun's disk appears to be on the eastern horizon"
+     },
+     {
+      "value": 3,
+      "label": "The center of Sun's disk appears to be on the eastern horizon"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "continuous_special_lagnas",
+    "label": "Use the alternative special lagna definition giving continuity",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Upagrahas",
+  "options": [
+   {
+    "key": "vyatipata_method",
+    "label": "Dhuma-Vyatipata relation",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Vyatipata = 360 deg - Dhuma"
+     },
+     {
+      "value": 1,
+      "label": "Vyatipata = Dhuma + 53 deg 20 min"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "gulika_rise",
+    "label": "Gulika rises at",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "the beginning"
+     },
+     {
+      "value": 1,
+      "label": "the middle"
+     },
+     {
+      "value": 2,
+      "label": "the end"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "gulika_in_saturn_portion",
+    "label": "... of which portion",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "The eighth portion"
+     },
+     {
+      "value": true,
+      "label": "Saturn's portion"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "mandi_rise",
+    "label": "Mandi rises at",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "the beginning"
+     },
+     {
+      "value": 1,
+      "label": "the middle"
+     },
+     {
+      "value": 2,
+      "label": "the end"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "mandi_in_saturn_portion",
+    "label": "... of which portion",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "The eighth portion"
+     },
+     {
+      "value": true,
+      "label": "Saturn's portion"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "kaala_rise",
+    "label": "Kala, Mrityu etc rise at (of their portions)",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "the beginning"
+     },
+     {
+      "value": 1,
+      "label": "the middle"
+     },
+     {
+      "value": 2,
+      "label": "the end"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "upagraha_day_definition",
+    "label": "Day and night, for the upagrahas",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Start at sunrise and sunset"
+     },
+     {
+      "value": 1,
+      "label": "Start at 6 am LMT and 6 pm LMT"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Hora, Kaala and weekday",
+  "options": [
+   {
+    "key": "weekday_definition",
+    "label": "New hora and weekday start",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "At sunrise (hora is 1/24th of the sunrise-to-sunrise day)"
+     },
+     {
+      "value": 1,
+      "label": "At 6 am LMT (hora is exactly 1 hour)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "mahakala_definition",
+    "label": "Mahakala hora and day",
+    "default": 1,
+    "choices": [
+     {
+      "value": 1,
+      "label": "Start at 6 am LMT"
+     },
+     {
+      "value": 2,
+      "label": "Start at 6 am LST"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "kaala_day_night_separate",
+    "label": "Kaala",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "Divide day and night together into 16 equal parts"
+     },
+     {
+      "value": true,
+      "label": "Divide day into 8 equal parts and night into 8 equal parts"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Divisional charts",
+  "options": [
+   {
+    "key": "d2",
+    "label": "Hora (D-2)",
+    "default": 6,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara hora (only Cn & Le)"
+     },
+     {
+      "value": 1,
+      "label": "Jagannatha hora (1st/7th, day/night)"
+     },
+     {
+      "value": 2,
+      "label": "Parivritti-dwaya (bicyclical) hora"
+     },
+     {
+      "value": 3,
+      "label": "Samasaptaka hora (rasi and 7th)"
+     },
+     {
+      "value": 4,
+      "label": "Mandooka hora (rasi and 3rd)"
+     },
+     {
+      "value": 5,
+      "label": "Kashinatha hora (ownership, day/night)"
+     },
+     {
+      "value": 6,
+      "label": "Parasara hora with parivritti & even sign reversal (Uma-Shambhu)"
+     },
+     {
+      "value": 7,
+      "label": "Labha Mandooka hora (rasi and 11th)"
+     },
+     {
+      "value": 8,
+      "label": "Raman hora (1st/11th, day/night)"
+     },
+     {
+      "value": 9,
+      "label": "Raman hora (SJC modified)"
+     },
+     {
+      "value": 10,
+      "label": "Niranjan hora (3rd/8th, 2nd/7th, day/night)"
+     },
+     {
+      "value": 11,
+      "label": "Niranjan hora (SJC modified)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d3",
+    "label": "Drekkana (D-3)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara drekkana"
+     },
+     {
+      "value": 1,
+      "label": "Parivritti-traya drekkana"
+     },
+     {
+      "value": 2,
+      "label": "Somanatha drekkana"
+     },
+     {
+      "value": 3,
+      "label": "Jagannatha drekkana"
+     },
+     {
+      "value": 4,
+      "label": "Parasara drekkana with parivritti & even sign reversal (Uma-Shambhu)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d4",
+    "label": "Chaturthamsa (D-4)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara chaturthamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parivritti chaturthamsa (cyclical, H-4)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d5",
+    "label": "Panchamsa (D-5)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Standard panchamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parivritti panchamsa (cyclical, H-5)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d7",
+    "label": "Saptamsa (D-7)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara saptamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parasara saptamsa with even sign reversal (start from 7th, go reverse)"
+     },
+     {
+      "value": 2,
+      "label": "Parasara saptamsa with even sign reversal (go reverse, end in 7th)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d8",
+    "label": "Ashtamsa (D-8)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Continuous/regular ashtamsa"
+     },
+     {
+      "value": 1,
+      "label": "Dr. Raman's ashtamsa (tattva based)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d9",
+    "label": "Navamsa (D-9)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Parasara's navamsa"
+     },
+     {
+      "value": 1,
+      "label": "Kalachakra navamsa"
+     },
+     {
+      "value": 2,
+      "label": "Rangacharya's Krishna mishra navamsa (non-uniform)"
+     },
+     {
+      "value": 3,
+      "label": "Parasara navamsa with even sign reversal (uniform Krishna Mishra)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d10",
+    "label": "Dasamsa (D-10)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara dasamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parivritti dasamsa (Ojha)"
+     },
+     {
+      "value": 2,
+      "label": "Parasara dasamsa with even sign reversal (start from 9th, go reverse)"
+     },
+     {
+      "value": 3,
+      "label": "Parasara dasamsa with even sign reversal (go reverse, end in 9th)"
+     },
+     {
+      "value": 4,
+      "label": "Parasara dasamsa with even sign reversal (start from reverse 9th, go reverse)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d11",
+    "label": "Rudramsa (D-11)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rudramsa (regular, Pt. Rath)"
+     },
+     {
+      "value": 1,
+      "label": "Ekadasamsa (anti-zodiacal, Dr. Raman)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d12",
+    "label": "Dwadasamsa (D-12)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara dwadasamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parasara dwadasamsa with even sign reversal"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d16",
+    "label": "Shodasamsa (D-16)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara shodasamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parasara shodasamsa with even sign reversal"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d20",
+    "label": "Vimsamsa (D-20)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara vimsamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parasara vimsamsa with even sign reversal"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d24",
+    "label": "Siddhamsa (D-24)",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Parasara siddhamsa with even sign reversal (odd Le->Cn, even Cn->Le)"
+     },
+     {
+      "value": 1,
+      "label": "Traditional Parasara siddhamsa (odd Le->Cn, even Cn->Ge)"
+     },
+     {
+      "value": 2,
+      "label": "Parasara siddhamsa with even sign double reversal (odd Le->Cn, even Le->Cn)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d27",
+    "label": "Nakshatramsa (D-27)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara nakshatramsa"
+     },
+     {
+      "value": 1,
+      "label": "Parasara nakshatramsa with even sign reversal"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d30",
+    "label": "Trimsamsa (D-30)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Parasara trimsamsa"
+     },
+     {
+      "value": 1,
+      "label": "Parivritti (cyclical) trimsamsa"
+     },
+     {
+      "value": 2,
+      "label": "Shashtyamsa like trimsamsa"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d60",
+    "label": "Shashtyamsa (D-60)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Traditional Parasara shashtyamsa (from sign)"
+     },
+     {
+      "value": 1,
+      "label": "Parasara shashtyamsa with even sign reversal (from sign)"
+     },
+     {
+      "value": 2,
+      "label": "Parasara shashtyamsa with even sign reversal (from Aries)"
+     },
+     {
+      "value": 3,
+      "label": "Parasara shashtyamsa (from Aries)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d81",
+    "label": "Nava-navamsa (D-81)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Parasara's nava-navamsa"
+     },
+     {
+      "value": 1,
+      "label": "Kalachakra nava-navamsa"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d108",
+    "label": "Ashtottaramsa (D-108)",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "From the sign"
+     },
+     {
+      "value": 1,
+      "label": "From the navamsa sign"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d150",
+    "label": "Nadyamsa (D-150)",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Equal parts"
+     },
+     {
+      "value": 1,
+      "label": "Unequal parts"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "d150_names",
+    "label": "Nadyamsa names",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Names in Deva Keralam (Chandra Kala Nadi)"
+     },
+     {
+      "value": 1,
+      "label": "Names given by C.G. Rajan"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "equal_d30_longitudes",
+    "label": "Map each 1 degree in rasi to 30 degrees in D-30 (when finding divisional longitudes)",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "mirror_reversed_longitudes",
+    "label": "Reckon divisional longitudes from the end of the sign when using reverse reckoning of signs",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Bhavas",
+  "options": [
+   {
+    "key": "house_type",
+    "label": "Bhava system",
+    "default": 3,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Each rasi is a bhava"
+     },
+     {
+      "value": 1,
+      "label": "Equal bhavas (cusp at the lagna's degree)"
+     },
+     {
+      "value": 2,
+      "label": "Equal bhavas from the middle of the lagna's pada"
+     },
+     {
+      "value": 3,
+      "label": "Sripati (Porphyry)"
+     },
+     {
+      "value": 4,
+      "label": "Placidus"
+     },
+     {
+      "value": 5,
+      "label": "Koch"
+     },
+     {
+      "value": 6,
+      "label": "Regiomontanus"
+     },
+     {
+      "value": 7,
+      "label": "Campanus"
+     },
+     {
+      "value": 8,
+      "label": "Axial rotation"
+     },
+     {
+      "value": 9,
+      "label": "Polich/Page"
+     },
+     {
+      "value": 10,
+      "label": "Alcabitus"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "house_type_graha",
+    "label": "Bhava system when the reference is a graha (Sun .. Ketu)",
+    "default": 1,
+    "choices": [
+     {
+      "value": 1,
+      "label": "Equal bhavas (cusp at the graha's degree)"
+     },
+     {
+      "value": 0,
+      "label": "Each rasi is a bhava"
+     },
+     {
+      "value": 2,
+      "label": "Equal bhavas from the middle of the lagna's pada"
+     },
+     {
+      "value": 3,
+      "label": "Sripati (Porphyry)"
+     },
+     {
+      "value": 4,
+      "label": "Placidus"
+     },
+     {
+      "value": 5,
+      "label": "Koch"
+     },
+     {
+      "value": 6,
+      "label": "Regiomontanus"
+     },
+     {
+      "value": 7,
+      "label": "Campanus"
+     },
+     {
+      "value": 8,
+      "label": "Axial rotation"
+     },
+     {
+      "value": 9,
+      "label": "Polich/Page"
+     },
+     {
+      "value": 10,
+      "label": "Alcabitus"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "house_cusp_in_middle",
+    "label": "The ascendant is",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "The middle of the first bhava"
+     },
+     {
+      "value": false,
+      "label": "The start of the first bhava"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Ashtakavarga",
+  "options": [
+   {
+    "key": "av_definition",
+    "label": "Meaning of the references",
+    "default": 1,
+    "choices": [
+     {
+      "value": 1,
+      "label": "As usual"
+     },
+     {
+      "value": 0,
+      "label": "Reversed, as far as references are concerned"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "av_bhava_driven_sav",
+    "label": "Consolidate bhavas from references when finding SAV (instead of signs)",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_0",
+    "label": "Moon is benefic in the 9th from Moon",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_1",
+    "label": "Moon is malefic in the 9th from Mars",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_2",
+    "label": "Moon is benefic in the 2nd from Jupiter",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_3",
+    "label": "Moon is malefic in the 12th from Jupiter",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_4",
+    "label": "Venus is benefic in the 4th from Mars",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "av_parasara_5",
+    "label": "Venus is malefic in the 5th from Mars",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Balas",
+  "options": [
+   {
+    "key": "vimsopaka_from_rasi",
+    "label": "Compound relationships in vimsopaka",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "From the relevant varga chart"
+     },
+     {
+      "value": true,
+      "label": "From the rasi chart always"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "avastha_compound",
+    "label": "Relationships in the avasthas",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Permanent"
+     },
+     {
+      "value": true,
+      "label": "Compound"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "swarudha",
+    "label": "Vaiseshikamsa: what \"swarudha\" means",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Ignore this special case"
+     },
+     {
+      "value": 1,
+      "label": "Arudha lagna of the rasi chart"
+     },
+     {
+      "value": 2,
+      "label": "Arudha lagna of each varga"
+     },
+     {
+      "value": 3,
+      "label": "Graha arudha of the rasi chart"
+     },
+     {
+      "value": 4,
+      "label": "Graha arudha of each varga"
+     },
+     {
+      "value": 5,
+      "label": "AL lord of the rasi chart (kendra from him in vargas)"
+     },
+     {
+      "value": 6,
+      "label": "AL of rasi, but take kendra lords (not grahas in kendra)"
+     },
+     {
+      "value": 7,
+      "label": "AL of each varga, but take kendra lords"
+     }
+    ],
+    "help": "Choices 2, 4 and 7 follow the rule as the option is worded.",
+    "kind": "choice"
+   },
+   {
+    "key": "amsa_combustion",
+    "label": "Annul the swarudha placement: if the graha is combust",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_combustion",
+    "label": "Annul the swarudha placement: if the dispositor is combust",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_defeat",
+    "label": "Annul the swarudha placement: if the graha is defeated in a graha war",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_defeat",
+    "label": "Annul the swarudha placement: if the dispositor is defeated in a graha war",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_neecha",
+    "label": "Annul the swarudha placement: if the graha is debilitated in the division",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_neecha",
+    "label": "Annul the swarudha placement: if the dispositor is debilitated in the division",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_neecha_rasi",
+    "label": "Annul the swarudha placement: if the dispositor is debilitated in rasi",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_poor_vimsopaka",
+    "label": "Annul the swarudha placement: if the graha is in satru/adhisatru sthana",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_poor_vimsopaka",
+    "label": "Annul the swarudha placement: if the dispositor is in satru/adhisatru sthana",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_sayanadi",
+    "label": "Annul the swarudha placement: if the graha is in a bad sayanadi avastha",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "amsa_dispositor_sayanadi",
+    "label": "Annul the swarudha placement: if the dispositor is in a bad sayanadi avastha",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "moolatrikona_bphs",
+    "label": "Moolatrikona degrees in Shadbala (saptavargaja)",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "BPHS: Mo 3°–30° Ta, Me 15°–20° Vi"
+     },
+     {
+      "value": false,
+      "label": "Narrow: Mo 4°–20° Ta, Me 16°–20° Vi"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "combustion_classical",
+    "label": "Combustion",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "Classical orbs: Mo 12°, Ma 17°, Me 14° (12° retrograde), Ju 11°, Ve 10° (8° retrograde), Sa 15° (Surya Siddhanta)"
+     },
+     {
+      "value": false,
+      "label": "Fixed orb: Ma, Me, Ju, Ve, Sa within 6° of the Sun"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "combustion_by_motion",
+    "label": "Fixed-orb combustion only: retrograde Mercury and direct Venus are not combust (Sanjay Rath)",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Dasa years",
+  "options": [
+   {
+    "key": "year_definition",
+    "label": "Definition of year in dasas",
+    "default": 3,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Mean tropical solar year (365.24219 days)"
+     },
+     {
+      "value": 7,
+      "label": "True tropical solar year (Sun traversing 360 deg tropically)"
+     },
+     {
+      "value": 6,
+      "label": "Mean sidereal solar year (365.256364 days)"
+     },
+     {
+      "value": 3,
+      "label": "True sidereal solar year (Sun traversing 360 deg sidereally)"
+     },
+     {
+      "value": 1,
+      "label": "Savana year (360 days)"
+     },
+     {
+      "value": 4,
+      "label": "Year with 360 tithis"
+     },
+     {
+      "value": 2,
+      "label": "User defined year (n days)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "year_length",
+    "label": "User defined year (days)",
+    "default": 365.24219,
+    "choices": null,
+    "help": null,
+    "kind": "number",
+    "gt": 1,
+    "le": 1000
+   },
+   {
+    "key": "special_year_tajaka",
+    "label": "In Tajaka charts, always use the true sidereal solar year",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "special_year_tp",
+    "label": "In Tithi Pravesha charts, always use the year of 360 tithis",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "dasa_sesham_mundane",
+    "label": "Use dasa sesham in compressed mundane dasas",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Nakshatra dasas",
+  "options": [
+   {
+    "key": "dasa_seed",
+    "label": "Seed (start point)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Janma tara (Moon)"
+     },
+     {
+      "value": 1,
+      "label": "Utpanna tara (5th star)"
+     },
+     {
+      "value": 2,
+      "label": "Kshema tara (4th star)"
+     },
+     {
+      "value": 3,
+      "label": "Aadhaana tara (8th star)"
+     },
+     {
+      "value": 4,
+      "label": "Lagna sphuta"
+     },
+     {
+      "value": 5,
+      "label": "Maandi sphuta"
+     },
+     {
+      "value": 6,
+      "label": "Gulika sphuta"
+     },
+     {
+      "value": 7,
+      "label": "Trisphuta (sookshma)"
+     },
+     {
+      "value": 8,
+      "label": "Surya sphuta (Sun)"
+     },
+     {
+      "value": 9,
+      "label": "Kuja sphuta (Mars)"
+     },
+     {
+      "value": 10,
+      "label": "Budha sphuta (Mercury)"
+     },
+     {
+      "value": 11,
+      "label": "Guru sphuta (Jupiter)"
+     },
+     {
+      "value": 12,
+      "label": "Sukra sphuta (Venus)"
+     },
+     {
+      "value": 13,
+      "label": "Sani sphuta (Saturn)"
+     },
+     {
+      "value": 14,
+      "label": "Rahu sphuta (Rahu)"
+     },
+     {
+      "value": 15,
+      "label": "Ketu sphuta (Ketu)"
+     },
+     {
+      "value": 16,
+      "label": "Bhrigu Bindu"
+     },
+     {
+      "value": 17,
+      "label": "Indu Lagna"
+     },
+     {
+      "value": 18,
+      "label": "Pranapada"
+     },
+     {
+      "value": 19,
+      "label": "User's special point"
+     },
+     {
+      "value": 20,
+      "label": "User's special lagna"
+     }
+    ],
+    "help": "The user's special point and lagna count as 0 degrees here, set or not.",
+    "kind": "choice"
+   },
+   {
+    "key": "dasa_shift",
+    "label": "Start from this many stars on",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "0"
+     },
+     {
+      "value": 1,
+      "label": "1"
+     },
+     {
+      "value": 2,
+      "label": "2"
+     },
+     {
+      "value": 3,
+      "label": "3"
+     },
+     {
+      "value": 4,
+      "label": "4"
+     },
+     {
+      "value": 5,
+      "label": "5"
+     },
+     {
+      "value": 6,
+      "label": "6"
+     },
+     {
+      "value": 7,
+      "label": "7"
+     },
+     {
+      "value": 8,
+      "label": "8"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "dasa_ad_method",
+    "label": "Antardasas",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Start from the dasa lord, forward"
+     },
+     {
+      "value": 1,
+      "label": "Start from the dasa lord, backward"
+     },
+     {
+      "value": 2,
+      "label": "Start from the next dasa lord, forward"
+     },
+     {
+      "value": 3,
+      "label": "Start from the next dasa lord, backward"
+     },
+     {
+      "value": 4,
+      "label": "Start from the previous dasa lord, forward"
+     },
+     {
+      "value": 5,
+      "label": "Start from the previous dasa lord, backward"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "dasa_reverse",
+    "label": "Reckon everything antizodiacally (Vimsottari only)",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "dasa_tribhagi",
+    "label": "Tribhagi variation",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "kalachakra_method",
+    "label": "Kalachakra dasa",
+    "default": 5,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Full cycle fraction, continuous MDs, ADs strictly from dasa cycle (Santhanam)"
+     },
+     {
+      "value": 1,
+      "label": "First dasa fraction, ADs strictly from MDs (Dr. Raman)"
+     },
+     {
+      "value": 2,
+      "label": "Full cycle fraction, continuous MDs & ADs (version 5.0)"
+     },
+     {
+      "value": 3,
+      "label": "First dasa fraction, continuous ADs"
+     },
+     {
+      "value": 4,
+      "label": "First dasa fraction, continuous MDs, ADs from MD like MDs from navamsa (Rao & Rath)"
+     },
+     {
+      "value": 5,
+      "label": "Navamsa progression, standard cycles used for ADs instead of MDs (Raghavacharya)"
+     },
+     {
+      "value": 6,
+      "label": "Full cycle fraction, MDs strictly from cycle, ADs from MD like MDs from navamsa (SM Singh)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "kalachakra_rohini_leo",
+    "label": "Kalachakra: Rohini's 4th pada is",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "Cancer navamsa"
+     },
+     {
+      "value": true,
+      "label": "Leo navamsa"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Rasi dasas",
+  "options": [
+   {
+    "key": "narayana_varga",
+    "label": "Narayana dasa of",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "lagnamsaka_varga",
+    "label": "Lagnamsaka dasa from",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "padanathamsa_varga",
+    "label": "Padanaathaamsa dasa of",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "paryaya_varga",
+    "label": "Paryaaya dasa of",
+    "default": 6,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "sudasa_ad",
+    "label": "Sudasa antardasas",
+    "default": 4,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Like in Narayana dasa"
+     },
+     {
+      "value": 1,
+      "label": "Quadrants from dasa sign (odd/even: forward/backward)"
+     },
+     {
+      "value": 2,
+      "label": "Regular from dasa sign (odd/even: forward/backward)"
+     },
+     {
+      "value": 3,
+      "label": "Quadrants from dasa sign or 7th (odd/even: forward/backward)"
+     },
+     {
+      "value": 4,
+      "label": "Regular from dasa sign or 7th (odd/even: forward/backward)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "shoola_ad",
+    "label": "Shoola dasa antardasas",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "From dasa sign itself"
+     },
+     {
+      "value": 1,
+      "label": "From the stronger of dasa sign and 7th from it"
+     },
+     {
+      "value": 2,
+      "label": "From the lord of the stronger of dasa sign and 7th from it"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "drig_parasara",
+    "label": "Drigdasa",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "Taught by Parasara"
+     },
+     {
+      "value": false,
+      "label": "Taught by SJC teachers in 1998-2007"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "chara_exaltation",
+    "label": "Chara dasa: add/subtract one year if the lord is exalted/debilitated",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Other dasas",
+  "options": [
+   {
+    "key": "moola_lagna",
+    "label": "Moola dasa: use lagna as a candidate",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "moola_moon",
+    "label": "Moola dasa: use Moon as a candidate",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "moola_sun",
+    "label": "Moola dasa: use Sun as a candidate",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "moola_no_correction",
+    "label": "Moola dasa: graha in moolatrikona",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Twelve years"
+     },
+     {
+      "value": true,
+      "label": "Zero years"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "naisargika_no_lord",
+    "label": "Naisargika: mahadasa lord has no antardasa",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "naisargika_3_10",
+    "label": "Naisargika: grahas in 3rd and 10th from dasa lord have no antardasas",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "naisargika_others",
+    "label": "Naisargika: grahas in 2nd, 6th, 11th and 12th from dasa lord have no antardasas",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "tara_parasara",
+    "label": "Tara dasa",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Pt Sanjay Rath's teaching"
+     },
+     {
+      "value": true,
+      "label": "Parasara's definition"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "tara_direction_from_star",
+    "label": "Tara dasa: use nakshatra (savya/apasavya) to reckon direction, instead of sign (odd/even)",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "tara_sesham",
+    "label": "Tara dasa: dasa sesham",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "No dasa sesham"
+     },
+     {
+      "value": 1,
+      "label": "From Moon, like in Vimsottari dasa"
+     },
+     {
+      "value": 2,
+      "label": "From Moon, but in reverse for apasavya nakshatras"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "sudarsana_varga",
+    "label": "Sudarsana Chakra dasa of",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "sudarsana_ad_lord",
+    "label": "Sudarsana Chakra antardasas",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "From dasa sign"
+     },
+     {
+      "value": true,
+      "label": "From the lord of dasa sign"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "buddhi_varga",
+    "label": "Buddhi gati dasa of",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Rasi"
+     },
+     {
+      "value": 1,
+      "label": "D-9"
+     },
+     {
+      "value": 2,
+      "label": "D-2"
+     },
+     {
+      "value": 3,
+      "label": "D-3"
+     },
+     {
+      "value": 4,
+      "label": "D-4"
+     },
+     {
+      "value": 5,
+      "label": "D-5"
+     },
+     {
+      "value": 6,
+      "label": "D-6"
+     },
+     {
+      "value": 7,
+      "label": "D-7"
+     },
+     {
+      "value": 8,
+      "label": "D-8"
+     },
+     {
+      "value": 9,
+      "label": "D-10"
+     },
+     {
+      "value": 10,
+      "label": "D-11"
+     },
+     {
+      "value": 11,
+      "label": "D-12"
+     },
+     {
+      "value": 12,
+      "label": "D-16"
+     },
+     {
+      "value": 13,
+      "label": "D-20"
+     },
+     {
+      "value": 14,
+      "label": "D-24"
+     },
+     {
+      "value": 15,
+      "label": "D-27"
+     },
+     {
+      "value": 16,
+      "label": "D-30"
+     },
+     {
+      "value": 17,
+      "label": "D-40"
+     },
+     {
+      "value": 18,
+      "label": "D-45"
+     },
+     {
+      "value": 19,
+      "label": "D-60"
+     },
+     {
+      "value": 20,
+      "label": "D-81"
+     },
+     {
+      "value": 21,
+      "label": "D-108"
+     },
+     {
+      "value": 22,
+      "label": "D-144"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Tajaka",
+  "options": [
+   {
+    "key": "tajaka_true_year",
+    "label": "Year by",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "Mean solar motion"
+     },
+     {
+      "value": true,
+      "label": "Exact solar motion"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "tajaka_tropical",
+    "label": "Solar year",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Sidereal solar year (mean: 365.256364 days)"
+     },
+     {
+      "value": true,
+      "label": "Tropical solar year (mean: 365.24219 days)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "muntha_method",
+    "label": "Muntha",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Muntha of rasi chart shown in all vargas"
+     },
+     {
+      "value": 1,
+      "label": "Muntha from each varga chart, with antardasas starting from dasa sign"
+     },
+     {
+      "value": 2,
+      "label": "Muntha from each varga chart, with antardasas starting from dasa lord"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Tithi Pravesha",
+  "options": [
+   {
+    "key": "tp_solar_month",
+    "label": "Use solar (as opposed to soli-lunar) months in Tithi Pravesha",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ },
+ {
+  "name": "Calendars",
+  "options": [
+   {
+    "key": "lunar_month_kind",
+    "label": "Lunar month",
+    "default": 1,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Suklanta (month starts & ends at Full Moon)"
+     },
+     {
+      "value": 1,
+      "label": "Amanta (month starts & ends at New Moon)"
+     },
+     {
+      "value": 2,
+      "label": "Solar (month starts when Sun changes sign)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "lunar_tropical",
+    "label": "Lunar months are named from",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Sidereal signs (most popular, star aligned)"
+     },
+     {
+      "value": true,
+      "label": "Tropical signs (Vishnu Purana, season aligned)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "lunar_year_sign",
+    "label": "Sign that begins the lunar year",
+    "default": 11,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "solar_year_sign",
+    "label": "Sun's entry into this sign starts a new solar year",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "solar_tropical",
+    "label": "Solar year in",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Sidereal signs (most popular, star aligned)"
+     },
+     {
+      "value": true,
+      "label": "Tropical signs (Vishnu Purana, season aligned)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Pushkara and Mrityu Bhaga",
+  "options": [
+   {
+    "key": "pushkara_patel",
+    "label": "Pushkara Bhaga definition",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "Given in Jataka Parijatam",
+      "table": [
+       {
+        "name": "Every graha",
+        "degrees": [
+         21,
+         14,
+         18,
+         8,
+         19,
+         9,
+         24,
+         11,
+         23,
+         14,
+         19,
+         9
+        ]
+       }
+      ]
+     },
+     {
+      "value": true,
+      "label": "Given by Sri CS Patel in \"Nadi & Navamsha Astrology\"",
+      "table": [
+       {
+        "name": "Every graha",
+        "degrees": [
+         21,
+         14,
+         24,
+         7,
+         21,
+         14,
+         24,
+         7,
+         21,
+         14,
+         24,
+         7
+        ]
+       }
+      ]
+     }
+    ],
+    "help": "One degree in each sign, the same for every graha; a degree of 21 is the 21st degree, 20 to 21. Jataka Parijatam 1.58 is the classical list; Sri CS Patel's is modern, one degree for each element.",
+    "kind": "choice"
+   },
+   {
+    "key": "mrityu_second_table",
+    "label": "Mrityu Bhaga table",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "Phala Deepika and Brihat Prajapatyam",
+      "table": [
+       {
+        "name": "Sun",
+        "degrees": [
+         20,
+         9,
+         12,
+         6,
+         8,
+         24,
+         16,
+         17,
+         22,
+         2,
+         3,
+         23
+        ]
+       },
+       {
+        "name": "Moon",
+        "degrees": [
+         26,
+         12,
+         13,
+         25,
+         24,
+         11,
+         26,
+         14,
+         13,
+         25,
+         5,
+         12
+        ]
+       },
+       {
+        "name": "Mars",
+        "degrees": [
+         19,
+         28,
+         25,
+         23,
+         29,
+         28,
+         14,
+         21,
+         2,
+         15,
+         11,
+         6
+        ]
+       },
+       {
+        "name": "Mercury",
+        "degrees": [
+         15,
+         14,
+         13,
+         12,
+         8,
+         18,
+         20,
+         10,
+         21,
+         22,
+         7,
+         5
+        ]
+       },
+       {
+        "name": "Jupiter",
+        "degrees": [
+         19,
+         29,
+         12,
+         27,
+         6,
+         4,
+         13,
+         10,
+         17,
+         11,
+         15,
+         28
+        ]
+       },
+       {
+        "name": "Venus",
+        "degrees": [
+         28,
+         15,
+         11,
+         17,
+         10,
+         13,
+         4,
+         6,
+         27,
+         12,
+         29,
+         19
+        ]
+       },
+       {
+        "name": "Saturn",
+        "degrees": [
+         10,
+         4,
+         7,
+         9,
+         12,
+         16,
+         3,
+         18,
+         28,
+         14,
+         13,
+         15
+        ]
+       },
+       {
+        "name": "Rahu",
+        "degrees": [
+         14,
+         13,
+         12,
+         11,
+         24,
+         23,
+         22,
+         21,
+         10,
+         20,
+         18,
+         8
+        ]
+       },
+       {
+        "name": "Ketu",
+        "degrees": [
+         8,
+         18,
+         20,
+         10,
+         21,
+         22,
+         23,
+         24,
+         11,
+         12,
+         13,
+         14
+        ]
+       },
+       {
+        "name": "Maandi",
+        "degrees": [
+         23,
+         24,
+         11,
+         12,
+         13,
+         14,
+         8,
+         18,
+         20,
+         10,
+         21,
+         22
+        ]
+       },
+       {
+        "name": "Lagna",
+        "degrees": [
+         1,
+         9,
+         22,
+         22,
+         25,
+         2,
+         4,
+         23,
+         18,
+         20,
+         24,
+         10
+        ]
+       }
+      ]
+     },
+     {
+      "value": false,
+      "label": "Saravali, Jataka Parijatam and Sarvartha Chintamani",
+      "table": [
+       {
+        "name": "Sun",
+        "degrees": [
+         20,
+         9,
+         12,
+         6,
+         8,
+         24,
+         16,
+         17,
+         22,
+         2,
+         3,
+         23
+        ]
+       },
+       {
+        "name": "Moon",
+        "degrees": [
+         8,
+         25,
+         22,
+         22,
+         21,
+         1,
+         4,
+         23,
+         18,
+         20,
+         20,
+         10
+        ]
+       },
+       {
+        "name": "Mars",
+        "degrees": [
+         19,
+         28,
+         25,
+         23,
+         29,
+         28,
+         14,
+         21,
+         2,
+         15,
+         11,
+         6
+        ]
+       },
+       {
+        "name": "Mercury",
+        "degrees": [
+         15,
+         14,
+         13,
+         12,
+         8,
+         18,
+         20,
+         10,
+         21,
+         22,
+         7,
+         5
+        ]
+       },
+       {
+        "name": "Jupiter",
+        "degrees": [
+         19,
+         29,
+         12,
+         27,
+         6,
+         4,
+         13,
+         10,
+         17,
+         11,
+         15,
+         28
+        ]
+       },
+       {
+        "name": "Venus",
+        "degrees": [
+         28,
+         15,
+         11,
+         17,
+         10,
+         13,
+         4,
+         6,
+         27,
+         12,
+         29,
+         19
+        ]
+       },
+       {
+        "name": "Saturn",
+        "degrees": [
+         10,
+         4,
+         7,
+         9,
+         12,
+         16,
+         3,
+         18,
+         28,
+         14,
+         13,
+         15
+        ]
+       },
+       {
+        "name": "Rahu",
+        "degrees": [
+         14,
+         13,
+         12,
+         11,
+         24,
+         23,
+         22,
+         21,
+         10,
+         20,
+         18,
+         8
+        ]
+       },
+       {
+        "name": "Ketu",
+        "degrees": [
+         8,
+         18,
+         20,
+         10,
+         21,
+         22,
+         23,
+         24,
+         11,
+         12,
+         13,
+         14
+        ]
+       },
+       {
+        "name": "Maandi",
+        "degrees": [
+         23,
+         24,
+         11,
+         12,
+         13,
+         14,
+         8,
+         18,
+         20,
+         10,
+         21,
+         22
+        ]
+       },
+       {
+        "name": "Lagna",
+        "degrees": [
+         1,
+         9,
+         22,
+         22,
+         25,
+         2,
+         4,
+         23,
+         18,
+         20,
+         24,
+         10
+        ]
+       }
+      ]
+     }
+    ],
+    "help": "A degree for each graha, the lagna and Maandi in each sign. The two tables differ only in the Moon's row: Phala Deepika's is its verse 13.10, the Moon's list most texts give (Saravali and Hora Sara read 4 for Virgo); the other table's Moon row has no verse found.",
+    "kind": "choice"
+   },
+   {
+    "key": "mrityu_location",
+    "label": "A Mrityu Bhaga of 19 degrees means",
+    "default": 2,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Starts there, i.e. 19 deg - 20 deg is the region"
+     },
+     {
+      "value": 1,
+      "label": "Mid-point there, i.e. 18.5 deg - 19.5 deg is the region"
+     },
+     {
+      "value": 2,
+      "label": "The 19th degree, i.e. 18 deg - 19 deg is the region"
+     }
+    ],
+    "help": "The texts give a degree, not a span. Counted as the 19th degree, the one in progress from 18 to 19, is the traditional reading.",
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Arudha padas",
+  "options": [
+   {
+    "key": "arudha_exceptions_bhava",
+    "label": "Bhava arudhas",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "Do not use exceptions in bhava arudha padas"
+     },
+     {
+      "value": true,
+      "label": "Use exceptions in bhava arudha padas"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "arudha_exceptions_graha",
+    "label": "Graha arudhas",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "Do not use exceptions in graha arudha padas"
+     },
+     {
+      "value": true,
+      "label": "Use exceptions in graha arudha padas"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "arudha_nodes",
+    "label": "Use Rahu and Ketu as the lords of Aq and Sc when they are stronger than Saturn and Mars",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "arudha_longitude",
+    "label": "Find arudha padas of bhavas using exact longitudes",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "arudha_div_longs",
+    "label": "Use divisional longitudes of grahas for longitude based arudha padas in divisional charts",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "arudha_base",
+    "label": "Base for longitude based arudha padas",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Lagna"
+     },
+     {
+      "value": 1,
+      "label": "Sun"
+     },
+     {
+      "value": 2,
+      "label": "Moon"
+     },
+     {
+      "value": 3,
+      "label": "Mars"
+     },
+     {
+      "value": 4,
+      "label": "Mercury"
+     },
+     {
+      "value": 5,
+      "label": "Jupiter"
+     },
+     {
+      "value": 6,
+      "label": "Venus"
+     },
+     {
+      "value": 7,
+      "label": "Saturn"
+     },
+     {
+      "value": 8,
+      "label": "Rahu"
+     },
+     {
+      "value": 9,
+      "label": "Ketu"
+     },
+     {
+      "value": 10,
+      "label": "Bhava Lagna"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Bhava chart and aspect table",
+  "options": [
+   {
+    "key": "bhava_ref",
+    "label": "Reference for the bhava/chalit chakra",
+    "default": 2,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Lagna"
+     },
+     {
+      "value": 1,
+      "label": "Sun"
+     },
+     {
+      "value": 2,
+      "label": "Moon"
+     },
+     {
+      "value": 3,
+      "label": "Mars"
+     },
+     {
+      "value": 4,
+      "label": "Mercury"
+     },
+     {
+      "value": 5,
+      "label": "Jupiter"
+     },
+     {
+      "value": 6,
+      "label": "Venus"
+     },
+     {
+      "value": 7,
+      "label": "Saturn"
+     },
+     {
+      "value": 8,
+      "label": "Rahu"
+     },
+     {
+      "value": 9,
+      "label": "Ketu"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "bhava_nodes_reversed",
+    "label": "Bhavas from Rahu and Ketu are reckoned anti-zodiacally",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "aspect_full",
+    "label": "Full aspect value in the aspect table",
+    "default": 100,
+    "choices": [
+     {
+      "value": 60,
+      "label": "60"
+     },
+     {
+      "value": 100,
+      "label": "100"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "aspect_parasara",
+    "label": "Aspects of Mars, Jupiter and Saturn",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "As per Parasara's teachings"
+     },
+     {
+      "value": false,
+      "label": "As per Dr Raman's teachings"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Life cycle",
+  "options": [
+   {
+    "key": "lifecycle_years",
+    "label": "Life cycle length for casting a new chart (years)",
+    "default": 144.0,
+    "choices": null,
+    "help": null,
+    "kind": "number",
+    "gt": 0,
+    "le": 1000
+   },
+   {
+    "key": "lifecycle_kind",
+    "label": "Year of the life cycle",
+    "default": "SOLAR",
+    "choices": [
+     {
+      "value": "SOLAR",
+      "label": "Solar longitude based year (360 deg year)"
+     },
+     {
+      "value": "TITHI",
+      "label": "Year with 360 tithis"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Longevity",
+  "options": [
+   {
+    "key": "longevity_orbs",
+    "label": "Yuti and drishti in the longevity rules",
+    "default": true,
+    "choices": [
+     {
+      "value": true,
+      "label": "Within the Tajika deeptamsas (Su 15°, Mo 12°, Ma 8°, Me 7°, Ju 9°, Ve 7°, Sa 9°, Ra and Ke 8°): two grahas within the smaller one, a bhava within the graha's of its cusp"
+     },
+     {
+      "value": false,
+      "label": "By rasi (BPHS): the same sign, or graha drishti on the sign"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "longevity_saturn",
+    "label": "Saturn lowers the three pairs' class (43.47)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Only when he decides as the lagna or 8th lord (he causes the yoga)"
+     },
+     {
+      "value": 1,
+      "label": "Whenever he is among the deciding grahas, his own Saturn-Moon pair too"
+     },
+     {
+      "value": 2,
+      "label": "Never"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "longevity_jupiter",
+    "label": "Jupiter in the 1st or 7th, touched only by benefics, raises the three pairs' class (43.48)",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "longevity_outer_years",
+    "label": "Years for Very short and Extremely long life",
+    "default": false,
+    "choices": [
+     {
+      "value": false,
+      "label": "None: BPHS gives years only for short, medium and long"
+     },
+     {
+      "value": true,
+      "label": "20 (Yogarishta, 43.53) and 120 (the full span in Kali yuga)"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "longevity_pairs_figure",
+    "label": "The three pairs' years in the Summary's average",
+    "default": "rectified",
+    "choices": [
+     {
+      "value": "rectified",
+      "label": "Kept inside the class's range (Jaimini)"
+     },
+     {
+      "value": "literal",
+      "label": "The class's years x (1 - degrees / 30), as 43.45 is worded"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "User defined special point",
+  "options": [
+   {
+    "key": "special_point_on",
+    "label": "Show this special point in charts",
+    "default": false,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   },
+   {
+    "key": "special_point_name",
+    "label": "Named",
+    "default": "Special Point",
+    "choices": null,
+    "help": null,
+    "kind": "text",
+    "max_length": 40
+   },
+   {
+    "key": "special_point_symbol",
+    "label": "Denoted by the symbol",
+    "default": "SP",
+    "choices": null,
+    "help": null,
+    "kind": "text",
+    "max_length": 4
+   },
+   {
+    "key": "special_point_offset",
+    "label": "At this many degrees (decimal)",
+    "default": 0.0,
+    "choices": null,
+    "help": null,
+    "kind": "number",
+    "ge": 0,
+    "lt": 360
+   },
+   {
+    "key": "special_point_after",
+    "label": "The offset is",
+    "default": true,
+    "choices": [
+     {
+      "value": false,
+      "label": "behind"
+     },
+     {
+      "value": true,
+      "label": "ahead of"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_point_kind",
+    "label": "From",
+    "default": "planet",
+    "choices": [
+     {
+      "value": "planet",
+      "label": "A graha"
+     },
+     {
+      "value": "saham",
+      "label": "A sahama"
+     },
+     {
+      "value": "sign",
+      "label": "The beginning of a sign"
+     },
+     {
+      "value": "midpoint",
+      "label": "The mid-point of two grahas"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_point_planet",
+    "label": "The graha (or the first of the mid-point)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Lagna"
+     },
+     {
+      "value": 1,
+      "label": "Sun"
+     },
+     {
+      "value": 2,
+      "label": "Moon"
+     },
+     {
+      "value": 3,
+      "label": "Mars"
+     },
+     {
+      "value": 4,
+      "label": "Mercury"
+     },
+     {
+      "value": 5,
+      "label": "Jupiter"
+     },
+     {
+      "value": 6,
+      "label": "Venus"
+     },
+     {
+      "value": 7,
+      "label": "Saturn"
+     },
+     {
+      "value": 8,
+      "label": "Rahu"
+     },
+     {
+      "value": 9,
+      "label": "Ketu"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_point_planet2",
+    "label": "The second graha of the mid-point",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Lagna"
+     },
+     {
+      "value": 1,
+      "label": "Sun"
+     },
+     {
+      "value": 2,
+      "label": "Moon"
+     },
+     {
+      "value": 3,
+      "label": "Mars"
+     },
+     {
+      "value": 4,
+      "label": "Mercury"
+     },
+     {
+      "value": 5,
+      "label": "Jupiter"
+     },
+     {
+      "value": 6,
+      "label": "Venus"
+     },
+     {
+      "value": 7,
+      "label": "Saturn"
+     },
+     {
+      "value": 8,
+      "label": "Rahu"
+     },
+     {
+      "value": 9,
+      "label": "Ketu"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_point_saham",
+    "label": "The sahama (its number in the Sahamas list, from 0)",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Punya"
+     },
+     {
+      "value": 1,
+      "label": "Vidya"
+     },
+     {
+      "value": 2,
+      "label": "Yasas"
+     },
+     {
+      "value": 3,
+      "label": "Mitra"
+     },
+     {
+      "value": 4,
+      "label": "Mahatmya"
+     },
+     {
+      "value": 5,
+      "label": "Asha"
+     },
+     {
+      "value": 6,
+      "label": "Samartha"
+     },
+     {
+      "value": 7,
+      "label": "Bhratru"
+     },
+     {
+      "value": 8,
+      "label": "Gaurava"
+     },
+     {
+      "value": 9,
+      "label": "Pitru"
+     },
+     {
+      "value": 10,
+      "label": "Rajya"
+     },
+     {
+      "value": 11,
+      "label": "Matru"
+     },
+     {
+      "value": 12,
+      "label": "Putra"
+     },
+     {
+      "value": 13,
+      "label": "Jeeva"
+     },
+     {
+      "value": 14,
+      "label": "Karma"
+     },
+     {
+      "value": 15,
+      "label": "Roga"
+     },
+     {
+      "value": 16,
+      "label": "Kali"
+     },
+     {
+      "value": 17,
+      "label": "Sastra"
+     },
+     {
+      "value": 18,
+      "label": "Bandhu"
+     },
+     {
+      "value": 19,
+      "label": "Mrityu"
+     },
+     {
+      "value": 20,
+      "label": "Paradesa"
+     },
+     {
+      "value": 21,
+      "label": "Artha"
+     },
+     {
+      "value": 22,
+      "label": "Paradara"
+     },
+     {
+      "value": 23,
+      "label": "Vanik"
+     },
+     {
+      "value": 24,
+      "label": "Karyasiddhi"
+     },
+     {
+      "value": 25,
+      "label": "Vivaha"
+     },
+     {
+      "value": 26,
+      "label": "Santapa"
+     },
+     {
+      "value": 27,
+      "label": "Sraddha"
+     },
+     {
+      "value": 28,
+      "label": "Preeti"
+     },
+     {
+      "value": 29,
+      "label": "Jadya"
+     },
+     {
+      "value": 30,
+      "label": "Vyapara"
+     },
+     {
+      "value": 31,
+      "label": "Satru"
+     },
+     {
+      "value": 32,
+      "label": "Jalapatana"
+     },
+     {
+      "value": 33,
+      "label": "Bandhana"
+     },
+     {
+      "value": 34,
+      "label": "Apamrityu"
+     },
+     {
+      "value": 35,
+      "label": "Labha"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_point_sign",
+    "label": "The sign",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "Aries"
+     },
+     {
+      "value": 1,
+      "label": "Taurus"
+     },
+     {
+      "value": 2,
+      "label": "Gemini"
+     },
+     {
+      "value": 3,
+      "label": "Cancer"
+     },
+     {
+      "value": 4,
+      "label": "Leo"
+     },
+     {
+      "value": 5,
+      "label": "Virgo"
+     },
+     {
+      "value": 6,
+      "label": "Libra"
+     },
+     {
+      "value": 7,
+      "label": "Scorpio"
+     },
+     {
+      "value": 8,
+      "label": "Sagittarius"
+     },
+     {
+      "value": 9,
+      "label": "Capricorn"
+     },
+     {
+      "value": 10,
+      "label": "Aquarius"
+     },
+     {
+      "value": 11,
+      "label": "Pisces"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   }
+  ]
+ },
+ {
+  "name": "Graha special lagna",
+  "options": [
+   {
+    "key": "special_lagna_on",
+    "label": "Show this special lagna in charts (research)",
+    "default": false,
+    "choices": null,
+    "help": "At the longitude of the chosen graha when it rose, moving this many circles a day since. Jupiter and 9 shows as Ju9.",
+    "kind": "bool"
+   },
+   {
+    "key": "special_lagna_planet",
+    "label": "Graha used",
+    "default": 1,
+    "choices": [
+     {
+      "value": 1,
+      "label": "Sun"
+     },
+     {
+      "value": 2,
+      "label": "Moon"
+     },
+     {
+      "value": 3,
+      "label": "Mars"
+     },
+     {
+      "value": 4,
+      "label": "Mercury"
+     },
+     {
+      "value": 5,
+      "label": "Jupiter"
+     },
+     {
+      "value": 6,
+      "label": "Venus"
+     },
+     {
+      "value": 7,
+      "label": "Saturn"
+     },
+     {
+      "value": 8,
+      "label": "Rahu"
+     },
+     {
+      "value": 9,
+      "label": "Ketu"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_lagna_speed",
+    "label": "Speed factor",
+    "default": 5,
+    "choices": [
+     {
+      "value": 1,
+      "label": "1"
+     },
+     {
+      "value": 2,
+      "label": "2"
+     },
+     {
+      "value": 3,
+      "label": "3"
+     },
+     {
+      "value": 4,
+      "label": "4"
+     },
+     {
+      "value": 5,
+      "label": "5"
+     },
+     {
+      "value": 6,
+      "label": "6"
+     },
+     {
+      "value": 7,
+      "label": "7"
+     },
+     {
+      "value": 8,
+      "label": "8"
+     },
+     {
+      "value": 9,
+      "label": "9"
+     },
+     {
+      "value": 10,
+      "label": "10"
+     },
+     {
+      "value": 11,
+      "label": "11"
+     },
+     {
+      "value": 12,
+      "label": "12"
+     },
+     {
+      "value": 13,
+      "label": "13"
+     },
+     {
+      "value": 14,
+      "label": "14"
+     },
+     {
+      "value": 15,
+      "label": "15"
+     },
+     {
+      "value": 16,
+      "label": "16"
+     },
+     {
+      "value": 17,
+      "label": "17"
+     },
+     {
+      "value": 18,
+      "label": "18"
+     },
+     {
+      "value": 19,
+      "label": "19"
+     },
+     {
+      "value": 20,
+      "label": "20"
+     },
+     {
+      "value": 21,
+      "label": "21"
+     },
+     {
+      "value": 22,
+      "label": "22"
+     },
+     {
+      "value": 23,
+      "label": "23"
+     },
+     {
+      "value": 24,
+      "label": "24"
+     }
+    ],
+    "help": null,
+    "kind": "choice"
+   },
+   {
+    "key": "special_lagna_nodes_reverse",
+    "label": "Go in reverse for Rahu and Ketu",
+    "default": true,
+    "choices": null,
+    "help": null,
+    "kind": "bool"
+   }
+  ]
+ }
+]

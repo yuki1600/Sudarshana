@@ -11,9 +11,6 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-use pyo3::create_exception;
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
-use pyo3::prelude::*;
 use xalen_coords::{gast_deg, mean_obliquity, nutation_2000b, precession_bias_matrix_iau2006, rotate3, transpose3};
 use xalen_ephem::{mean_lunar_node, De440Reader, EphemerisError};
 use xalen_time::JdTT;
@@ -36,18 +33,37 @@ const SPEED_STEP: f64 = 1e-4;
 /// Step of the Moon's velocity for the osculating (true) node, days.
 const NODE_STEP: f64 = 0.01;
 
-create_exception!(jpl_kernel, OutOfRange, PyValueError, "The moment is outside the kernel's span.");
+/// Why a position could not be given.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Error {
+    /// The moment is outside the kernel's span (the Python module raises `jpl_kernel.OutOfRange`, a ValueError).
+    OutOfRange(String),
+    /// A body the kernel does not have (a ValueError in Python).
+    NoBody(String),
+    /// No kernel loaded, or the kernel could not be read (a RuntimeError in Python).
+    Kernel(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::OutOfRange(m) | Error::NoBody(m) | Error::Kernel(m) => f.write_str(m),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
 
 static KERNEL: OnceLock<De440Reader> = OnceLock::new();
 
-fn kernel() -> PyResult<&'static De440Reader> {
-    KERNEL.get().ok_or_else(|| PyRuntimeError::new_err("no kernel loaded: call jpl_kernel.load(path) first"))
+fn kernel() -> Result<&'static De440Reader, Error> {
+    KERNEL.get().ok_or_else(|| Error::Kernel("no kernel loaded: call jpl_kernel.load(path) first".into()))
 }
 
-fn py_err(e: EphemerisError) -> PyErr {
+fn kernel_err(e: EphemerisError) -> Error {
     match e {
-        EphemerisError::EpochOutOfRange(jd) => OutOfRange::new_err(format!("JD {jd} is outside the kernel")),
-        e => PyRuntimeError::new_err(e.to_string()),
+        EphemerisError::EpochOutOfRange(jd) => Error::OutOfRange(format!("JD {jd} is outside the kernel")),
+        e => Error::Kernel(e.to_string()),
     }
 }
 
@@ -290,61 +306,58 @@ fn place(k: &De440Reader, body: i32, tt: f64, ut: f64, o: Opts, topo: Option<(f6
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Python
+// The engine's calls (the web server's jpl_kernel module wraps these: engine/python)
 // ---------------------------------------------------------------------------------------------------------------------
 
 /// Load the kernel at `path` (once a process) and return its span (first and last Julian day, TDB) and its label.
-#[pyfunction]
-fn load(path: &str) -> PyResult<(f64, f64, String)> {
+pub fn load(path: &str) -> Result<(f64, f64, String), Error> {
     if KERNEL.get().is_none() {
-        let reader = De440Reader::from_file(Path::new(path)).map_err(|e| PyRuntimeError::new_err(format!("{path}: {e}")))?;
+        let reader = De440Reader::from_file(Path::new(path)).map_err(|e| Error::Kernel(format!("{path}: {e}")))?;
         let _ = KERNEL.set(reader); // another thread's copy of the same file may have won
     }
     let k = kernel()?;
     Ok((k.header().jd_start, k.header().jd_end, k.kernel_id().unwrap_or("SPK").to_string()))
 }
 
-/// swe_calc_ut's (lon, lat, distance, and their speeds a day) for Swiss Ephemeris body `body` (0 Sun, 1 Moon,
-/// 2-9 Mercury..Pluto, 10 mean node, 11 true node) at TT `tt` (UT `ut`, for the sidereal time). `light`: light-time
-/// (off = the geometric, "true" position); `deflect`, `aberrate`: the Sun's light deflection, annual aberration;
-/// `nutate`: the true equinox (off = mean); `equatorial`: right ascension and declination; `topo`: the observer at
-/// (east longitude, latitude, metres) instead of the Earth's centre (not for the nodes, as Swiss Ephemeris).
-#[pyfunction]
-#[pyo3(signature = (tt, ut, body, light, deflect, aberrate, nutate, equatorial, speed, topo=None))]
-#[allow(clippy::too_many_arguments)]
-fn calc(
-    tt: f64,
-    ut: f64,
-    body: i32,
-    light: bool,
-    deflect: bool,
-    aberrate: bool,
-    nutate: bool,
-    equatorial: bool,
-    speed: bool,
-    topo: Option<(f64, f64, f64)>,
-) -> PyResult<(f64, f64, f64, f64, f64, f64)> {
-    if naif(body).is_none() && body != 10 && body != 11 {
-        return Err(PyValueError::new_err(format!("body {body} is not in the kernel")));
-    }
-    let k = kernel()?;
-    let o = Opts { light, deflect, aberrate, nutate, equatorial };
-    let topo = if body >= 10 { None } else { topo };
-    let x = place(k, body, tt, ut, o, topo).map_err(py_err)?;
-    if !speed {
-        return Ok((x[0], x[1], x[2], 0.0, 0.0, 0.0));
-    }
-    let a = place(k, body, tt - SPEED_STEP, ut - SPEED_STEP, o, topo).map_err(py_err)?;
-    let b = place(k, body, tt + SPEED_STEP, ut + SPEED_STEP, o, topo).map_err(py_err)?;
-    let per_day = 0.5 / SPEED_STEP;
-    let dlon = (b[0] - a[0] + 540.0).rem_euclid(360.0) - 180.0;
-    Ok((x[0], x[1], x[2], dlon * per_day, (b[1] - a[1]) * per_day, (b[2] - a[2]) * per_day))
+/// The span of the loaded kernel, if one is.
+pub fn span() -> Option<(f64, f64)> {
+    KERNEL.get().map(|k| (k.header().jd_start, k.header().jd_end))
 }
 
-#[pymodule]
-fn jpl_kernel(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(load, m)?)?;
-    m.add_function(wrap_pyfunction!(calc, m)?)?;
-    m.add("OutOfRange", m.py().get_type::<OutOfRange>())?;
-    Ok(())
+/// The position flags of [`calc`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Flags {
+    /// light-time (off = the geometric, "true" position)
+    pub light: bool,
+    /// the Sun's light deflection
+    pub deflect: bool,
+    /// annual aberration
+    pub aberrate: bool,
+    /// the true equinox (off = mean)
+    pub nutate: bool,
+    /// right ascension and declination
+    pub equatorial: bool,
+    /// the speeds too
+    pub speed: bool,
+}
+
+/// swe_calc_ut's (lon, lat, distance, and their speeds a day) for Swiss Ephemeris body `body` (0 Sun, 1 Moon,
+/// 2-9 Mercury..Pluto, 10 mean node, 11 true node) at TT `tt` (UT `ut`, for the sidereal time); `topo`: the observer at
+/// (east longitude, latitude, metres) instead of the Earth's centre (not for the nodes, as Swiss Ephemeris).
+pub fn calc(tt: f64, ut: f64, body: i32, f: Flags, topo: Option<(f64, f64, f64)>) -> Result<[f64; 6], Error> {
+    if naif(body).is_none() && body != 10 && body != 11 {
+        return Err(Error::NoBody(format!("body {body} is not in the kernel")));
+    }
+    let k = kernel()?;
+    let o = Opts { light: f.light, deflect: f.deflect, aberrate: f.aberrate, nutate: f.nutate, equatorial: f.equatorial };
+    let topo = if body >= 10 { None } else { topo };
+    let x = place(k, body, tt, ut, o, topo).map_err(kernel_err)?;
+    if !f.speed {
+        return Ok([x[0], x[1], x[2], 0.0, 0.0, 0.0]);
+    }
+    let a = place(k, body, tt - SPEED_STEP, ut - SPEED_STEP, o, topo).map_err(kernel_err)?;
+    let b = place(k, body, tt + SPEED_STEP, ut + SPEED_STEP, o, topo).map_err(kernel_err)?;
+    let per_day = 0.5 / SPEED_STEP;
+    let dlon = (b[0] - a[0] + 540.0).rem_euclid(360.0) - 180.0;
+    Ok([x[0], x[1], x[2], dlon * per_day, (b[1] - a[1]) * per_day, (b[2] - a[2]) * per_day])
 }

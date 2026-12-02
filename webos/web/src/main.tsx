@@ -3,6 +3,19 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { pull } from "./kept";
 import { startSelectKeys } from "./selectKeys";
+// The page's fonts, served with the build (fontsource: Google Fonts' own files, OFL): the same on the web and in the desktop
+// app, offline too, and no request to another site. Each loads only the scripts a page shows (unicode-range)
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-sans/700.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/eczar/400.css";
+import "@fontsource/eczar/500.css";
+import "@fontsource/eczar/600.css";
+import "@fontsource/eczar/700.css";
+import "@fontsource/tiro-devanagari-sanskrit/400.css";
 import "./styles.css";
 
 startSelectKeys();

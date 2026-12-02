@@ -1,0 +1,10 @@
+[package]
+name = "swisseph"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The Swiss Ephemeris 2.10.03 (the version pyswisseph 2.10.3.2 bundles, so both engines give the same numbers), compiled in, behind one process-wide lock"
+build = "build.rs"
+
+[build-dependencies]
+cc = "1"

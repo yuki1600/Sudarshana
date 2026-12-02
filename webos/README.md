@@ -110,7 +110,8 @@ The web app. The repo's other folders are in the [root README](../README.md).
 └── start.sh, host.sh, refresh.sh, Dockerfile   run, share, reload, containerise
 ```
 
-The Rust modules the server imports (`jpl_kernel`, `traditions`) are in [../engine/](../engine/).
+The Rust engine the server imports (`sudarshana_engine`: the routes it has ported, XALEN, Traditions) is in
+[../engine/](../engine/); the desktop app links the same engine ([../desktop/](../desktop/)).
 
 ---
 
@@ -137,8 +138,10 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Both ephemerides read NASA JPL's DE442 from `ephemeris/jpl/` (git-ignored): the Swiss Ephemeris its binary file, built
 from JPL's ASCII files, and the XALEN Ephemeris engine (Settings › Ephemeris) its SPK kernel. `./start.sh` fetches both
-(`core_logic.ephemeris.fetch_jpl_files()` by hand) and builds XALEN's Rust module `../engine/jpl_kernel`, which needs
-Rust ([rustup.rs](https://rustup.rs)); by hand, `.venv/bin/pip install ../engine/jpl_kernel`.
+(`core_logic.ephemeris.fetch_jpl_files()` by hand) and builds the Rust engine's module, `sudarshana_engine`, which needs
+Rust ([rustup.rs](https://rustup.rs)); by hand, `.venv/bin/pip install ../engine/python`. The engine answers the routes
+it has taken over from the Python (`server/engine.py`; `SUDARSHANA_ENGINE=off` gives them all back to the Python) and
+carries XALEN and the Traditions tab; without Rust the Python answers everything.
 
 **Sharing it.** `./host.sh start` puts the app on a free Cloudflare quick tunnel (`./host.sh status` gives the link,
 `./host.sh stop` ends it). For a cloud host, the `Dockerfile` builds one container (from the repo root: `docker build -f webos/Dockerfile .`); settings go in `.env` (see

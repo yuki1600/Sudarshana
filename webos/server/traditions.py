@@ -22,7 +22,7 @@ from core_logic.chinese_calendar import lunar_date
 from . import service
 
 try:
-    import traditions as T
+    from sudarshana_engine import traditions as T
 except ImportError:
     T = None
 
@@ -35,8 +35,8 @@ YEAR = 365.2422
 
 def _need() -> None:
     if T is None:
-        raise E.EphemerisUnavailable("the Traditions tab needs its native module: run ./start.sh, which builds engine/traditions "
-                                     "(Rust, https://rustup.rs)")
+        raise E.EphemerisUnavailable("the Traditions tab needs its native module: run ./start.sh, which builds the Rust engine "
+                                     "(engine/, https://rustup.rs)")
 
 
 def _local(b: E.BirthData) -> float:
@@ -221,4 +221,4 @@ def compute(part: str, birth, settings, system: str = "placidus", male: bool = T
 
 def available() -> Optional[str]:
     """None when the tab can calculate; else what is missing."""
-    return None if T else "engine/traditions is not built (./start.sh builds it with Rust)"
+    return None if T else "the Rust engine is not built (./start.sh builds it with Rust)"

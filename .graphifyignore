@@ -1,5 +1,10 @@
 # graphify: code only (webos/: core_logic, server, web/src, tools; engine/: Rust); see CLAUDE.md
 target/
+# the Swiss Ephemeris' own C sources, vendored unchanged; the desktop app's tools and generated files
+engine/swisseph/csrc/
+desktop/node_modules/
+desktop/src-tauri/gen/
+desktop/src-tauri/icons/
 webos/BTS/
 archive/
 # local-only tests (.gitignore)

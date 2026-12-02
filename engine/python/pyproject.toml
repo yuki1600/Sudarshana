@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sudarshana-engine"
+description = "Sudarshana's Rust engine for the web server (webos/server/app/engine_routes.py, core_logic/ephemeris/jpl.py, server/traditions.py)"
+requires-python = ">=3.9"
+dynamic = ["version"]
+
+[tool.maturin]
+bindings = "pyo3"
+module-name = "sudarshana_engine"

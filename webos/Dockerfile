@@ -12,14 +12,16 @@ RUN npm ci
 COPY webos/web/ ./
 RUN npm run build
 
-# The Rust engine's modules (engine/jpl_kernel, engine/traditions) as wheels for the app's Python, and NASA JPL's DE442
-# for both ephemerides (the kernel, and the binary file the Swiss Ephemeris reads, built from JPL's ASCII; SHA-256 checked)
+# The Rust engine (engine/) as a wheel for the app's Python (the module sudarshana_engine), and NASA JPL's DE442 for both
+# ephemerides (the kernel, and the binary file the Swiss Ephemeris reads, built from JPL's ASCII; SHA-256 checked).
+# The engine embeds data/settings_schema.json, so that comes along
 FROM python:3.11-slim AS jpl
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 ENV PATH=/root/.cargo/bin:$PATH
 COPY engine /engine
-RUN pip wheel --no-cache-dir /engine/jpl_kernel /engine/traditions -w /wheels
+COPY webos/data/settings_schema.json /webos/data/settings_schema.json
+RUN pip wheel --no-cache-dir /engine/python -w /wheels
 COPY webos/core_logic /app/core_logic
 RUN cd /app && python -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()"
 

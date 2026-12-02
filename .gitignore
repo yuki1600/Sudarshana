@@ -48,8 +48,9 @@ yarn-error.log*
 
 # Settings > Ephemeris "XALEN": NASA JPL's DE442 kernel (114 MB, webos/start.sh downloads it)
 webos/ephemeris/jpl/
-# Rust build output (engine/ crates, later desktop/)
+# Rust build output (engine/, desktop/src-tauri/) and Tauri's generated schemas
 target/
+desktop/src-tauri/gen/
 
 # Accounts (webos/server/auth.py)
 webos/databases/accounts.db

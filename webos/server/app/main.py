@@ -7,9 +7,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from .. import auth
+from ..engine import EngineRoutes
 
 # No /docs, /redoc or /openapi.json: they sit outside /api, so they would hand anyone who finds the site a map of every route
 app = FastAPI(title="Sudarshana", docs_url=None, redoc_url=None, openapi_url=None)
+# first, so innermost: the Rust engine answers its routes only after the host check, the sign-in gate and the body limit
+app.add_middleware(EngineRoutes)
 app.add_middleware(GZipMiddleware, minimum_size=2048)   # the mundane databases run to megabytes of JSON
 app.include_router(auth.router)
 
@@ -19,10 +22,11 @@ ALLOWED_HOSTS = [h.strip().lower() for h in os.environ.get("ALLOWED_HOSTS", "127
 if urllib.parse.urlsplit(auth.PUBLIC_URL).hostname:
     ALLOWED_HOSTS.append(urllib.parse.urlsplit(auth.PUBLIC_URL).hostname)
 MAX_BODY = 2 * 2 ** 20   # bytes; the largest request the app sends is a few hundred KB (themes, a chart, an avatar)
-# The page loads its own scripts only, Google Fonts' styles and fonts, and pictures from itself or data:/blob: URLs; no one
-# may frame it. Sign in with Google needs nothing more (its flow is redirects); Google's JavaScript button would.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
+# The page loads its own scripts, styles and fonts only (the fonts come with the build), and pictures from itself or
+# data:/blob: URLs; no one may frame it. Sign in with Google needs nothing more (its flow is redirects); Google's
+# JavaScript button would. The desktop app sends the same (desktop/src-tauri/src/serve.rs CSP; test_engine checks it)
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
            "Referrer-Policy": "same-origin", "Cross-Origin-Opener-Policy": "same-origin-allow-popups",

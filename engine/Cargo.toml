@@ -1,0 +1,24 @@
+# The Rust engine: one workspace, one lock file, one version for every platform (PLATFORM_PLAN.md section 3).
+#   sudarshana/  the engine and its /api router (pure Rust): the desktop app links it, the web server imports it
+#   python/      the web server's module, sudarshana_engine (PyO3), over sudarshana/
+#   swisseph/    the Swiss Ephemeris, compiled in
+#   jpl_kernel/  positions from NASA JPL's DE442 kernel (Settings > Ephemeris "XALEN")
+#   traditions/  the Traditions tab
+[workspace]
+resolver = "2"
+members = ["sudarshana", "python", "swisseph", "jpl_kernel", "traditions"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+
+# Release builds are what ship (PLATFORM_PLAN.md section 6): optimised machine code with no symbols, no debug
+# information and no source paths (--remap-path-prefix, passed by the builds, since it names the build machine's paths).
+# Panics unwind: the API boundary catches one and answers 500, where abort would take the web server down with it.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+debug = false
+incremental = false

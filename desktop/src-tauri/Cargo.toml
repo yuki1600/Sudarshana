@@ -1,0 +1,33 @@
+[package]
+name = "sudarshana-desktop"
+version = "0.2.0"
+edition = "2021"
+publish = false
+description = "Sudarshana for macOS and Windows: the web app's UI and the Rust engine in one window"
+
+[lib]
+name = "sudarshana_desktop"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-opener = "2"
+serde_json = { version = "1", features = ["preserve_order"] }
+# the engine every platform shares: every /api request is answered by it, in this process
+sudarshana = { path = "../../engine/sudarshana" }
+
+# Its own workspace: Tauri's crates stay out of the engine's builds
+[workspace]
+
+# What ships (PLATFORM_PLAN.md section 6): optimised machine code with no symbols, no debug information and no source
+# paths (--remap-path-prefix, .cargo/config.toml). Panics unwind: the engine catches one per request and answers 500.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+strip = true
+debug = false
+incremental = false

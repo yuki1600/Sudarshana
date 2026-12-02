@@ -1,0 +1,118 @@
+//! The `/api` the UI calls, answered by the engine: the same routes, bodies and answers as the web server's Python
+//! (webos/server/app), so the UI can't tell which answered. The web server sends every request for a route here first
+//! (server/app/engine_routes.py) and the desktop app sends all of them (desktop/src-tauri).
+//!
+//! [`handle`] gives `None` for a route the engine doesn't serve yet, or a request it can't answer yet (a setting whose
+//! calculation isn't ported): the web server's Python answers those, and the desktop app says they need the web app.
+
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use serde_json::{json, Value};
+
+use crate::error::{Error, Result};
+
+mod sky;
+
+/// A request as the UI sent it.
+pub struct Request<'a> {
+    pub method: &'a str,
+    /// "/api/sky"
+    pub path: &'a str,
+    /// the query string, without its "?"
+    pub query: &'a str,
+    pub body: &'a [u8],
+}
+
+/// The answer: a status and a JSON body.
+pub struct Response {
+    pub status: u16,
+    pub body: String,
+}
+
+type Handler = fn(&Request) -> Result<Value>;
+
+struct Route {
+    method: &'static str,
+    path: &'static str,
+    handler: Handler,
+}
+
+/// Every route the engine serves. A route is added here when its whole calculation is in the engine; the Python
+/// route stays as the reference until the port's parity check passes (PLATFORM_PLAN.md section 8).
+const ROUTES: &[Route] = &[
+    Route { method: "GET", path: "/api/sky", handler: sky::sky },
+    Route { method: "GET", path: "/api/settings/schema", handler: settings_schema },
+];
+
+fn find(method: &str, path: &str) -> Option<&'static Route> {
+    ROUTES.iter().find(|r| r.method == method && r.path == path)
+}
+
+/// Whether the engine serves this route at all (it may still decline a request to it).
+pub fn serves(method: &str, path: &str) -> bool {
+    find(method, path).is_some()
+}
+
+/// The routes the engine serves, (method, path).
+pub fn routes() -> Vec<(&'static str, &'static str)> {
+    ROUTES.iter().map(|r| (r.method, r.path)).collect()
+}
+
+fn detail(status: u16, message: &str) -> Response {
+    Response { status, body: json!({ "detail": message }).to_string() }
+}
+
+/// Answer a request, or `None` when the engine doesn't (yet). Errors come back as the Python's exception handlers
+/// give them: 422 for a wrong request or a Swiss Ephemeris error, 503 for missing data, 500 for anything else; a
+/// panic is caught and answered 500, never taking the server or the app down.
+pub fn handle(req: &Request) -> Option<Response> {
+    let route = find(req.method, req.path)?;
+    match catch_unwind(AssertUnwindSafe(|| (route.handler)(req))) {
+        Ok(Ok(v)) => Some(Response { status: 200, body: serde_json::to_string(&v).unwrap_or_else(|_| "null".into()) }),
+        Ok(Err(Error::NotPorted(_))) => None,
+        Ok(Err(Error::Invalid(m))) => Some(detail(422, &m)),
+        Ok(Err(e @ Error::Swe(_))) => Some(detail(422, &e.to_string())),
+        Ok(Err(Error::Unavailable(m))) => Some(detail(503, &m)),
+        Ok(Err(Error::Value(_))) | Err(_) => Some(detail(500, "Internal Server Error")),
+    }
+}
+
+/// The request's JSON body.
+#[allow(dead_code)] // the POST routes, as they are ported
+pub(crate) fn body(req: &Request) -> Result<Value> {
+    serde_json::from_slice(req.body).map_err(|e| Error::Invalid(format!("the body is not JSON: {e}")))
+}
+
+/// What `_found` does for a route: a ValueError (a search or a date out of range) is the form's to show, 422.
+#[allow(dead_code)]
+pub(crate) fn found<T>(r: Result<T>) -> Result<T> {
+    r.map_err(|e| match e {
+        Error::Value(m) => Error::Invalid(m),
+        e => e,
+    })
+}
+
+/// GET /api/settings/schema: the Settings screen's groups and options.
+fn settings_schema(_req: &Request) -> Result<Value> {
+    Ok(crate::settings::schema())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_routes_are_declined() {
+        let r = Request { method: "POST", path: "/api/nothing", query: "", body: b"" };
+        assert!(handle(&r).is_none());
+        assert!(!serves("GET", "/api/nothing"));
+        assert!(serves("GET", "/api/sky"));
+    }
+
+    #[test]
+    fn schema_is_served() {
+        let r = handle(&Request { method: "GET", path: "/api/settings/schema", query: "", body: b"" }).unwrap();
+        assert_eq!(r.status, 200);
+        assert!(r.body.starts_with("[{\"name\":\"Model and ayanamsa\""));
+    }
+}

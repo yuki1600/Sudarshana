@@ -1,6 +1,6 @@
 """jpl: part of ephemeris. Settings > Ephemeris "XALEN": the grahas' positions from NASA JPL's DE442 kernel, read by
-the XALEN Ephemeris engine (engine/jpl_kernel: its SPK reader, IAU 2006 precession and IAU 2000B nutation) instead of
-the Swiss Ephemeris (docs/SOURCES.md section 1).
+the XALEN Ephemeris engine (engine/jpl_kernel, in the Rust engine's module sudarshana_engine: its SPK reader, IAU 2006
+precession and IAU 2000B nutation) instead of the Swiss Ephemeris (docs/SOURCES.md section 1).
 
 ``engine(cfg)`` is swisseph itself, or for ``cfg.ephemeris == "xalen"`` swisseph with ``calc_ut`` answered from the
 kernel for the Sun, the Moon, the planets and the nodes under the same position flags (true or apparent, aberration,
@@ -22,7 +22,7 @@ import threading
 from typing import Iterable, Iterator, List, Optional, Tuple
 from .config import EphemerisConfig, EphemerisUnavailable, JPL_EPHE_PATH, JPL_FILE, _ephe_flag, _require_swe
 try:
-    import jpl_kernel
+    from sudarshana_engine import jpl_kernel
 except ImportError:
     jpl_kernel = None
 
@@ -93,7 +93,7 @@ def engine(cfg: EphemerisConfig):
         if _ENGINE is None:
             if jpl_kernel is None:
                 raise EphemerisUnavailable("the XALEN ephemeris needs its native module: run ./start.sh, which builds "
-                                           "engine/jpl_kernel (Rust, https://rustup.rs)")
+                                           "the Rust engine (engine/, https://rustup.rs)")
             if not os.path.isfile(KERNEL_PATH):
                 raise EphemerisUnavailable("the XALEN ephemeris needs NASA JPL's DE442 kernel: run ./start.sh, which "
                                            "downloads it to ephemeris/jpl/")
