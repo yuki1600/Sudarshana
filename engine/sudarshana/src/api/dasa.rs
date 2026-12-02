@@ -24,6 +24,32 @@ fn year_name(definition: i64) -> &'static str {
     }
 }
 
+/// The chart the dasas read (service._dasa: settings.jchart with the day's lords by the settings' day definitions).
+fn dasa_chart(c: &ctx::Ctx) -> Result<DasaChart> {
+    let jc = JChart::with_options(&c.ch, &c.varga_options())?;
+    let day = {
+        let mut sw = swisseph::lock();
+        crate::ephemeris::day_lords(&mut sw, &c.birth, &c.cfg, c.s.bool("kaala_day_night_separate"), c.s.int("weekday_definition"),
+                                    c.s.int("mahakala_definition"))?
+    };
+    Ok(DasaChart::new(jc, &c.ch, day, c.nakshatra_correction))
+}
+
+/// POST /api/dasa/best: the nakshatra dasa that suits the chart best (service.best_dasa).
+pub fn best(req: &Request) -> Result<Value> {
+    let c = ctx::from_body(&body(req)?)?;
+    let dc = dasa_chart(&c)?;
+    let sb = {
+        let mut sw = swisseph::lock();
+        crate::shadbala::chart_shadbala(&mut sw, &c.birth, &c.ch, &c.cfg)?
+    };
+    let mut retrograde = vec![false];
+    retrograde.extend(ctx::PLANETS.iter().map(|p| c.retrograde(p)));
+    let mut percent = vec![0.0];
+    percent.extend(sb.planets[..7].iter().map(|(_, m)| m["percent"].as_f64().unwrap_or(0.0)));
+    Ok(crate::dasa::conditional::best_dasa(&dc, &retrograde, c.s.bool("combustion_by_motion"), &percent, c.s.bool("combustion_classical")))
+}
+
 /// GET /api/dasas
 pub fn dasas(_req: &Request) -> Result<Value> {
     Ok(catalogue::listing())
@@ -119,13 +145,7 @@ pub fn dasa(req: &Request) -> Result<Value> {
     // a ValueError anywhere (the chart, the clock, a period) is a 422, as _on_dasa catches it
     let (lv, definition) = found((|| -> Result<(Value, i64)> {
         let c = ctx::from_body(&b)?;
-        let jc = JChart::with_options(&c.ch, &c.varga_options())?;
-        let day = {
-            let mut sw = swisseph::lock();
-            crate::ephemeris::day_lords(&mut sw, &c.birth, &c.cfg, c.s.bool("kaala_day_night_separate"), c.s.int("weekday_definition"),
-                                        c.s.int("mahakala_definition"))?
-        };
-        let dc = DasaChart::new(jc, &c.ch, day, c.nakshatra_correction);
+        let dc = dasa_chart(&c)?;
         let definition = c.s.int("year_definition");
         let clock = Clock::of(&c.birth, &c.cfg, definition, c.s.float("year_length"))?;
         let kw: Map<String, Value> = catalogue::options(key, &c.s);

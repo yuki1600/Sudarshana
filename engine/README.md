@@ -39,6 +39,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/strengths`, `POST /api/bars` (shadbala, bhava bala, vimsopaka, vaiseshikamsa, the yogas, Tajaka's balas) | 2026-12-02 |
 | `POST /api/aspect_table` | 2026-12-02 |
 | `POST /api/yogas`, `GET /api/yogas/list` (the Yogas tab: any division or group, house placements by bhava) | 2026-12-02 |
+| `POST /api/dasa/best` (which nakshatra dasa suits the chart) | 2026-12-02 |
 | `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa is still the Python's) | 2026-12-02 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,

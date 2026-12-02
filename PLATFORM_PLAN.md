@@ -191,7 +191,7 @@ Tajaka's balas, the 49 dasas (their year clocks, options, typed strengths and ev
 places database and the IANA zones, and these routes: `/api/sky`, `/api/settings/schema`,
 `/api/chart`, `/api/jhd/parse`, `/api/jhd/export`, `/api/samples`, `/api/panel`, `/api/key_info`, `/api/ashtakavarga`,
 `/api/countries`, `/api/states`, `/api/places`, `/api/zone`, `/api/timezone`, `/api/step`, `/api/strengths`,
-`/api/bars`, `/api/aspect_table`, `/api/yogas`, `/api/yogas/list`, `/api/dasas`, `/api/dasa` (engine/README.md keeps
+`/api/bars`, `/api/aspect_table`, `/api/yogas`, `/api/yogas/list`, `/api/dasas`, `/api/dasa`, `/api/dasa/best` (engine/README.md keeps
 the list). Each is identical to the Python, not merely close.
 Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 
@@ -204,7 +204,7 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 | 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords and the panchanga) **but for** eclipses and the Surya Siddhanta model |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used |
-| 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **The 49 dasas done** (`/api/dasa`); still the Python: a derived chart's dasa fitted to its event, the best dasa, the dasa tools (locate, entry chart, transits, sum of longitudes) |
+| 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **The 49 dasas done** (`/api/dasa`); still the Python: a derived chart's dasa fitted to its event, the dasa tools (locate, entry chart, transits, sum of longitudes) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
 | 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables |

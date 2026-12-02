@@ -76,6 +76,7 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/yogas/list", handler: strengths::yoga_list },
     Route { method: "GET", path: "/api/dasas", handler: dasa::dasas },
     Route { method: "POST", path: "/api/dasa", handler: dasa::dasa },
+    Route { method: "POST", path: "/api/dasa/best", handler: dasa::best },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {

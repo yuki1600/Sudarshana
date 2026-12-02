@@ -3,6 +3,7 @@
 //! the antardasas come from [`sub_periods`]. The 49 dasas of the Dasas screen and their options: [`catalogue`].
 
 pub mod catalogue;
+pub mod conditional;
 mod graha;
 mod kalachakra;
 mod nakshatra;

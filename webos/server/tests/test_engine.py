@@ -661,6 +661,18 @@ class TestDasaRoutes(unittest.TestCase):
                 got, want = both("POST", "/api/dasa", body)
                 self.assertEqual(got, want, body)
 
+    def test_best_dasa(self):
+        # every condition, dignity and weakening comes up over these (each dasa but Sataabdika wins somewhere)
+        import random
+        rnd = random.Random(5)
+        for b in TestEngine.births() + random_births(150, 11):
+            s = {"combustion_by_motion": rnd.random() < .5, "combustion_classical": rnd.random() < .5, "nodal_parasara": rnd.random() < .5,
+                 "moolatrikona_bphs": rnd.random() < .5, "weekday_definition": rnd.randrange(2), "d9": rnd.randrange(2), "d12": rnd.randrange(2)}
+            if rnd.random() < .2:
+                s["ayanamsa"] = rnd.choice(["RAMAN", "TROPICAL", "LAHIRI"])
+            got, want = both("POST", "/api/dasa/best", {"birth": b, "settings": s})
+            self.assertEqual(got, want, (b, s))
+
     def test_errors_and_what_is_left_to_the_python(self):
         b = TestEngine.births()[0]
         self.assertEqual(*both("POST", "/api/dasa", {"birth": b, "key": "nope"}))   # 404 "no such dasa: nope"
