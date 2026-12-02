@@ -211,5 +211,130 @@ class TestEngine(unittest.TestCase):
             engine.ENGINE.planet_positions(2451545.0, json.dumps(dataclasses.asdict(cfg)))
 
 
+def call(name, *args):
+    return json.loads(engine.ENGINE.call(name, json.dumps(args)))
+
+
+def longitudes(n=400, seed=7):
+    """Boundary-heavy longitudes: every part edge of the common divisions, a hair either side, and random ones."""
+    import random
+    rnd = random.Random(seed)
+    edges = sorted({round(k * 30.0 / d, 9) for d in (2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 81, 108, 144, 150) for k in range(d)})
+    xs = [s * 30.0 + e + eps for s in (0, 1, 4, 7, 10, 11) for e in edges[::7] for eps in (0.0, 1e-9, -1e-9) if 0 <= s * 30.0 + e + eps < 360]
+    return xs + [rnd.uniform(0, 360) for _ in range(n)] + [0.0, 359.9999999999, 29.999999999999996, 30.0]
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestPortedFunctions(unittest.TestCase):
+    """Each ported function beside the Python it ports, on many inputs: the same answers to the last bit."""
+
+    def test_varga_charts(self):
+        from core_logic import varga_charts as V
+        opts = [V.VargaOptions(), V.VargaOptions(equal_d30_longitudes=False, mirror_reversed_longitudes=False, d150=0, ardha_nadi_ruler=0)]
+        for n, schemes in V.SCHEMES.items():   # every scheme of every division, one at a time
+            for k in range(len(schemes)):
+                opts.append(V.VargaOptions(**{"d%d" % n: k}, ardha_nadi_ruler=k % 3))
+        for o, lon in itertools.product(opts, longitudes(60)[::5]):
+            od = dataclasses.asdict(o)
+            for d in V.DIVISIONS:
+                self.assertEqual(call("varga_sign", lon, d, od), V.varga_sign(lon, d, o), (lon, d, od))
+                self.assertEqual(call("varga_longitude", lon, d, od), V.varga_longitude(lon, d, o), (lon, d, od))
+            self.assertEqual(call("d150", lon, od), list(V.d150(lon, o)), (lon, od))
+            self.assertEqual(call("sub_varga", lon, 9, 3, od), V.sub_varga(lon, 9, 3, o))
+            self.assertEqual(call("sub_varga", lon, 12, 1, od), V.sub_varga(lon, 12, 1, o))
+        for lon in longitudes(200):
+            for varga in range(26):
+                for names in (0, 1):
+                    self.assertEqual(call("amsa_ruler", lon, varga, {}, names), list(V.amsa_ruler(lon, varga, V.DEFAULT, names)), (lon, varga))
+            for n, cyc, fs, rev, start in itertools.product((7, 13, 150), (False, True), (False, True), (False, True), range(10)):
+                self.assertEqual(call("custom_varga", lon, n, cyc, fs, rev, start), V.custom_varga(lon, n, cyc, fs, rev, start))
+            for ref, node, mid, rev in itertools.product((3.0, 14.99, 15.0, 27.5), (False, True), (False, True), (False, True)):
+                self.assertEqual(call("bhava_chart_sign", lon, ref, node, mid, rev), V.bhava_chart_sign(lon, ref, node, mid, rev))
+            self.assertEqual(call("d30_unequal_longitude", lon % 30, True), V.d30_unequal_longitude(lon % 30, True))
+
+    def test_natal_chart(self):
+        from core_logic import natal_chart as N, utils as U
+        fns = {1: N.compute_varga_d1, 3: N.compute_varga_d3, 4: N.compute_varga_d4, 5: N.compute_varga_d5, 6: N.compute_varga_d6,
+               7: N.compute_varga_d7, 8: N.compute_varga_d8, 9: N.compute_varga_d9, 10: N.compute_varga_d10, 11: N.compute_varga_d11,
+               12: N.compute_varga_d12, 16: N.compute_varga_d16, 20: N.compute_varga_d20, 24: N.compute_varga_d24, 27: N.compute_varga_d27,
+               30: N.compute_varga_d30, 40: N.compute_varga_d40, 45: N.compute_varga_d45, 60: N.compute_varga_d60, 81: N.compute_varga_d81,
+               144: N.compute_varga_d144}
+        for lon in longitudes(300):
+            for n, fn in fns.items():
+                self.assertEqual(call("natal_varga", lon, n, False), fn(lon), (lon, n))
+            for us in (False, True):
+                self.assertEqual(call("natal_varga", lon, 2, us), N.compute_varga_d2(lon, "us" if us else "parasara"))
+                self.assertEqual(call("natal_varga", lon, 3, us), N.compute_varga_d3(lon, "somnath" if us else "parasara"))
+                self.assertEqual(call("natal_varga", lon, 108, us), N.compute_varga_d108(lon, 1 if us else 0))
+            for p in N.EXALTATION:
+                self.assertEqual(call("graha_dignity", p, lon), N.get_graha_dignity(p, lon), (p, lon))
+            info = N.get_nakshatra_info(lon)
+            self.assertEqual(call("nakshatra_info", lon), [info["nakshatra_idx"], info["pada"], info["deg_in_nak"]])
+            self.assertEqual(call("split_sign_dms", lon), list(U.split_sign_dms(lon)))
+            self.assertEqual(call("deg_to_dms", lon), list(U.deg_to_dms(lon)))
+            for row in N._MB_ROWS:
+                for sar, loc in itertools.product((False, True), (0, 1, 2)):
+                    self.assertEqual(call("mrityu_bhaga_distance", row, lon, sar, loc), list(N.mrityu_bhaga_distance(row, lon, sar, loc)))
+            for raman in (False, True):
+                self.assertEqual(call("pushkara_position", lon, raman), list(N.pushkara_position(lon, raman)))
+            for m in ("parasara", "parivritti", "somanatha", "jagannatha", "uma_shambhu"):
+                self.assertEqual(call("drekkana", lon, m), list(N.compute_drekkana(lon, m)))
+
+    def test_charts_of_karakas_war_combustion_and_strength(self):
+        import random
+        from core_logic import natal_chart as N, sign_strength as SS
+        rnd = random.Random(11)
+        try:
+            for case in range(400):
+                lons = [rnd.uniform(0, 360) for _ in range(10)]
+                if case % 3 == 0:   # close degrees, so the ties and the shared-degree rules come up
+                    base = rnd.uniform(0, 29)
+                    lons = [rnd.randrange(12) * 30 + base + rnd.choice((0.0, 0.3, 0.7)) for _ in range(10)]
+                if case % 5 == 0:   # crowded signs
+                    lons = [rnd.choice((0, 30, 210, 300)) + rnd.uniform(0, 30) for _ in range(10)]
+                lons[9] = (lons[8] + 180.0) % 360.0
+                signs = [int(x // 30) for x in lons]
+                retro = [rnd.random() < 0.3 for _ in range(10)]
+                for d in range(4):
+                    self.assertEqual(call("chara_karaka_slots", lons, signs, d), N.chara_karaka_slots(lons, signs, d), (lons, d))
+                self.assertEqual(call("planetary_war", lons), [list(N.planetary_war(lons)[p]) for p in range(1, 10)])
+                for p, motion, classical in itertools.product(range(1, 10), (False, True), (False, True)):
+                    self.assertEqual(call("is_combust", p, lons, retro, motion, classical), N.is_combust(p, lons, retro, motion, classical))
+                for nodal in (False, True):
+                    SS.set_nodal_exaltation(nodal)
+                    typed = None if case % 4 else {"aq": rnd.choice((None, 7, 8)), "sc": rnd.choice((None, 3, 9)), "start": rnd.randrange(12),
+                                                   "start_exception": rnd.choice((None, 0, 1, 2)),
+                                                   "stronger": [rnd.choice((None, 0, 1)) for _ in range(6)], "exception": [rnd.choice((None, 0, 1, 2)) for _ in range(6)]}
+                    ss = lambda name, *args: call("ss." + name, *args, nodal, typed)  # noqa: E731
+                    with SS.typed_strengths(typed):
+                        for a in range(12):
+                            for b_ in range(12):
+                                self.assertEqual(ss("rasi_drishti", a, b_, signs, lons), SS.rasi_drishti(a, b_))
+                            for rule in "AB":
+                                self.assertEqual(ss("stronger_sign", a, (a + 6) % 12, signs, lons, rule), SS.stronger_sign(a, (a + 6) % 12, signs, lons, rule), (a, rule))
+                            self.assertEqual(ss("sign_lord", a, None, signs, lons), SS.sign_lord(a, signs, lons))
+                            self.assertEqual(ss("dasa_sign_lord", a, None, signs, lons), SS.dasa_sign_lord(a, signs))
+                            self.assertEqual(ss("stronger_of_7th", a, None, signs, lons), SS.stronger_of_7th(a, signs, lons))
+                            self.assertEqual(ss("direction_override", a, None, signs, lons), SS.direction_override(a, signs, lons))
+                            self.assertEqual(ss("planets_in_sign", a, None, signs, lons), SS.planets_in_sign(a, signs, lons))
+                        for pair in ((7, 8), (3, 9)):
+                            self.assertEqual(ss("stronger_co_lord", *pair, signs, lons), SS.stronger_co_lord(*pair, signs, lons))
+                            self.assertEqual(ss("stronger_co_lord_dasa", *pair, signs, lons), SS.stronger_co_lord_dasa(*pair, signs))
+                        for p, q in ((7, 9), (1, 6), (2, 3), (4, 5)):
+                            self.assertEqual(ss("stronger_by_dignity", p, q, signs, lons), SS.stronger_by_dignity(p, q, signs, lons))
+                            self.assertEqual(ss("stronger_for_sthira", p, q, signs, lons), SS.stronger_for_sthira(p, q, signs, lons))
+                        for p, exc in itertools.product(range(1, 10), (False, True)):
+                            self.assertEqual(ss("graha_arudha", p, exc, signs, lons), SS.graha_arudha(p, signs, lons, exc))
+                        for exc, nodes in itertools.product((False, True), (False, True)):
+                            self.assertEqual(ss("bhava_arudhas", exc, nodes, signs, lons), SS.bhava_arudhas(signs, lons, exc, nodes))
+                        self.assertEqual(ss("sort_signs", list(range(12)), "B", signs, lons), SS.sort_signs(range(12), signs, lons, "B"))
+                        table = [rnd.uniform(0, 360) for _ in range(12)]
+                        for exc, rev in itertools.product((False, True), (False, True)):
+                            self.assertEqual(ss("longitude_bhava_arudhas", lons[0], table, signs, lons, exc, rev),
+                                             SS.longitude_bhava_arudhas(lons[0], lambda g: table[g], exc, rev))
+        finally:
+            SS.set_nodal_exaltation(settings.SettingsIn().nodal_parasara)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ jobs:
         with:
           path: webos/ephemeris/jpl
           key: jpl-de442-v1
+          enableCrossOsArchive: true
       # the Rust engine too: Settings > Ephemeris "XALEN" is in it (engine/README.md)
       - run: pip install -r requirements.txt ../engine/python
       - run: python -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()"

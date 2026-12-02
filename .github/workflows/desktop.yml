@@ -37,6 +37,19 @@ jobs:
       - name: Rust targets
         shell: bash
         run: rustup target add ${{ matrix.rust_targets }}
+      # NASA JPL's DE442 as the web app has it (the Swiss Ephemeris' binary file and XALEN's kernel, ~220 MB), so the
+      # desktop app's results are the web app's: fetched once, kept between runs (the tests workflow shares the cache)
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: webos/ephemeris/jpl
+          key: jpl-de442-v1
+          enableCrossOsArchive: true
+      - name: NASA JPL's DE442
+        working-directory: webos
+        run: python -c "from core_logic.ephemeris import fetch_jpl_files; fetch_jpl_files()"
       - name: The web UI (the app's frontend)
         working-directory: webos/web
         run: npm ci

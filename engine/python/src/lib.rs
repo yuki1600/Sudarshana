@@ -14,6 +14,15 @@ use serde_json::{json, Map, Value};
 
 use sudarshana::ephemeris::{self as eph, Birth, Config, Engine, Nodes};
 
+mod calls;
+
+/// A ported function by name, for the parity tests: `args` and the answer as JSON (calls.rs).
+#[pyfunction]
+fn call(py: Python<'_>, name: &str, args: &str) -> PyResult<String> {
+    let a: Value = serde_json::from_str(args).map_err(|e| PyValueError::new_err(e.to_string()))?;
+    py.detach(|| calls::call(name, &a)).map(|v| v.to_string()).map_err(PyValueError::new_err)
+}
+
 fn engine_err(e: sudarshana::Error) -> PyErr {
     PyValueError::new_err(e.to_string())
 }
@@ -321,6 +330,7 @@ fn submodule<'py>(py: Python<'py>, parent: &Bound<'py, PyModule>, name: &str) ->
 fn sudarshana_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let py = m.py();
     m.add_function(wrap_pyfunction!(init, m)?)?;
+    m.add_function(wrap_pyfunction!(call, m)?)?;
     m.add_function(wrap_pyfunction!(set_defaults, m)?)?;
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(swisseph_version, m)?)?;

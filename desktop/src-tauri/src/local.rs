@@ -149,8 +149,11 @@ impl Local {
     fn account(&self) -> Value {
         let p = self.profile();
         let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        // admin as the owner's web account is (the Windows layout, the Praajna colours) in a development build, which only
+        // the owner runs, from the repo; a distributed release build is a regular account, as on the web
         json!({"name": s("name"), "email": "", "username": s("username"), "home": p.get("home").cloned().unwrap_or(Value::Null),
-               "hasPassword": false, "termsAccepted": true, "admin": false, "avatar": p.get("avatar").cloned().unwrap_or(Value::Null),
+               "hasPassword": false, "termsAccepted": true, "admin": cfg!(debug_assertions),
+               "avatar": p.get("avatar").cloned().unwrap_or(Value::Null),
                "themes": p.get("themes").cloned().unwrap_or_else(|| json!([])), "local": true})
     }
 
@@ -430,7 +433,7 @@ mod tests {
         let (s, me) = call(&l, "GET", "/api/auth/me", "", Value::Null);
         assert_eq!(s, 200);
         assert_eq!(me["local"], json!(true));
-        assert_eq!(me["admin"], json!(false));
+        assert_eq!(me["admin"], json!(cfg!(debug_assertions)));
         call(&l, "PUT", "/api/auth/account", "", json!({"name": "Ravi", "username": "ravi"}));
         assert_eq!(call(&l, "GET", "/api/auth/me", "", Value::Null).1["name"], json!("Ravi"));
         assert_eq!(call(&l, "PUT", "/api/auth/avatar", "", json!({"avatar": "data:image/svg+xml;base64,PHN2Zz4="})).0, 422);

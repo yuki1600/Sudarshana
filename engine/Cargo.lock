@@ -233,6 +233,7 @@ version = "0.2.0"
 dependencies = [
  "jpl-kernel",
  "pyo3",
+ "serde",
  "serde_json",
  "sudarshana",
  "swisseph",

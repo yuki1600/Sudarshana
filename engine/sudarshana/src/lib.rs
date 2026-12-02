@@ -13,10 +13,14 @@ pub mod ephemeris;
 pub mod error;
 pub mod jhd;
 pub mod lagnas;
+pub mod natal;
 pub mod paths;
 pub mod py;
 pub mod settings;
+pub mod strength;
 pub mod time;
+pub mod vargas;
+mod vargas_tables;
 
 pub use error::{Error, Result};
 pub use paths::{init, Paths};
