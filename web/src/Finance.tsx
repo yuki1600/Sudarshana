@@ -928,15 +928,17 @@ function TithiSelect({ value, set }: { value: string; set: (v: string) => void }
   );
 }
 
-/** The chart's settings behind the gear beside the % tool: which tithis are marked, and the marks' size and distance from
- *  the candles, each kept with useSaved so the chart follows at once. ``down``: the panel opens below the gear; ``openKey``:
- *  the open panel, kept over a refresh. */
+/** The chart's settings behind the gear beside the % tool: which tithis are marked, the marks' size and distance from
+ *  the candles, and whether the Moon's conjunctions and its oppositions are drawn, each kept with useSaved or useKept so
+ *  the chart follows at once. ``down``: the panel opens below the gear; ``openKey``: the open panel, kept over a refresh. */
 function ChartSettings({ openKey, down, className }: { openKey: string; down?: boolean; className?: string }) {
   const [open, setOpen] = useKept<boolean>(openKey, false);
   const [above, setAbove] = useSaved<string>("financeTithiAbove", "15");
   const [below, setBelow] = useSaved<string>("financeTithiBelow", "30");
   const [size, setSize] = useSaved<string>("financeMoonSize", "9");
   const [gap, setGap] = useSaved<string>("financeMarkGap", "16");
+  const [moonConj, setMoonConj] = useKept<boolean>("financeMoonConjunctions", true);
+  const [moonOpp, setMoonOpp] = useKept<boolean>("financeMoonOppositions", true);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -966,6 +968,15 @@ function ChartSettings({ openKey, down, className }: { openKey: string; down?: b
             <select value={gap} onChange={(e) => setGap(e.target.value)}>
               {MARK_GAPS.map((v) => <option key={v} value={v}>{v} px</option>)}
             </select>
+          </label>
+          <h4>Conjunctions and oppositions</h4>
+          <label className="finance-check">
+            <input type="checkbox" checked={moonConj} onChange={(e) => setMoonConj(e.target.checked)} />
+            <span>The Moon's conjunctions</span>
+          </label>
+          <label className="finance-check">
+            <input type="checkbox" checked={moonOpp} onChange={(e) => setMoonOpp(e.target.checked)} />
+            <span>The Moon's oppositions</span>
           </label>
         </div>
       )}
@@ -1090,6 +1101,9 @@ export function Finance() {
   const tithis: [number, number] = [Number(tithiAbove) || 15, Number(tithiBelow) || 30];
   const [markSize] = useSaved<string>("financeMoonSize", "9");
   const [markGap] = useSaved<string>("financeMarkGap", "16");
+  // the Moon's conjunctions and its oppositions, each left out when unchecked in the chart's settings
+  const [moonConj] = useKept<boolean>("financeMoonConjunctions", true);
+  const [moonOpp] = useKept<boolean>("financeMoonOppositions", true);
   // the times told where it is listed (the default) or in this browser's zone
   const [zonePick, setZonePick] = useSaved<string>("financeZone", "listed");
   const preset = RANGES.find((r) => r.id === (rangeId === "M" ? "W" : rangeId)) ?? RANGES[RANGES.length - 1];     // M, kept from before, is W
@@ -1309,8 +1323,9 @@ export function Finance() {
   });
 
   const events = useMemo(
-    () => (eventsQ.data ?? []).filter((e) => (e.kind === "phase" || kinds.has(e.kind)) && eventMatches(e, grahas)),
-    [eventsQ.data, kinds, grahas],
+    () => (eventsQ.data ?? []).filter((e) => (e.kind === "phase" || kinds.has(e.kind)) && eventMatches(e, grahas)
+      && !(e.bodies.includes("Moon") && (e.kind === "conjunction" ? !moonConj : e.kind === "opposition" && !moonOpp))),
+    [eventsQ.data, kinds, grahas, moonConj, moonOpp],
   );
   const last = frameBars[frameBars.length - 1] ?? bars[bars.length - 1];
   const first = frameBars[0] ?? bars[0];

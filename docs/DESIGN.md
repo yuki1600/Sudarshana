@@ -138,7 +138,10 @@ the parts they are built from.
   white, Amavasya all black); the hover gives the % lit. An eclipse goes in place of its Full or New Moon's mark, ringed
   in gold. The Moon's marks show whenever Mo is chosen (there is no Moon phases choice); the eclipses while Eclipse is checked,
   whatever grahas are chosen. Which tithis, the marks' size (Small, Medium, Large: 7, 9, 12px) and their distance from
-  the candles (8 to 48px): the chart's settings, the gear beside the % tool.
+  the candles (8 to 48px): the chart's settings, the gear beside the % tool. Under them, Conjunctions and oppositions: a
+  check for the Moon's conjunctions and one for its oppositions, both on at first; unchecked, that kind is left out
+  wherever the Moon is one of its grahas, whatever grahas are chosen (the Moon's phase marks stay). A check, there and in
+  the Events list, is its box at the left edge with its name right after it.
 - Scrolling zooms the time, and the zoom stays until it is zoomed back out (or another symbol or timeframe is chosen): a
   click on the chart keeps it, as does Line or Candles. Dragging and zooming go by bars, as the axis does: the view is a
   number of bars wide (the timeframe's, counted once on the latest bars, or fewer zoomed in) and a drag moves it a part

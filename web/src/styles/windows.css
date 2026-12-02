@@ -2991,24 +2991,6 @@ main>.pane>.finance {
   font-weight: 600;
 }
 
-/* one column: every box the same size at the same left edge, its name after it */
-.finance-checks label {
-  justify-content: flex-start;
-  align-items: center;
-  gap: .5rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.finance-checks input {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--accent);
-}
-
 /* the chart's settings (the tithis marked, the marks' size and distance) behind a gear beside the % tool */
 .finance-settings {
   position: relative;
@@ -3081,6 +3063,28 @@ main>.pane>.finance {
 .finance-settings-panel select {
   min-width: 11rem;
   font: inherit;
+}
+
+/* a check (the Events list's, and the chart settings' for the Moon's conjunctions and oppositions), one column: every
+   box the same size at the same left edge, its name after it. After the panel's labels, whose space-between pushed a
+   shorter name to the right edge */
+.finance-checks label,
+label.finance-check {
+  justify-content: flex-start;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.finance-checks input,
+.finance-check input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
 }
 
 .finance-grahas {
