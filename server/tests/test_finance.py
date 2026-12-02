@@ -1,9 +1,13 @@
 """Finance tab: Yahoo/CCXT OHLC routing and astrology event overlays."""
+import threading
+import time
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
+from server import service
 from server.app import app
 
 client = TestClient(app)
@@ -103,6 +107,27 @@ class FinanceEvents(unittest.TestCase):
         self.assertTrue(fixed and classical)
         long = lambda rows: max(e["t_end"] - e["t"] for e in rows)  # noqa: E731
         self.assertGreater(long(classical), long(fixed))     # 14 degrees against 6
+
+    def test_requests_at_once_search_once(self):
+        # two requests for the same blocks at once (events clicked through quickly): the second waits for the first's
+        # search and takes its rows, instead of searching them again beside it
+        groups, real = [], service.FN.blocks_events
+
+        def slow(*a, **k):
+            groups.append(a[4])
+            time.sleep(0.3)
+            return real(*a, **k)
+        birth, out = service.BirthIn(**BIRTH), []
+        ask = lambda: out.append(service.finance_events(birth, None, ms(1951, 1, 1), ms(1951, 3, 1), ["station"]))  # noqa: E731
+        with mock.patch.object(service.FN, "blocks_events", slow):
+            both = [threading.Thread(target=ask) for _ in range(2)]
+            for t in both:
+                t.start()
+            for t in both:
+                t.join()
+        self.assertEqual(groups, [("station",)])
+        self.assertEqual(len(out), 2)
+        self.assertEqual(out[0], out[1])
 
 
 if __name__ == "__main__":

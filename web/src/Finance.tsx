@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type FinanceBar, type FinanceEvent, type FinanceEventKind, type FinanceSuggest } from "./api";
-import { barAxis, barTicks, DOTS, fitLanes, fromClock, GAP, laneRows, MONTHS, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
+import { barAxis, barTicks, DOTS, fitLanes, fromClock, GAP, laneRows, MONTHS, pushClear, ROW, shortWhen, zoneClock, type LaneItem } from "./financeLanes";
 import { SIGN_NAMES, SIGNS } from "./format";
 import { useKept, useSaved } from "./hooks";
 import { Icon } from "./Icons";
@@ -496,17 +496,9 @@ function PriceChart({
       for (let c = Math.floor((x - w / 2 - 2) / COL); c <= Math.floor((x + w / 2 + 2) / COL); c++) {
         for (const o of cols.get(c) ?? []) if (o.above === above && o.x0 < x + w / 2 + 2 && o.x1 > x - w / 2 - 2) near.add(o);
       }
-      let y = above ? edgeY(i, true, w / 2) - markGap - h : edgeY(i, false, w / 2) + markGap + h;
-      const out = () => (above ? y + h < padT : y - h > baseY);
-      for (let moved = true; moved && !out();) {
-        moved = false;
-        for (const o of near) {
-          if (o.y0 >= y + h + 2 || o.y1 <= y - h - 2) continue;
-          y = above ? o.y0 - 2 - h : o.y1 + 2 + h;
-          moved = true;
-        }
-      }
-      if (out()) continue;
+      const y = pushClear(above ? edgeY(i, true, w / 2) - markGap - h : edgeY(i, false, w / 2) + markGap + h, h, near,
+        above, above ? padT : baseY);
+      if (above ? y + h < padT : y - h > baseY) continue;
       add({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y + h, above });
       aspects.push({ e, x, y, w, above });
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barAxis, barTicks, fitLanes, laneHeight, laneRows, packRows, ROW, shortWhen, timeTicks, zoneOffset, type LaneItem } from "./financeLanes.ts";
+import { barAxis, barTicks, fitLanes, laneHeight, laneRows, packRows, pushClear, ROW, shortWhen, timeTicks, zoneOffset, type LaneItem } from "./financeLanes.ts";
 
 const overlaps = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from < b.to && b.from < a.to;
 
@@ -84,4 +84,46 @@ test("ticks and flags follow the zone asked for", () => {
   const ticks = timeTicks(Date.UTC(2026, 8, 17, 0), Date.UTC(2026, 8, 20, 0), 1200, 90, "America/New_York");
   const midnight = ticks.find((k) => !k.label.includes(":"))!;
   assert.equal(shortWhen(midnight.t, "America/New_York").slice(-5), "00:00", "a day's tick at New York's midnight");
+});
+
+/** ``boxes`` handed to pushClear, failing once it has gone round them ``cap`` times: a loop that never ends fails the
+ *  test, not hangs it */
+function counted(boxes: { y0: number; y1: number }[], cap = 100) {
+  let passes = 0;
+  return { [Symbol.iterator]() { assert.ok(++passes <= cap, `went round its boxes ${cap} times`); return boxes[Symbol.iterator](); } };
+}
+const clearOf = (y: number, h: number, o: { y0: number; y1: number }) => o.y0 >= y + h + 2 - 1e-9 || o.y1 <= y - h - 2 + 1e-9;
+
+test("an aspect pushed past a box it touches ends there, though the sum back comes a hair short", () => {
+  // the opposition that froze the page: put under this box at 510.5292081112646 + 2 + 6, the sum back to the box's
+  // bottom, 518.5292081112646 - 6 - 2, is a hair short of it, so it still touched the box and was put there again
+  const a = 510.5292081112646, h = 6;
+  assert.ok(a + 2 + h - h - 2 < a, "the sum back comes short");
+  assert.equal(pushClear(505, h, counted([{ y0: a - 12, y1: a }]), false, 560), a + 2 + h);
+});
+
+test("an aspect is pushed past a stack of boxes, away from the price, or left past the price's edge", () => {
+  const h = 6, under = [456.53, 470.53, 484.53, 498.53].map((y0) => ({ y0, y1: y0 + 12 }));
+  const y = pushClear(460, h, counted(under), false, 560);
+  assert.ok(under.every((o) => clearOf(y, h, o)), `${y} clear of every box`);
+  assert.ok(y > 510, "below the lowest box");
+  const over = [100, 114, 128].map((y0) => ({ y0, y1: y0 + 12 }));
+  const up = pushClear(135, h, counted(over), true, 40);
+  assert.ok(over.every((o) => clearOf(up, h, o)) && up < 100, `${up} over the highest box`);
+  assert.ok(pushClear(135, h, counted(over), true, 110) + h < 110, "past the price's top it stops: the chart leaves it out");
+});
+
+test("pushClear always ends, clear of every box or past the edge, wherever the boxes fall", () => {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 3000; k++) {
+    const above = k % 2 === 0, h = 6, limit = above ? 60 + rand() * 100 : 400 + rand() * 200;
+    const boxes = Array.from({ length: 1 + Math.floor(rand() * 12) }, () => {
+      const y0 = 50 + rand() * 550;
+      return { y0, y1: y0 + 6 + rand() * 18 };
+    });
+    const start = 100 + rand() * 450, y = pushClear(start, h, counted(boxes), above, limit);
+    assert.ok(above ? y <= start : y >= start, "only ever moved away from the price");
+    assert.ok((above ? y + h < limit : y - h > limit) || boxes.every((o) => clearOf(y, h, o)), `case ${k}: ${y} clear or out`);
+  }
 });

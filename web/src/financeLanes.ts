@@ -68,6 +68,26 @@ export function fitLanes<T extends LaneItem>(lanes: { items: T[]; maxRows: numbe
   }
 }
 
+/** Where a box ``h`` px either side of ``y`` goes to be 2 px clear of the boxes ``near`` it (a set or an array): moved
+ *  away from the price, up when ``above`` (else down), to just past each box it touches, until it touches none or is
+ *  past ``limit`` (the price's top when above, else its bottom). A move only ever takes it further out, so it ends: put
+ *  back where it already was ((a + 2 + 6) - 6 - 2 is a hair short of a), a box still touched the one it had cleared and
+ *  was put there again for ever, which froze the page while a scroll or drag came on such a sum. */
+export function pushClear(y: number, h: number, near: Iterable<{ y0: number; y1: number }>, above: boolean, limit: number): number {
+  const out = () => (above ? y + h < limit : y - h > limit);
+  for (let moved = true; moved && !out();) {
+    moved = false;
+    for (const o of near) {
+      if (o.y0 >= y + h + 2 || o.y1 <= y - h - 2) continue;
+      const to = above ? o.y0 - 2 - h : o.y1 + 2 + h;
+      if (!(above ? to < y : to > y)) continue;
+      y = to;
+      moved = true;
+    }
+  }
+  return y;
+}
+
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (n: number) => String(n).padStart(2, "0");
 

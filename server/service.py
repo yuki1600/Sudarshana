@@ -642,6 +642,10 @@ def finance_search(q: str, limit: int = 8):
 
 _FINANCE_BLOCKS: "OrderedDict[tuple, list]" = OrderedDict()     # (chart, settings, group, tithis, block) -> its rows
 _FINANCE_LOCK = threading.Lock()
+# one search at a time for a chart's group (by its hash, so two others now and then share a lock: the searches hold
+# Python's one interpreter lock anyway, so two at once take as long as one after the other): events clicked through
+# quickly, a year's conjunctions ~5 s the first time, asked each search for the same blocks side by side
+_FINANCE_SEARCHES = [threading.Lock() for _ in range(16)]
 
 
 def finance_events(birth, settings, start_ms: int, end_ms: int, kinds: Optional[list] = None, tithis: Optional[list] = None):
@@ -659,18 +663,23 @@ def finance_events(birth, settings, start_ms: int, end_ms: int, kinds: Optional[
                 _FINANCE_BLOCKS.move_to_end(k(b))
         missing = [b for b in range(first, last + 1) if b not in have]
         if missing:
-            bj, cfg, _, s = _raw(*key)
-            runs = [[missing[0]]]
-            for b in missing[1:]:
-                runs[-1].append(b) if b == runs[-1][-1] + 1 else runs.append([b])
-            for run in runs:
-                found = FN.blocks_events(bj, cfg, run[0], run[-1], group, list(tk) or None, s.combustion_classical)
-                have.update(found)
-                with _FINANCE_LOCK:
-                    for b, rows in found.items():
-                        _FINANCE_BLOCKS[k(b)] = rows
-                    while len(_FINANCE_BLOCKS) > 4096:
-                        _FINANCE_BLOCKS.popitem(last=False)
+            with _FINANCE_SEARCHES[hash((*key, group, tk)) % len(_FINANCE_SEARCHES)]:
+                with _FINANCE_LOCK:     # found by the search this one waited for
+                    have.update({b: _FINANCE_BLOCKS[k(b)] for b in missing if k(b) in _FINANCE_BLOCKS})
+                missing = [b for b in missing if b not in have]
+                if missing:
+                    bj, cfg, _, s = _raw(*key)
+                    runs = [[missing[0]]]
+                    for b in missing[1:]:
+                        runs[-1].append(b) if b == runs[-1][-1] + 1 else runs.append([b])
+                    for run in runs:
+                        found = FN.blocks_events(bj, cfg, run[0], run[-1], group, list(tk) or None, s.combustion_classical)
+                        have.update(found)
+                        with _FINANCE_LOCK:
+                            for b, rows in found.items():
+                                _FINANCE_BLOCKS[k(b)] = rows
+                            while len(_FINANCE_BLOCKS) > 4096:
+                                _FINANCE_BLOCKS.popitem(last=False)
         return [e for b in range(first, last + 1) for e in have[b]]
 
     return to_jsonable(FN.events_from_blocks(fetch, start_ms, end_ms, kinds))
