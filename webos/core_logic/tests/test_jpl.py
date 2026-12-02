@@ -1,6 +1,6 @@
 """
 NASA JPL's DE442 under both ephemerides: the Swiss Ephemeris on JPL's binary file (config.py ``_ephe_flag``, built by
-jpl.py ``asc2eph``) and Settings > Ephemeris "XALEN" (jpl.py, native/jpl_kernel) on its SPK kernel, under every
+jpl.py ``asc2eph``) and Settings > Ephemeris "XALEN" (jpl.py, engine/jpl_kernel) on its SPK kernel, under every
 position flag the app sets. Skipped without the files or the native module (./start.sh builds and fetches them).
 
 On the same data the two differ only in how they turn it into a place of date (measured 2026-11-26, 1560-2640): the

@@ -70,7 +70,7 @@ ephemerides read it there, and the .se1 files above answer only outside its span
 | File | Size | For | From |
 |------|------|-----|------|
 | `de442.eph` | 102 MB | the Swiss Ephemeris (SEFLG_JPLEPH, `core_logic/ephemeris/config.py` `_ephe_flag`) | JPL's ASCII files (`ssd.jpl.nasa.gov/ftp/eph/planets/ascii/de442/`, 330 MB), converted by `jpl.py` `asc2eph`, JPL's asc2eph.f in Python (it gives JPL's own DE440 binary byte for byte from the DE440 ASCII) |
-| `de442.bsp` | 114 MB | Settings › Ephemeris "XALEN" (`native/jpl_kernel`) | NAIF's SPK kernel |
+| `de442.bsp` | 114 MB | Settings › Ephemeris "XALEN" (`engine/jpl_kernel`) | NAIF's SPK kernel |
 
 `./start.sh` fetches both (`core_logic.ephemeris.fetch_jpl_files()`) and checks their SHA-256. JPL publishes DE442
 in its binary form only as ASCII; Astrodienst's .se1 files are still DE441. Override the paths with

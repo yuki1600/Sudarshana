@@ -8,12 +8,12 @@ venv/
 *.env
 .env
 
-# Generated databases (rebuild via databases/build_places_db.py, databases/build_rodden_db.py)
-databases/places.db
-databases/rodden.db
-# The Rodden AA and A text files (BTS/rodden_AA, BTS/rodden_A; about 250 MB) that databases/build_rodden_db.py reads
-BTS/
-databases/raw/
+# Generated databases (rebuild via webos/databases/build_places_db.py, build_rodden_db.py)
+webos/databases/places.db
+webos/databases/rodden.db
+# The Rodden AA and A text files (webos/BTS/rodden_AA, rodden_A; about 250 MB) that webos/databases/build_rodden_db.py reads
+webos/BTS/
+webos/databases/raw/
 *.db-shm
 *.db-wal
 
@@ -46,19 +46,19 @@ yarn-debug.log*
 yarn-error.log*
 .tmp/
 
-# Settings > Ephemeris "XALEN": NASA JPL's DE442 kernel (114 MB, start.sh downloads it) and the native module's build
-ephemeris/jpl/
-native/jpl_kernel/target/
-native/traditions/target/
+# Settings > Ephemeris "XALEN": NASA JPL's DE442 kernel (114 MB, webos/start.sh downloads it)
+webos/ephemeris/jpl/
+# Rust build output (engine/ crates, later desktop/)
+target/
 
-# Accounts (server/auth.py)
-databases/accounts.db
-databases/backups/
+# Accounts (webos/server/auth.py)
+webos/databases/accounts.db
+webos/databases/backups/
 
-# host.sh: pid files and logs
+# webos/host.sh: pid files and logs
 .host/
 
-# The owner's plain-text login for the sign-in form on this Mac (server/auth.py OWNER_LOGIN)
+# The owner's plain-text login for the sign-in form on this Mac (webos/server/auth.py OWNER_LOGIN)
 .owner-login.json
 
 # graphify knowledge graph (see CLAUDE.md): the report is shared, the graph and caches are local; rebuild with `graphify update .`
@@ -68,21 +68,21 @@ graphify-out/*
 # Local only, never pushed: reference material, the comparisons made against it, and notes about them (CLAUDE.local.md)
 archive/
 CLAUDE.local.md
-docs/PENDING_CHECKS.md
-core_logic/tests/golden.py
-core_logic/tests/pe_reader.py
-core_logic/tests/test_binary_tables.py
-core_logic/tests/test_citations.py
-core_logic/tests/test_golden_*.py
-core_logic/tests/test_reference_binaries.py
-core_logic/tests/test_spec_*.py
-core_logic/tests/test_ui_docs.py
-server/tests/test_api.py
-server/tests/test_dasas.py
-server/tests/test_modes.py
-server/tests/test_more_views.py
-server/tests/test_settings.py
-server/tests/test_tables.py
-server/tests/test_transits_misc.py
-server/tests/test_views.py
-server/tests/test_windows.py
+webos/docs/PENDING_CHECKS.md
+webos/core_logic/tests/golden.py
+webos/core_logic/tests/pe_reader.py
+webos/core_logic/tests/test_binary_tables.py
+webos/core_logic/tests/test_citations.py
+webos/core_logic/tests/test_golden_*.py
+webos/core_logic/tests/test_reference_binaries.py
+webos/core_logic/tests/test_spec_*.py
+webos/core_logic/tests/test_ui_docs.py
+webos/server/tests/test_api.py
+webos/server/tests/test_dasas.py
+webos/server/tests/test_modes.py
+webos/server/tests/test_more_views.py
+webos/server/tests/test_settings.py
+webos/server/tests/test_tables.py
+webos/server/tests/test_transits_misc.py
+webos/server/tests/test_views.py
+webos/server/tests/test_windows.py

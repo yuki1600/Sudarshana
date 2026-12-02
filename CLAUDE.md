@@ -1,7 +1,12 @@
 # Sudarshana — notes for Claude
 
-A Vedic astrology workstation: `core_logic/` (Python calculation engines), `server/` (FastAPI over core_logic),
-`web/` (React + Vite, zustand store). README.md has the full map; docs/TODO.md says what is left.
+A Vedic astrology workstation. The repo has one folder per platform (PLATFORM_PLAN.md is the plan and its reasons):
+`webos/` the web app, `engine/` the Rust engine every platform shares, `desktop/` the one Tauri app for macOS and
+Windows, `macos/` and `windows/` only what is per-OS, `mobile app/` the phone plan.
+
+The web app is `webos/`: `core_logic/` (Python calculation engines), `server/` (FastAPI over core_logic), `web/`
+(React + Vite, zustand store). **Paths below are inside `webos/`, and its commands run there**, unless they start with
+`engine/` or another root folder. webos/README.md has the full map; docs/TODO.md says what is left.
 
 ## Layout and finding code
 
@@ -12,11 +17,11 @@ A Vedic astrology workstation: `core_logic/` (Python calculation engines), `serv
   routes on the one `app` in import order, `static.py` (the web/dist mount) last.
 - **Look code up in the knowledge graph before grepping or reading files**: `graphify query "<question>"`,
   `graphify explain "<symbol>"`, `graphify path "<A>" "<B>"`, or `graphify-out/GRAPH_REPORT.md` for the map. After
-  structural changes, `graphify update .` (code only, no LLM, about a minute). `.graphifyignore` keeps it to code.
+  structural changes, `graphify update .` from the repo root (code only, no LLM, about a minute). `.graphifyignore` keeps it to code.
 
 ## Running and checking
 
-- `./start.sh` sets up, rebuilds `web/dist` if `web/src` changed, and (re)starts the server on port 8000. Use `.venv/bin/python` (homebrew python has no uvicorn).
+- `./start.sh` sets up, rebuilds `web/dist` if `web/src` changed, rebuilds a changed `engine/` crate into `.venv`, and (re)starts the server on port 8000. Use `.venv/bin/python` (homebrew python has no uvicorn).
 - The server serves `web/dist`, so after a web change run `npm run build` in `web/` or the change isn't live. After a Python change, restart the server.
 - **Don't verify UI changes yourself.** No screenshots, no headless Chrome, no opening browser tabs. Make the change, rebuild/restart so it's live, say what changed, and the user checks it after each change.
 - **After every change that's live (a web build, a server restart, a rebuilt database), run `./refresh.sh`**: it waits for

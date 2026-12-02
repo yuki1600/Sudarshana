@@ -5,7 +5,7 @@ description: Start Sudarshana and open it in Chrome — "start local" runs it on
 
 # Start Sudarshana
 
-Run every command from the repo root. The argument (or the user's words) picks the mode: **local**, **cloud**, **stop cloud** or **status**. No mode given: ask "local or cloud?" in one line.
+Run every command from `webos/` (the web app's folder: `cd webos` first; every path below is inside it). The argument (or the user's words) picks the mode: **local**, **cloud**, **stop cloud** or **status**. No mode given: ask "local or cloud?" in one line.
 
 On http://127.0.0.1:8000 the sign-in form comes prefilled with the owner's login (from the git-ignored `.owner-login.json`), so the user just clicks Sign in. Through the tunnel link the form is empty: the server never sends it there.
 

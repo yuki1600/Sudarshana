@@ -1,4 +1,4 @@
-"""The Traditions tab's route (server/traditions.py, native/traditions): each sub tab for the sample charts, with checks
+"""The Traditions tab's route (server/traditions.py, engine/traditions): each sub tab for the sample charts, with checks
 anyone can make by hand. Skipped without the native module (./start.sh builds it)."""
 import unittest
 from dataclasses import replace
@@ -24,7 +24,7 @@ def part(name, **extra):
     return client.post("/api/traditions", json={"birth": birth(name), **extra})
 
 
-@unittest.skipUnless(TD.T is not None, "native/traditions is not built")
+@unittest.skipUnless(TD.T is not None, "engine/traditions is not built")
 class TestTraditions(unittest.TestCase):
     def test_every_part(self):
         for p in TD.PARTS:

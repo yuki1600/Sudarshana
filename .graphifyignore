@@ -1,30 +1,32 @@
-# graphify: code only (core_logic, server, web/src, tools); see CLAUDE.md
+# graphify: code only (webos/: core_logic, server, web/src, tools; engine/: Rust); see CLAUDE.md
+target/
+webos/BTS/
 archive/
 # local-only tests (.gitignore)
-core_logic/tests/golden.py
-core_logic/tests/pe_reader.py
-core_logic/tests/test_binary_tables.py
-core_logic/tests/test_citations.py
-core_logic/tests/test_golden_*.py
-core_logic/tests/test_reference_binaries.py
-core_logic/tests/test_spec_*.py
-core_logic/tests/test_ui_docs.py
-server/tests/test_api.py
-server/tests/test_dasas.py
-server/tests/test_modes.py
-server/tests/test_more_views.py
-server/tests/test_settings.py
-server/tests/test_tables.py
-server/tests/test_transits_misc.py
-server/tests/test_views.py
-server/tests/test_windows.py
-data/
-docs/
-ephemeris/
-databases/raw/
-web/node_modules/
-web/dist/
-web/public/
+webos/core_logic/tests/golden.py
+webos/core_logic/tests/pe_reader.py
+webos/core_logic/tests/test_binary_tables.py
+webos/core_logic/tests/test_citations.py
+webos/core_logic/tests/test_golden_*.py
+webos/core_logic/tests/test_reference_binaries.py
+webos/core_logic/tests/test_spec_*.py
+webos/core_logic/tests/test_ui_docs.py
+webos/server/tests/test_api.py
+webos/server/tests/test_dasas.py
+webos/server/tests/test_modes.py
+webos/server/tests/test_more_views.py
+webos/server/tests/test_settings.py
+webos/server/tests/test_tables.py
+webos/server/tests/test_transits_misc.py
+webos/server/tests/test_views.py
+webos/server/tests/test_windows.py
+webos/data/
+webos/docs/
+webos/ephemeris/
+webos/databases/raw/
+webos/web/node_modules/
+webos/web/dist/
+webos/web/public/
 graphify-out/
 .venv/
 .host/
@@ -35,4 +37,4 @@ graphify-out/
 *.db
 *.html
 # generated data module (tools/build_world_map.py)
-web/src/worldMap.ts
+webos/web/src/worldMap.ts

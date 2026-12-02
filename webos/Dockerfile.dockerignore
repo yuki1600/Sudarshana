@@ -1,0 +1,35 @@
+# For webos/Dockerfile, built from the repo root. Paths are from there: "**/" matches at any depth
+# Never in an image: secrets and people's accounts
+**/.env
+**/*.env
+**/.owner-login.json
+webos/databases/accounts.db*
+**/*.db-journal
+**/*.db-shm
+**/*.db-wal
+# Not read at runtime (the image builds web/dist itself)
+.git
+webos/.host
+webos/.venv
+webos/archive
+webos/BTS
+webos/databases/raw
+webos/docs
+webos/tools
+**/__pycache__
+**/tests
+webos/web/node_modules
+webos/web/dist
+webos/web/e2e
+# Settings > Ephemeris "XALEN": the image builds the engine's crates and downloads the JPL kernel itself
+**/target
+webos/ephemeris/jpl
+# The other platforms, and what only this repo's tools read
+PLATFORM_PLAN.md
+desktop
+macos
+windows
+mobile app
+graphify-out
+.claude
+.github

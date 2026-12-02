@@ -1,5 +1,5 @@
 """jpl: part of ephemeris. Settings > Ephemeris "XALEN": the grahas' positions from NASA JPL's DE442 kernel, read by
-the XALEN Ephemeris engine (native/jpl_kernel: its SPK reader, IAU 2006 precession and IAU 2000B nutation) instead of
+the XALEN Ephemeris engine (engine/jpl_kernel: its SPK reader, IAU 2006 precession and IAU 2000B nutation) instead of
 the Swiss Ephemeris (docs/SOURCES.md section 1).
 
 ``engine(cfg)`` is swisseph itself, or for ``cfg.ephemeris == "xalen"`` swisseph with ``calc_ut`` answered from the
@@ -93,7 +93,7 @@ def engine(cfg: EphemerisConfig):
         if _ENGINE is None:
             if jpl_kernel is None:
                 raise EphemerisUnavailable("the XALEN ephemeris needs its native module: run ./start.sh, which builds "
-                                           "native/jpl_kernel (Rust, https://rustup.rs)")
+                                           "engine/jpl_kernel (Rust, https://rustup.rs)")
             if not os.path.isfile(KERNEL_PATH):
                 raise EphemerisUnavailable("the XALEN ephemeris needs NASA JPL's DE442 kernel: run ./start.sh, which "
                                            "downloads it to ephemeris/jpl/")

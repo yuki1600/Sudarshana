@@ -9,18 +9,18 @@ PORT="${PORT:-8000}"
 PY=.venv/bin/python
 $PY -c "import fastapi, uvicorn, swisseph, ccxt, httpx" 2>/dev/null || $PY -m pip install -q -r requirements.txt
 
-# The XALEN Ephemeris engine's native modules (Rust): native/jpl_kernel (Settings > Ephemeris "XALEN") and native/traditions
+# The Rust engine's modules (../engine/): jpl_kernel (Settings > Ephemeris "XALEN") and traditions
 # (the Traditions tab), each rebuilt when its source changes. Without Rust the Swiss Ephemeris still works; the two then say
 # what is missing
 export PATH="$HOME/.cargo/bin:$PATH"
 for crate in jpl_kernel traditions; do
   if command -v cargo >/dev/null; then
     if ! $PY -c "import $crate" 2>/dev/null || [ ! -f .venv/.$crate ] \
-       || [ -n "$(find native/$crate/src native/$crate/Cargo.toml -newer .venv/.$crate -print -quit)" ]; then
-      $PY -m pip install -q ./native/$crate && touch .venv/.$crate
+       || [ -n "$(find ../engine/$crate/src ../engine/$crate/Cargo.toml -newer .venv/.$crate -print -quit)" ]; then
+      $PY -m pip install -q ../engine/$crate && touch .venv/.$crate
     fi
   elif ! $PY -c "import $crate" 2>/dev/null; then
-    echo "native/$crate needs Rust to build (https://rustup.rs); the Swiss Ephemeris works without it." >&2
+    echo "engine/$crate needs Rust to build (https://rustup.rs); the Swiss Ephemeris works without it." >&2
   fi
 done
 # NASA JPL's DE442 for both ephemerides (ephemeris/jpl/): the kernel XALEN reads and the binary file the Swiss Ephemeris

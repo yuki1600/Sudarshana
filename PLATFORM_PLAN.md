@@ -25,10 +25,10 @@ So the choice of language matters a great deal. Some formats come apart in minut
 
 | Part | Size | Notes |
 |---|---|---|
-| `core_logic/` (Python) | ~20,000 lines | The engine. Largest parts: compatibility, dasa_systems, shadbala, ephemeris (~1,600 lines each), natal_chart, yoga_engine, plus 40 single modules |
-| `server/` (Python, FastAPI) | ~10,500 lines | Routes plus shaping of results. Some real calculation lives here (finance, transits, muhurta, tables) |
-| `web/src` (React, TypeScript) | ~25,000 lines | The UI. Only ~700 lines of display arithmetic (`calcMath`, `muhurtaMath`, `mundaneMath`, `traditionsMath`) |
-| `native/` (Rust, PyO3) | ~650 lines | **Already the pattern this plan needs.** `jpl_kernel` (DE442 positions) and `traditions` are Rust modules the Python server imports |
+| `webos/core_logic/` (Python) | ~20,000 lines | The engine. Largest parts: compatibility, dasa_systems, shadbala, ephemeris (~1,600 lines each), natal_chart, yoga_engine, plus 40 single modules |
+| `webos/server/` (Python, FastAPI) | ~10,500 lines | Routes plus shaping of results. Some real calculation lives here (finance, transits, muhurta, tables) |
+| `webos/web/src` (React, TypeScript) | ~25,000 lines | The UI. Only ~700 lines of display arithmetic (`calcMath`, `muhurtaMath`, `mundaneMath`, `traditionsMath`) |
+| `engine/` (Rust, PyO3; was `native/`) | ~650 lines | **Already the pattern this plan needs.** `jpl_kernel` (DE442 positions) and `traditions` are Rust modules the Python server imports |
 | Ephemeris files | ~306 MB | DE442 (`.bsp` 120 MB + `.eph` 102 MB), Swiss Ephemeris data 94 MB |
 | Databases | ~152 MB | `rodden.db` 132 MB, `places.db` 20 MB, `accounts.db` (web only) |
 | `data/` | ~18 MB | Mostly `data/mundane` |
@@ -39,8 +39,8 @@ Parts that **need the internet** and cannot be fully offline:
 - **Fonts:** Google Fonts, which will be bundled instead.
 
 How the UI talks to the engine:
-- `web/src/api.ts` makes every request through **one `fetch`**.
-- `web/src/kept.ts` syncs saved state with `/api/auth/state`.
+- `webos/web/src/api.ts` makes every request through **one `fetch`**.
+- `webos/web/src/kept.ts` syncs saved state with `/api/auth/state`.
 
 That keeps the change of transport for desktop small.
 
@@ -50,7 +50,7 @@ That keeps the change of transport for desktop small.
 
 ```mermaid
 flowchart TB
-  UI["React UI (web/src) — same code everywhere"]
+  UI["React UI (webos/web/src) — same code everywhere"]
   subgraph Web
     FA["FastAPI server (Python, thin)"] -->|PyO3| E1["Rust engine"]
   end
@@ -63,7 +63,7 @@ flowchart TB
 
 - **Engine in Rust.** It compiles to stripped machine code (the hardest form to read in §1), runs at C++ speed, is
   memory-safe, and Swiss Ephemeris (C) links straight in. The repo already builds Rust modules for Python
-  (`native/`), so every port can land in the web app first and be tested there.
+  (`engine/`), so every port can land in the web app first and be tested there.
 - **Desktop window in Tauri.** It uses the operating system's own webview, so the existing React UI runs unchanged.
   The engine is compiled into the same executable. One project builds both the macOS and the Windows app: Tauri
   merges `tauri.macos.conf.json` and `tauri.windows.conf.json` over a shared config.
@@ -99,7 +99,7 @@ flowchart TB
 | **Signing costs and warnings.** Apple Developer Program (yearly) plus notarization on each release. On Windows a signing certificate or Azure Artifact Signing. Since 2024 even EV certificates no longer skip SmartScreen, so a new app shows warnings for several weeks while it builds reputation | Medium | Sign from the first public build. Consider the Microsoft Store and the Mac App Store, which re-sign the app and skip the warnings |
 | **Two languages during the transition** (Python and Rust), and Rust's slower compiles | Low-medium | Temporary. The end state is Rust for the engine, a thin Python layer (or none: FastAPI can later give way to a Rust server), and TypeScript for the UI |
 | **Builds per platform.** A Mac build needs a Mac (notarization does too). Windows builds best on Windows | Low | CI: GitHub Actions macOS and Windows runners build, sign and attach installers. A universal Mac binary (Apple Silicon + Intel) and Windows x64 + ARM64 |
-| **Swiss Ephemeris state is process-wide** (CLAUDE.md: `_SWE_LOCK`) | Low | The Rust wrapper keeps one lock around it, as today. Or the engine moves wholly onto the pure-Rust DE442 path (`native/jpl_kernel`), which has no global state |
+| **Swiss Ephemeris state is process-wide** (CLAUDE.md: `_SWE_LOCK`) | Low | The Rust wrapper keeps one lock around it, as today. Or the engine moves wholly onto the pure-Rust DE442 path (`engine/jpl_kernel`), which has no global state |
 
 Verdict: **no option is both protected and cheap.** Every option that protects the engine better than today means
 rewriting it in a compiled language. Of those, Rust plus Tauri is the only one that keeps the existing UI and builds
@@ -119,33 +119,39 @@ on code the repo already has. That makes it the best route.
 | Against rebuilding the engine by querying it | Rate limits, no bulk export | — | — |
 | Already in place | CSP, sign-in gate (`docs/SECURITY.md`) | — | — |
 
-## 7. Folder layout
+## 7. Folder layout (in place since 2026-12-02)
 
-The target is a web folder, a macOS folder and a Windows folder. The engine and the desktop shell are **shared** by
-macOS and Windows (and the engine by the web too). So they sit beside them, not inside each one, and the OS folders
-hold only what is truly per-OS:
+The repo has a web folder, a macOS folder and a Windows folder. The engine and the desktop shell are **shared** by
+macOS and Windows (and the engine by the web too). So they sit beside the OS folders, not inside each one, and the OS
+folders hold only what is truly per-OS:
 
 ```
-engine/     Rust: every calculation (starts as today's native/, grows as core_logic is ported)
-webos/      The web app as it is now: server/, core_logic/ (until ported), web/, data/, databases/, ephemeris/, docs/ …
-desktop/    One Tauri app for both OSes: window, menus, local storage, licence, updater
-macos/      Mac only: entitlements, Info.plist additions, notarization script, .dmg design, icon set
-windows/    Windows only: installer (.msi / .exe) templates, signing script, WebView2 install mode, icon set
+engine/       Rust: every calculation (today's jpl_kernel and traditions; grows as core_logic is ported)
+webos/        The web app: server/, core_logic/ (until ported), web/, data/, databases/, ephemeris/, docs/, tools/,
+              start.sh, host.sh, refresh.sh, Dockerfile
+desktop/      One Tauri app for both OSes: window, menus, local storage, licence, updater
+macos/        Mac only: entitlements, Info.plist additions, notarization script, .dmg design, icon set
+windows/      Windows only: installer (.msi / .exe) templates, signing script, WebView2 install mode, icon set
+mobile app/   The phone plan (Capacitor over the same UI), a platform of its own
 ```
 
 Two full copies of the app (one under `macos/` and one under `windows/`) would mean porting and fixing everything
 twice, which is why the shared parts get their own folders.
 
-Moving today's files under `webos/` touches every path: `start.sh`, `refresh.sh`, the Dockerfile, `.gitignore`,
-CLAUDE.md, README, the graphify output and the start skill. `.venv` is rebuilt because its scripts hold absolute
-paths. It is a one-time change made in a single commit (git keeps the history through renames).
+The move kept every path inside `webos/` as it was. The code finds its data relative to its own files, so
+`core_logic`, `server`, `data` and the rest moved together and nothing in them changed. Only references across folders
+changed:
+- `start.sh` builds `../engine/<crate>`.
+- `webos/Dockerfile` builds from the repo root (`docker build -f webos/Dockerfile .`), with
+  `webos/Dockerfile.dockerignore`.
+- CI runs in `webos/`.
 
 ## 8. Phases
 
 Each phase leaves the web app working, with all suites green.
 
 **Phase 0: groundwork**
-1. The folder layout (§7), with every script and doc updated.
+1. ~~The folder layout (§7), with every script and doc updated.~~ Done 2026-12-02.
 2. Profile the slow requests (searches, transits, muhurta, Finance events) so the port starts where speed matters.
 3. A parity harness: the same charts × settings through Python and through Rust, compared number by number.
 4. A transport switch in `api.ts` and `kept.ts`: `fetch` on the web, `sudarshana://` (handled in Rust) on desktop.

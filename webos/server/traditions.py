@@ -1,5 +1,5 @@
 """The Traditions tab (web/src/Traditions.tsx): what the XALEN Ephemeris engine offers beyond Jyotish, through
-native/traditions. The positions are the app's own, under the chosen ephemeris (NASA JPL's DE442) and the user's
+engine/traditions. The positions are the app's own, under the chosen ephemeris (NASA JPL's DE442) and the user's
 position settings; XALEN's crates do the techniques. docs/SOURCES.md section 19 names each one's source.
 
 Western: tropical places, houses (XALEN's 15 systems), aspects, patterns, dignities, the 97 lots, Sabian symbols,
@@ -35,7 +35,7 @@ YEAR = 365.2422
 
 def _need() -> None:
     if T is None:
-        raise E.EphemerisUnavailable("the Traditions tab needs its native module: run ./start.sh, which builds native/traditions "
+        raise E.EphemerisUnavailable("the Traditions tab needs its native module: run ./start.sh, which builds engine/traditions "
                                      "(Rust, https://rustup.rs)")
 
 
@@ -221,4 +221,4 @@ def compute(part: str, birth, settings, system: str = "placidus", male: bool = T
 
 def available() -> Optional[str]:
     """None when the tab can calculate; else what is missing."""
-    return None if T else "native/traditions is not built (./start.sh builds it with Rust)"
+    return None if T else "engine/traditions is not built (./start.sh builds it with Rust)"

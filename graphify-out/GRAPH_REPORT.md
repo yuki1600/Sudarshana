@@ -1,899 +1,872 @@
 # Graph Report - Sudarshana-Revamped  (2026-12-02)
 
 ## Corpus Check
-- 280 files · ~443,142 words
+- 290 files · ~454,352 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 18 file(s) not represented in the graph (top: .css 12, (none) 5, .example 1)
+- Unclassified: 18 file(s) not represented in the graph (top: .css 12, (none) 4, .example 1)
 
 ## Summary
-- 5738 nodes · 15527 edges · 181 communities (158 shown, 23 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 459 edges (avg confidence: 0.86)
+- 5874 nodes · 16121 edges · 178 communities (152 shown, 26 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 514 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `161517af`
+- Built from commit: `3b63ffe4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- factors.py
-- norm360
-- service.py
+- Transits.tsx
+- Panels.tsx
 - Strengths.tsx
+- norm360
 - useChart
-- Longevity.tsx
-- rasi.py
-- windows.py
-- typing
-- Calculations.tsx
-- Natal
-- tajika.py
-- core_logic/chakras.py
-- shadbala/__init__.py
-- App.tsx
-- time_search.py
-- SouthGrid.tsx
-- re
-- BirthDialog.tsx
+- Matching.tsx
+- core_logic/__init__.py
+- compatibility/__init__.py
+- TopBar.tsx
+- natal_chart/__init__.py
 - api.ts
-- calcMath.ts
+- dasa_systems/__init__.py
+- Calculations.tsx
+- factors.py
+- Lore.tsx
+- app/__init__.py
+- Remedies.tsx
+- server/transits.py
+- re
 - server/tables.py
-- key_info.py
-- MatchingKutas.tsx
-- avasthas.py
-- dashas.py
+- jhd_io.py
+- chart
+- calcMath.ts
+- SouthGrid.tsx
+- shadbala/__init__.py
+- Astrocartography.tsx
+- EphemerisConfig
 - math
 - finance.py
-- chart
-- app/__init__.py
+- MatchingCompare.tsx
+- solve_longitude_crossing
 - jpl_kernel/src/lib.rs
-- panchanga.py
-- test_advanced_calculations.py
+- format.ts
+- Traditions.tsx
 - store.ts
-- Matching.tsx
-- modes.py
 - Chakras.tsx
-- varga_charts.py
-- Remedies.tsx
-- Muhurta.tsx
-- Lore.tsx
-- dasa_systems/__init__.py
+- modes.py
+- charts.py
+- key_info.py
+- Longevity.tsx
+- test_advanced_calculations.py
+- panchanga.py
+- tajika.py
 - traditions/src/lib.rs
 - places.py
-- strengths.py
-- workflows.py
-- astrocartography.py
-- sign_strength.py
-- useChart
-- components.py
-- _Yogas
-- muhurta.py
-- MatchingCompare.tsx
-- login
-- Traditions.tsx
-- parse_jhd_file
-- longevity.py
-- report.py
-- mundane_ncei.py
-- test_pending_options.py
-- Astrocartography.tsx
-- json
-- App.tsx
-- sign
-- periods
 - ChartReq
+- lore.py
+- astrocartography.py
+- ephemeris/__init__.py
+- Muhurta.tsx
+- sign_strength.py
+- avasthas.py
+- muhurta.py
+- windows.py
+- longevity.py
+- workflows.py
+- MuhurtaFind.tsx
+- Natal
 - TestAuth
+- json
+- strengths.py
+- varga_charts.py
+- BirthData
+- mode_routes.py
 - view_routes.py
+- to_jsonable
+- translate.ts
+- muhurtaMath.ts
+- nakshatra.py
 - server/__init__.py
 - mundane_data.py
-- Predictions.tsx
-- Mundane.tsx
-- _tables
+- graha.py
+- _Yogas
+- sign
 - _db
-- Timeline.tsx
-- ref_react
-- translate.ts
-- ayurdaya.py
-- auth.py
-- core_logic/transits.py
-- events.py
-- build_places_db.py
-- muhurtaMath.ts
-- zones.ts
-- basics.py
-- BaseModel
 - Finance.tsx
-- MatchingRank.tsx
-- _dasa_any
+- hooks.ts
+- Wheels.tsx
+- Predictions.tsx
+- auth.py
+- service.py
+- events.py
+- Timeline.tsx
 - ashtakavarga.py
-- lore.py
-- core_logic/jamakkol.py
-- kp_astrology.py
-- charts.py
-- remedies.py
-- house_systems.py
-- festivals.py
-- Intro.tsx
-- Panels.tsx
-- TestEphemerisAdditions
-- varga_longitude
-- test_finance.py
-- TestAstrocartography
-- language.ts
+- ayurdaya.py
+- basics.py
+- _tables
+- report.py
+- core_logic/transits.py
+- functools
+- test_pending_options.py
 - Sky
-- house_systems.py
-- kept.ts
-- chinese_calendar.py
+- financeLanes.ts
 - traditionsMath.ts
-- MuhurtaFind.tsx
-- steps
-- TestOAuth
-- server/transits.py
-- death_circumstances
-- chart_routes.py
-- TestTier8GapAudits
-- to_birth_data
-- dasas.py
 - JChart
-- yoga_engine/__init__.py
-- TestTier6GapFixes
-- build_world_map.py
-- Festivals
-- civil_day_panchanga
-- mundaneMath.test.ts
+- MatchingKutas.tsx
+- Mundane.tsx
+- festivals.py
+- test_finance.py
+- test_muhurta.py
+- zones.ts
 - mundaneMath.ts
-- place
-- TestTier7Engines
-- ref_node_assert
+- birth_of
+- settings.py
+- names.ts
+- TestAstrocartography
 - test_mundane_data.py
-- _forward_from
-- test_astrocartography.py
-- put_chart
+- Intro.tsx
+- varga_longitude
+- core_logic/jamakkol.py
+- kalachakra.py
+- steps
+- mundane_rodden.py
+- login
+- server/chakras.py
+- chart_routes.py
+- remedies.py
+- Places
+- language.ts
+- wheelGeometry.ts
+- TestOAuth
+- chinese_calendar.py
+- dasa_routes.py
+- PriceChart
+- chakraTables.ts
+- mundaneMath.test.ts
+- oauth_callback
+- place
+- f
+- ref_node_assert
+- TestTier8GapAudits
+- yoga_engine/__init__.py
+- Festivals
+- .sees_house
 - PyResult
-- kalachakra_dasa
+- TestTier6GapFixes
 - mundane_finance.py
 - longitude_sums.py
+- Finance
+- Card
+- kept.ts
+- Detail
+- calc
+- unittest
+- TestTier7Engines
+- .touched_by
+- daily_panchanga.py
+- TestJamakkol
 - TestVimshottari
 - host.sh
-- pinda_transits
-- test_muhurta.py
-- MatchingDasas.tsx
-- file_routes.py
-- Places
-- karakas.py
-- Jamakkol.tsx
-- Research
 - jamakkol
-- bhava_chart_sign
-- calc
-- .sees
-- TestJplKernel
-- deltat.py
-- _bisect
+- Filters
+- jpl.py
+- test_imports.py
+- calendars.py
 - BirthIn
 - rodden.py
-- TestWorkflows
-- parse_jhd
-- main
-- Detail
-- crossings
+- tableRows
+- deltat.py
+- build_places_db.py
+- EventIn
+- zoneClock
+- avasthaCells
 - core-logic
-- _gzipped
-- compute_chara_dasa
-- Filters
-- _star_planet
-- _crossing
-- ecliptic_rise_set
-- dasa_routes.py
-- yearOf
-- traditions
+- yogini_mrityu
+- _account
+- selectKeys.ts
 - refresh.sh
+- _bisect
+- bhava_chart_sign
+- jpl-kernel
+- jpl-kernel
 - traditions
-- shift_dasa_timeline
-- special_point
-- jpl-kernel
-- jpl-kernel
-- server/chakras.py
+- traditions
+- dashas.py
 
 ## God Nodes (most connected - your core abstractions)
 1. `useChart` - 198 edges
-2. `norm360()` - 166 edges
+2. `norm360()` - 183 edges
 3. `useKept()` - 111 edges
 4. `Loaded()` - 98 edges
-5. `to_jsonable()` - 66 edges
-6. `supOrd()` - 66 edges
-7. `JChart` - 65 edges
-8. `ChartReq` - 61 edges
-9. `_raw()` - 61 edges
-10. `_key()` - 58 edges
+5. `EphemerisConfig` - 86 edges
+6. `BirthData` - 78 edges
+7. `to_jsonable()` - 66 edges
+8. `supOrd()` - 66 edges
+9. `JChart` - 65 edges
+10. `ChartReq` - 61 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `at()` --calls--> `bhavas_at()`  [INFERRED]
-  core_logic/astrocartography.py → server/astrocarto.py
+- `separation()` --calls--> `norm360()`  [INFERRED]
+  webos/core_logic/miscellany.py → webos/core_logic/utils.py
+- `sun_moon_diff()` --calls--> `norm360()`  [INFERRED]
+  webos/core_logic/mundane.py → webos/core_logic/utils.py
+- `diff()` --calls--> `norm360()`  [INFERRED]
+  webos/core_logic/mundane.py → webos/core_logic/utils.py
+- `rel_pos()` --calls--> `norm360()`  [INFERRED]
+  webos/core_logic/mundane.py → webos/core_logic/utils.py
 - `edge()` --calls--> `inside()`  [INFERRED]
-  server/strengths.py → core_logic/tests/test_astrocartography.py
-- `aspect_evaluation()` --indirect_call--> `label()`  [INFERRED]
-  server/tables.py → core_logic/longitude_sums.py
-- `edge()` --indirect_call--> `inside()`  [INFERRED]
-  server/transits.py → core_logic/tests/test_astrocartography.py
-- `hidden()` --calls--> `wrap()`  [INFERRED]
-  core_logic/time_search.py → server/tests/test_astrocarto.py
+  webos/server/strengths.py → webos/core_logic/tests/test_astrocartography.py
 
 ## Import Cycles
-- 3-file cycle: `web/src/Chakras.tsx -> web/src/Modes.tsx -> web/src/Starlight.tsx -> web/src/Chakras.tsx`
-- 3-file cycle: `web/src/Modes.tsx -> web/src/Starlight.tsx -> web/src/StarSettings.tsx -> web/src/Modes.tsx`
-- 3-file cycle: `web/src/Settings.tsx -> web/src/deviceCharts.ts -> web/src/Windows.tsx -> web/src/Settings.tsx`
-- 3-file cycle: `web/src/Settings.tsx -> web/src/StarSettings.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx`
-- 3-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/yoga_engine/__init__.py -> core_logic/__init__.py`
-- 3-file cycle: `core_logic/__init__.py -> core_logic/tithi_pravesha.py -> core_logic/time_search.py -> core_logic/__init__.py`
-- 3-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/shadbala/__init__.py -> core_logic/__init__.py`
-- 4-file cycle: `web/src/Modes.tsx -> web/src/Starlight.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx -> web/src/Modes.tsx`
-- 4-file cycle: `web/src/Modes.tsx -> web/src/Panels.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx -> web/src/Modes.tsx`
-- 4-file cycle: `web/src/Settings.tsx -> web/src/StarSettings.tsx -> web/src/deviceCharts.ts -> web/src/Windows.tsx -> web/src/Settings.tsx`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/compatibility/__init__.py -> core_logic/compatibility/kuja.py -> core_logic/shadbala/engine.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/shadbala/__init__.py -> core_logic/shadbala/engine.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/yoga_engine/__init__.py -> core_logic/dasa_systems/__init__.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/yoga_engine/__init__.py -> core_logic/shadbala/__init__.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/yoga_engine/__init__.py -> core_logic/yoga_engine/catalogue.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/yoga_engine/__init__.py -> core_logic/yoga_engine/engine.py -> core_logic/__init__.py`
-- 4-file cycle: `core_logic/__init__.py -> core_logic/ayurdaya.py -> core_logic/key_info.py -> core_logic/dasa_systems/__init__.py -> core_logic/__init__.py`
-- 5-file cycle: `web/src/Account.tsx -> web/src/Modes.tsx -> web/src/Panels.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx -> web/src/Account.tsx`
-- 5-file cycle: `web/src/Account.tsx -> web/src/Modes.tsx -> web/src/Starlight.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx -> web/src/Account.tsx`
-- 5-file cycle: `web/src/Chakras.tsx -> web/src/Windows.tsx -> web/src/Settings.tsx -> web/src/Modes.tsx -> web/src/Starlight.tsx -> web/src/Chakras.tsx`
+- 3-file cycle: `webos/web/src/Chakras.tsx -> webos/web/src/Modes.tsx -> webos/web/src/Starlight.tsx -> webos/web/src/Chakras.tsx`
+- 3-file cycle: `webos/web/src/Modes.tsx -> webos/web/src/Starlight.tsx -> webos/web/src/StarSettings.tsx -> webos/web/src/Modes.tsx`
+- 3-file cycle: `webos/web/src/Settings.tsx -> webos/web/src/deviceCharts.ts -> webos/web/src/Windows.tsx -> webos/web/src/Settings.tsx`
+- 3-file cycle: `webos/web/src/Settings.tsx -> webos/web/src/StarSettings.tsx -> webos/web/src/Windows.tsx -> webos/web/src/Settings.tsx`
+- 3-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/tithi_pravesha.py -> webos/core_logic/time_search.py -> webos/core_logic/__init__.py`
+- 3-file cycle: `webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/sunrise.py -> webos/core_logic/time_search.py -> webos/core_logic/ephemeris/__init__.py`
+- 3-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/shadbala/__init__.py -> webos/core_logic/__init__.py`
+- 3-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/yoga_engine/__init__.py -> webos/core_logic/__init__.py`
+- 3-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/config.py -> webos/core_logic/__init__.py`
+- 4-file cycle: `webos/web/src/Modes.tsx -> webos/web/src/Starlight.tsx -> webos/web/src/Windows.tsx -> webos/web/src/Settings.tsx -> webos/web/src/Modes.tsx`
+- 4-file cycle: `webos/web/src/Modes.tsx -> webos/web/src/Panels.tsx -> webos/web/src/Windows.tsx -> webos/web/src/Settings.tsx -> webos/web/src/Modes.tsx`
+- 4-file cycle: `webos/web/src/Settings.tsx -> webos/web/src/StarSettings.tsx -> webos/web/src/deviceCharts.ts -> webos/web/src/Windows.tsx -> webos/web/src/Settings.tsx`
+- 4-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/sunrise.py -> webos/core_logic/time_search.py -> webos/core_logic/__init__.py`
+- 4-file cycle: `webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/build.py -> webos/core_logic/ephemeris/sunrise.py -> webos/core_logic/time_search.py -> webos/core_logic/ephemeris/__init__.py`
+- 4-file cycle: `webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/day.py -> webos/core_logic/ephemeris/sunrise.py -> webos/core_logic/time_search.py -> webos/core_logic/ephemeris/__init__.py`
+- 4-file cycle: `webos/core_logic/ephemeris/__init__.py -> webos/core_logic/ephemeris/points.py -> webos/core_logic/ephemeris/sunrise.py -> webos/core_logic/time_search.py -> webos/core_logic/ephemeris/__init__.py`
+- 4-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/key_info.py -> webos/core_logic/dasa_systems/__init__.py -> webos/core_logic/__init__.py`
+- 4-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/shadbala/__init__.py -> webos/core_logic/shadbala/engine.py -> webos/core_logic/__init__.py`
+- 4-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/yoga_engine/__init__.py -> webos/core_logic/dasa_systems/__init__.py -> webos/core_logic/__init__.py`
+- 4-file cycle: `webos/core_logic/__init__.py -> webos/core_logic/ayurdaya.py -> webos/core_logic/yoga_engine/__init__.py -> webos/core_logic/shadbala/__init__.py -> webos/core_logic/__init__.py`
 
-## Communities (181 total, 23 thin omitted)
+## Communities (178 total, 26 thin omitted)
 
-### Community 0 - "factors.py"
-Cohesion: 0.08
-Nodes (43): _apart(), mars(), relation(), _house(), _sign(), _sign_dignity(), ab(), alone() (+35 more)
+### Community 0 - "Transits.tsx"
+Cohesion: 0.03
+Nodes (149): About(), AheadEvent, Basics, CalendarRow, CorrelationRow, DomainAhead, Jamakkol, JamakkolPoint (+141 more)
 
-### Community 1 - "norm360"
+### Community 1 - "Panels.tsx"
+Cohesion: 0.03
+Nodes (106): api, AvView, GrahaInsight, Strengths, lordsOf(), degText(), useTopVarga(), tr() (+98 more)
+
+### Community 2 - "Strengths.tsx"
 Cohesion: 0.04
-Nodes (46): compute_all_graha_arudhas(), compute_arudha_pada(), compute_graha_arudha(), compute_22nd_drekkana(), compute_64th_navamsha(), compute_all_malicious_divisions(), compute_drekkana(), detect_marana_karaka_sthana() (+38 more)
+Nodes (106): DasaPeriod, PindaTransits, Table, TransitVisit, YogaBasis, YogaListRow, YogaRow, Calculations() (+98 more)
 
-### Community 3 - "service.py"
-Cohesion: 0.08
-Nodes (62): to_jsonable(), amsa(), ashtakavarga(), aspect_table(), astrocartography(), bars(), basics(), best_dasa() (+54 more)
-
-### Community 4 - "Strengths.tsx"
+### Community 3 - "norm360"
 Cohesion: 0.04
-Nodes (98): DasaPeriod, PindaTransits, TransitVisit, YogaBasis, YogaListRow, YogaRow, pageScale(), Meter() (+90 more)
+Nodes (50): by_sign(), compare_vimshottari_seeds(), _armc_from_mc(), _asc1(), _asc_from_armc(), bhava_spans(), _check_latitude(), compute_campanus_houses() (+42 more)
 
-### Community 5 - "useChart"
-Cohesion: 0.05
-Nodes (98): AheadEvent, api, CalendarRow, CorrelationRow, DomainAhead, LoreNote, timeLeft(), castName() (+90 more)
-
-### Community 6 - "Longevity.tsx"
-Cohesion: 0.11
-Nodes (38): ageAt(), ages(), at(), AvYears(), band(), bandOfYears(), BANDS, Body() (+30 more)
-
-### Community 7 - "rasi.py"
+### Community 4 - "useChart"
 Cohesion: 0.06
-Nodes (32): chara_knrao_dasa(), chara_parasara_dasa(), chara_rangacharya_dasa(), _co_lord(), _direction(), drig_dasa(), _from_lord_of_stronger(), sub() (+24 more)
+Nodes (93): AccountPanel(), themeNow(), AspectTable, currentSettings(), savePerDasa(), saveSettings(), SettingGroup, Bitmap (+85 more)
 
-### Community 8 - "windows.py"
+### Community 5 - "Matching.tsx"
 Cohesion: 0.07
-Nodes (20): _bhavas(), _bodies(), house_type(), houses(), kp(), mars_bhavas(), _dignity(), graha_insights() (+12 more)
+Nodes (50): chartName(), MatchPart, copyBitmap(), CSS_VARS, downloadBlob(), inline(), sharePng(), toClipboard() (+42 more)
 
-### Community 9 - "typing"
+### Community 6 - "core_logic/__init__.py"
+Cohesion: 0.04
+Nodes (36): compute_chandra_kalanal_chakra(), compute_kalachakra_directional_wheel(), compute_kota_chakra_structure(), compute_kurma_chakra(), compute_lagna_navatara_and_special_nakshatras(), compute_sarvatobhadra_vedhas(), compute_shoola_chakra(), compute_sudarshana_chakra() (+28 more)
+
+### Community 7 - "compatibility/__init__.py"
 Cohesion: 0.05
-Nodes (31): get_natural_relationship(), compute_ancillary_kootas(), compute_dashakoota(), compare_charts(), side(), _place_class(), _who(), compute_bhakoota_kuta() (+23 more)
+Nodes (35): get_natural_relationship(), compute_ancillary_kootas(), compute_dashakoota(), compare_charts(), mars(), relation(), _place_class(), _who() (+27 more)
 
-### Community 10 - "Calculations.tsx"
+### Community 8 - "TopBar.tsx"
+Cohesion: 0.05
+Nodes (79): CHART_FILES, ChartFormat, Choice, CloudChart, RoddenChart, Settings, SharedChart, moveTo() (+71 more)
+
+### Community 9 - "natal_chart/__init__.py"
+Cohesion: 0.03
+Nodes (28): compute_aspect_details(), compute_parasara_drik_virupas(), evaluate_planetary_sambandha(), get_houses_owned_by_planet(), compute_all_graha_arudhas(), compute_arudha_pada(), compute_graha_arudha(), chara_karaka_slots() (+20 more)
+
+### Community 10 - "api.ts"
+Cohesion: 0.03
+Nodes (76): AmsaRow, AskResult, Astro, auth, authPost(), AvakahadaReading, BarPanel, CalcTopic (+68 more)
+
+### Community 11 - "dasa_systems/__init__.py"
+Cohesion: 0.06
+Nodes (39): periods(), ak_kendradi_rasi_dasa(), brahma_dasa(), brahma_planet(), chakra_dasa(), chara_knrao_dasa(), chara_parasara_dasa(), chara_rangacharya_dasa() (+31 more)
+
+### Community 12 - "Calculations.tsx"
 Cohesion: 0.08
-Nodes (77): ABBR, Angle(), Antardasa(), Aprakasha(), arcGap(), Argala(), Arudha(), at() (+69 more)
+Nodes (78): nowMoment(), ABBR, Angle(), Antardasa(), Aprakasha(), arcGap(), Argala(), Arudha() (+70 more)
 
-### Community 11 - "Natal"
-Cohesion: 0.12
-Nodes (6): amsayu(), _hurt(), Natal, _reductions(), _short_kendra(), spans()
+### Community 13 - "factors.py"
+Cohesion: 0.08
+Nodes (41): _apart(), side(), _house(), _sign(), _sign_dignity(), ab(), alone(), carry() (+33 more)
 
-### Community 12 - "tajika.py"
+### Community 14 - "Lore.tsx"
 Cohesion: 0.06
-Nodes (21): compute_all_50_sahams(), compute_single_saham(), resolve_body_coord(), saham_coverage(), saham_longitude(), saham_longitudes(), check_ithasala_ishrafa_yoga(), check_tajika_aspect() (+13 more)
+Nodes (73): BhavaLore, BhavaReading, GrahaLore, JivaAjiva, LoreFacts, LoreLink, LoreQuote, LoreSide (+65 more)
 
-### Community 13 - "core_logic/chakras.py"
+### Community 15 - "app/__init__.py"
+Cohesion: 0.06
+Nodes (42): JhdReq, dasa_list(), calculations_topics(), colors(), export_jhd(), ExportReq, _gzipped(), ini_export() (+34 more)
+
+### Community 16 - "Remedies.tsx"
 Cohesion: 0.07
-Nodes (17): compute_chandra_kalanal_chakra(), compute_kalachakra_directional_wheel(), compute_kota_chakra_structure(), compute_kurma_chakra(), compute_lagna_navatara_and_special_nakshatras(), compute_sarvatobhadra_vedhas(), compute_shoola_chakra(), compute_sudarshana_chakra() (+9 more)
+Nodes (60): RemediesChartFlags, RemedyBphsEntry, RemedyVaishnavaTopic, CHAPTERS, FACTS, Graha(), Level, LEVELS (+52 more)
 
-### Community 14 - "shadbala/__init__.py"
-Cohesion: 0.05
-Nodes (23): graha_avasthas(), _jh_owns(), evaluate_kuja_dosha(), by_sign(), is_combust(), get_graha_dignity(), compute_bhava_bala(), generate_bhava_bala_ascii_graph() (+15 more)
-
-### Community 15 - "App.tsx"
-Cohesion: 0.05
-Nodes (85): About(), BestDasa, Chakras, ChartFormat, onSettings(), App(), Astrocartography, BACK_FROM_SOCIAL (+77 more)
-
-### Community 16 - "time_search.py"
-Cohesion: 0.11
-Nodes (19): body_longitude(), cusps_by_reference(), event_period(), fortnight(), half_cycle_period(), longitude_event(), lunar_day(), lunar_month() (+11 more)
-
-### Community 17 - "SouthGrid.tsx"
-Cohesion: 0.10
-Nodes (53): ChartPanel, bhavaOfBox(), bodyKind(), bodySizes, Box, columns(), degOf(), degText() (+45 more)
+### Community 17 - "server/transits.py"
+Cohesion: 0.06
+Nodes (39): is_combust(), in_gandanta(), _iso(), samvatsaras(), year(), at(), combust(), refine() (+31 more)
 
 ### Community 18 - "re"
-Cohesion: 0.09
-Nodes (27): asc_off(), born(), chart(), coord(), event(), facts(), fields(), main() (+19 more)
+Cohesion: 0.08
+Nodes (19): TestPointNames, asc_off(), born(), chart(), coord(), event(), facts(), fields() (+11 more)
 
-### Community 19 - "BirthDialog.tsx"
-Cohesion: 0.13
-Nodes (25): Home, Place, PlaceSearch(), BirthDialog(), blankFields(), Clock, clockFields(), CoordFmt (+17 more)
-
-### Community 20 - "api.ts"
-Cohesion: 0.03
-Nodes (76): Ages, AmsaRow, AskResult, Astro, auth, authPost(), AvakahadaReading, BarPanel (+68 more)
-
-### Community 21 - "calcMath.ts"
-Cohesion: 0.07
-Nodes (46): antardasas(), aprakasha(), arcYears(), ascendant(), charaKarakas(), clockHours(), d12Sign(), DEEP_EXALT (+38 more)
-
-### Community 22 - "server/tables.py"
+### Community 19 - "server/tables.py"
 Cohesion: 0.06
-Nodes (48): _points(), ChartSpec, relationships(), anga_grahas(), aspect_evaluation(), avasthas(), _avasthas(), avasthas_parashara() (+40 more)
+Nodes (47): _points(), ChartSpec, relationships(), anga_grahas(), aspect_evaluation(), avasthas(), _avasthas(), avasthas_parashara() (+39 more)
 
-### Community 23 - "key_info.py"
-Cohesion: 0.07
-Nodes (23): anga_graha(), aspect_evaluation_row(), aspected_stars(), brahma_rudra_maheswara(), drekkana_labels(), latta_star(), _lord28(), lords_of_sign() (+15 more)
-
-### Community 24 - "MatchingKutas.tsx"
-Cohesion: 0.13
-Nodes (24): MatchDetail, graveDoshas(), kujaOwn(), kutaTone(), Score(), Shortlist(), upFirst(), ASHTA_ABOUT (+16 more)
-
-### Community 25 - "avasthas.py"
+### Community 20 - "jhd_io.py"
 Cohesion: 0.06
-Nodes (25): compute_baalaadi_avastha(), compute_comprehensive_planetary_avasthas(), compute_deeptaadi_avastha(), compute_jagrataadi_avastha(), compute_lajjitadi_avastha(), compare_vimshottari_seeds(), compute_whole_sign_houses(), compute_all_special_lagnas_and_upagrahas() (+17 more)
+Nodes (12): decode_hm(), encode_hm(), parse_jhd_file(), parse_jhd_string(), serialize_to_jhd(), to_birth_data(), diff(), TestEphemerisOracle (+4 more)
 
-### Community 26 - "dashas.py"
-Cohesion: 0.14
-Nodes (12): compute_narayana_dasa_timeline(), compute_narayana_dasa_years(), compute_narayana_sign_order(), compute_vimshottari_balance(), compute_vimshottari_tree(), node(), compute_yogini_dasa(), get_active_vimshottari_subperiod() (+4 more)
+### Community 21 - "chart"
+Cohesion: 0.06
+Nodes (8): chart(), row(), TestMarakas, TestPlacement, TestReductions, TestRules, TestThreePairs, TestYears
+
+### Community 22 - "calcMath.ts"
+Cohesion: 0.06
+Nodes (50): antardasas(), aprakasha(), arcYears(), arudha(), ascendant(), charaKarakas(), clockHours(), d12Sign() (+42 more)
+
+### Community 23 - "SouthGrid.tsx"
+Cohesion: 0.11
+Nodes (51): ChartPanel, bhavaOfBox(), bodyKind(), bodySizes, Box, columns(), degOf(), ems() (+43 more)
+
+### Community 24 - "shadbala/__init__.py"
+Cohesion: 0.06
+Nodes (24): graha_avasthas(), compute_dig_bala(), compute_drekkana_bala(), compute_full_shadbala(), compute_graha_yuddha_bala(), compute_kendradi_bala(), compute_nathonnatha_bala(), compute_ojayugmarasyamsa_bala() (+16 more)
+
+### Community 25 - "Astrocartography.tsx"
+Cohesion: 0.08
+Nodes (43): AstroBand, AstroLine, AREAS, Astrocartography(), Bands(), bandSpots(), cityMarks(), COPIES (+35 more)
+
+### Community 26 - "EphemerisConfig"
+Cohesion: 0.07
+Nodes (26): EphemerisConfig, body_longitude(), _crossing(), cusps_by_reference(), ecliptic_rise_set(), event_period(), fortnight(), half_cycle_period() (+18 more)
 
 ### Community 27 - "math"
-Cohesion: 0.11
-Nodes (19): _angdist(), _ascension(), _asin(), ayanamsa(), chart(), _day_arc(), _equation_of_time(), _horizon_point() (+11 more)
+Cohesion: 0.08
+Nodes (24): _angdist(), _ascension(), _asin(), ayanamsa(), chart(), _day_arc(), _equation_of_time(), _fold() (+16 more)
 
 ### Community 28 - "finance.py"
 Cohesion: 0.07
 Nodes (32): _bar_ends(), blocks_events(), ccxt_ohlc(), check_span(), _conjunctions(), _eclipses(), events(), _events() (+24 more)
 
-### Community 29 - "chart"
-Cohesion: 0.06
-Nodes (8): chart(), row(), TestMarakas, TestPlacement, TestReductions, TestRules, TestThreePairs, TestYears
+### Community 29 - "MatchingCompare.tsx"
+Cohesion: 0.07
+Nodes (51): MatchCompare, MatchKuja, MatchSide, natural, ab(), AGE, ALERT, AMSA_TONE() (+43 more)
 
-### Community 30 - "app/__init__.py"
-Cohesion: 0.08
-Nodes (40): AheadReq, AskReq, astrocartography(), AstroReq, chart_ask(), DomainReq, festival_calendars(), festivals() (+32 more)
+### Community 30 - "solve_longitude_crossing"
+Cohesion: 0.06
+Nodes (21): compute_fortnight_ingress(), diff(), compute_lunar_new_year(), sun_moon_diff(), compute_solar_month_ingress(), compute_solar_new_year(), compute_year_lords(), find_planetary_aspect_event() (+13 more)
 
 ### Community 31 - "jpl_kernel/src/lib.rs"
 Cohesion: 0.08
 Nodes (17): AU_KM, C, frames(), GMB, J2000, KERNEL, M3, MEAN_NODE_DIST (+9 more)
 
-### Community 32 - "panchanga.py"
-Cohesion: 0.08
-Nodes (18): evaluate_maraka_grahas(), find_laghu_parasari_raja_yogas(), get_houses_owned_by_planet(), compute_bhava_tithis(), compute_durmuhurta_timings(), compute_full_panchanga(), compute_gowri_panchangam(), compute_karana() (+10 more)
+### Community 32 - "format.ts"
+Cohesion: 0.07
+Nodes (46): BestDasa, DasaItem, DasaLevel, Home, PerDasa, SettingOption, Inspector(), PlaceSearch() (+38 more)
 
-### Community 33 - "test_advanced_calculations.py"
-Cohesion: 0.04
-Nodes (37): compute_angular_separation_return(), separation(), compute_bhrigu_pada_progression(), compute_choghadiya_muhurta(), compute_kalachakra_progression(), compute_planetary_return(), compute_prashna_sphutas(), compute_secondary_progression() (+29 more)
+### Community 33 - "Traditions.tsx"
+Cohesion: 0.10
+Nodes (47): TraditionExtra, TraditionPart, ABBR, BA_ZHAI, Box(), Chinese(), ChineseChart(), Count() (+39 more)
 
 ### Community 34 - "store.ts"
-Cohesion: 0.10
-Nodes (29): Birth, DasaEvent, Meta, Recast, BarOrder, SaveTo, Item, BAR_HIDDEN (+21 more)
+Cohesion: 0.09
+Nodes (31): Birth, ChartSpec, DasaEvent, Meta, Recast, BarOrder, SaveTo, Item (+23 more)
 
-### Community 35 - "Matching.tsx"
-Cohesion: 0.15
-Nodes (24): chartName(), MatchPart, Matching(), sameSide(), FactorTable(), toneWord(), PartnerActions(), PartnerBrief() (+16 more)
+### Community 35 - "Chakras.tsx"
+Cohesion: 0.06
+Nodes (48): ChakraOptions, Chakras, SpecialPoint, ABBR27, ABBR28, ASPECT, BASE_POINTS, BENEFICS (+40 more)
 
 ### Community 36 - "modes.py"
-Cohesion: 0.06
-Nodes (28): add_months(), angular_return(), _at(), _body(), _chart(), _eclipse(), entry_chart(), lifecycle() (+20 more)
-
-### Community 37 - "Chakras.tsx"
-Cohesion: 0.04
-Nodes (106): ChakraOptions, SpecialPoint, WheelSlot, ABBR27, ABBR28, ASPECT, BASE_POINTS, BENEFICS (+98 more)
-
-### Community 38 - "varga_charts.py"
-Cohesion: 0.16
-Nodes (30): _cn_le(), custom_varga(), d10(), d108(), d11(), d12(), d144(), d16() (+22 more)
-
-### Community 39 - "Remedies.tsx"
 Cohesion: 0.07
-Nodes (60): RemediesChartFlags, RemedyBphsEntry, RemedyVaishnavaTopic, CHAPTERS, FACTS, Graha(), Level, LEVELS (+52 more)
+Nodes (25): add_months(), angular_return(), _at(), _body(), _chart(), _eclipse(), entry_chart(), lifecycle() (+17 more)
 
-### Community 40 - "Muhurta.tsx"
+### Community 37 - "charts.py"
+Cohesion: 0.08
+Nodes (29): group(), argala_signs(), _arudhas(), bodies(), _boxed(), _check(), _duration(), highlight() (+21 more)
+
+### Community 38 - "key_info.py"
+Cohesion: 0.07
+Nodes (23): anga_graha(), aspect_evaluation_row(), aspected_stars(), brahma_rudra_maheswara(), drekkana_labels(), latta_star(), _lord28(), lords_of_sign() (+15 more)
+
+### Community 39 - "Longevity.tsx"
 Cohesion: 0.09
-Nodes (37): FestivalCalendar, Festivals, LunarSystem, MuhurtaDay, calLabel(), calTip(), DayView(), iso() (+29 more)
+Nodes (44): Ages, LgBody, LongevityData, LongevityHeadline, LongevitySection, ageAt(), ages(), at() (+36 more)
 
-### Community 41 - "Lore.tsx"
-Cohesion: 0.06
-Nodes (74): BhavaLore, BhavaReading, GrahaLore, JivaAjiva, LoreFacts, LoreLink, LoreQuote, LoreSide (+66 more)
+### Community 40 - "test_advanced_calculations.py"
+Cohesion: 0.08
+Nodes (17): compute_all_planetary_friendships(), compute_panchadha_maitri(), compute_rasi_drishti(), compute_tatkalika_relationship(), compute_22nd_drekkana(), compute_64th_navamsha(), compute_all_malicious_divisions(), compute_drekkana() (+9 more)
 
-### Community 42 - "dasa_systems/__init__.py"
-Cohesion: 0.13
-Nodes (17): _by_lord(), _conditional(), _cycle(), dasa_seed(), _elongation(), _forward_subs(), group_dasa(), karana_chaturaseeti_dasa() (+9 more)
+### Community 41 - "panchanga.py"
+Cohesion: 0.09
+Nodes (17): evaluate_maraka_grahas(), find_laghu_parasari_raja_yogas(), compute_bhava_tithis(), compute_durmuhurta_timings(), compute_full_panchanga(), compute_gowri_panchangam(), compute_karana(), compute_muhurta_timings() (+9 more)
+
+### Community 42 - "tajika.py"
+Cohesion: 0.07
+Nodes (18): compute_all_50_sahams(), resolve_body_coord(), saham_coverage(), check_ithasala_ishrafa_yoga(), check_tajika_aspect(), compute_muntha(), compute_sahams(), detect_16_tajika_yogas() (+10 more)
 
 ### Community 43 - "traditions/src/lib.rs"
 Cohesion: 0.04
 Nodes (4): ALL_ASPECTS, CLASSICAL, HOUSES, month_stem()
 
 ### Community 44 - "places.py"
-Cohesion: 0.14
-Nodes (12): list_countries(), list_states(), search_places(), _connect(), countries(), _db_path(), _elevation_sql(), _place_dict() (+4 more)
+Cohesion: 0.15
+Nodes (10): _connect(), countries(), _db_path(), _elevation_sql(), _place_dict(), search(), _search_geonames(), states() (+2 more)
 
-### Community 45 - "strengths.py"
-Cohesion: 0.12
-Nodes (15): ashtakavarga_tables(), _ekadhipatya_pair(), prastara_tables(), ashtakavarga_of(), ashtakavarga_view(), bar_group(), bars_of(), cusp_bala_of() (+7 more)
-
-### Community 46 - "workflows.py"
+### Community 45 - "ChartReq"
 Cohesion: 0.10
-Nodes (17): angular_return(), ardra_pravesha(), chart_at_jd(), dasa_transit_correlation(), entry_chart(), find_transit(), lagna_sign_change(), lifecycle_moment() (+9 more)
+Nodes (38): ChartReq, AheadReq, AskReq, astrocartography(), AstroReq, chart_ask(), DomainReq, festivals() (+30 more)
+
+### Community 46 - "lore.py"
+Cohesion: 0.08
+Nodes (17): bhava(), bhava_reading(), _dignities(), graha(), _load(), nakshatra(), rashi(), _relations() (+9 more)
 
 ### Community 47 - "astrocartography.py"
-Cohesion: 0.15
-Nodes (11): armc_curves(), band_areas(), bands(), ecliptic_poles(), _equatorial(), frame(), Frame, lagna_curve() (+3 more)
-
-### Community 48 - "sign_strength.py"
 Cohesion: 0.06
-Nodes (20): _aspect_score(), dasa_sign_lord(), _deg(), direction_override(), graha_arudha(), longitude_bhava_arudhas(), owns_sign(), planets_in_sign() (+12 more)
+Nodes (25): armc_curves(), band_areas(), bands(), crossings(), at(), edge(), ecliptic_poles(), _equatorial() (+17 more)
 
-### Community 49 - "useChart"
-Cohesion: 0.05
-Nodes (111): AccountPanel(), BUILT_IN, shrink(), themeNow(), AspectTable, Choice, currentSettings(), SavedTheme (+103 more)
+### Community 48 - "ephemeris/__init__.py"
+Cohesion: 0.06
+Nodes (45): build_chart(), _ayanamsa_first(), _ayanamsa_spec(), ayanamsa_value(), _ayanamsa_value(), _calc_flags(), _computed(), _delta_t() (+37 more)
 
-### Community 50 - "components.py"
-Cohesion: 0.05
-Nodes (24): compute_all_planetary_friendships(), compute_aspect_details(), compute_panchadha_maitri(), compute_parasara_drik_virupas(), compute_rasi_drishti(), compute_tatkalika_relationship(), evaluate_planetary_sambandha(), compute_ayana_bala() (+16 more)
+### Community 49 - "Muhurta.tsx"
+Cohesion: 0.08
+Nodes (42): FestivalCalendar, Festivals, LunarSystem, MuhurtaDay, Place, calLabel(), calTip(), DayView() (+34 more)
 
-### Community 51 - "_Yogas"
-Cohesion: 0.18
-Nodes (3): owns(), rasi_drishti(), _Yogas
+### Community 50 - "sign_strength.py"
+Cohesion: 0.07
+Nodes (19): _aspect_score(), dasa_sign_lord(), _deg(), direction_override(), graha_arudha(), longitude_bhava_arudhas(), owns_sign(), planets_in_sign() (+11 more)
+
+### Community 51 - "avasthas.py"
+Cohesion: 0.07
+Nodes (17): compute_baalaadi_avastha(), compute_comprehensive_planetary_avasthas(), compute_deeptaadi_avastha(), compute_jagrataadi_avastha(), compute_lajjitadi_avastha(), _jh_owns(), compute_vaiseshikamsa(), compute_vimsopaka_bala() (+9 more)
 
 ### Community 52 - "muhurta.py"
 Cohesion: 0.09
 Nodes (21): rows(), _at(), chandra_house(), _combust(), day(), events(), find(), intersect() (+13 more)
 
-### Community 53 - "MatchingCompare.tsx"
-Cohesion: 0.06
-Nodes (63): MatchCompare, MatchKuja, MatchSide, arudha(), gocara, house(), natural, temporary() (+55 more)
-
-### Community 54 - "login"
-Cohesion: 0.18
-Nodes (8): _account(), check_password(), _client(), _guard(), login(), _own_password(), SignIn, _theme_now()
-
-### Community 55 - "Traditions.tsx"
-Cohesion: 0.09
-Nodes (51): TraditionExtra, TraditionPart, labels(), shown(), ABBR, BA_ZHAI, bodyLabel(), Box() (+43 more)
-
-### Community 56 - "parse_jhd_file"
-Cohesion: 0.13
-Nodes (7): decode_hm(), encode_hm(), parse_jhd_file(), parse_jhd_string(), serialize_to_jhd(), TestHouseSystemsAgainstSwe, TestJhdIo
-
-### Community 57 - "longevity.py"
-Cohesion: 0.14
-Nodes (32): _ad_item(), _age(), _amsa_table(), _arc_table(), ashtakavarga_section(), _body(), _chip(), _date() (+24 more)
-
-### Community 58 - "report.py"
-Cohesion: 0.28
-Nodes (12): _av(), basic(), chart_box(), complete(), dasa_block(), header(), kalachakra_title(), _lon() (+4 more)
-
-### Community 59 - "mundane_ncei.py"
-Cohesion: 0.31
-Nodes (7): build(), country_table(), fetch(), iso_codes(), main(), moment(), place()
-
-### Community 60 - "test_pending_options.py"
-Cohesion: 0.13
-Nodes (11): kp_period_date(), AmsaBala, vaiseshikamsa_counts(), bhava_arudhas(), _amsa(), TestAvasthaCompound, TestEventYearDefinition, TestKpPeriodDate (+3 more)
-
-### Community 61 - "Astrocartography.tsx"
-Cohesion: 0.08
-Nodes (43): AstroBand, AstroLine, AREAS, Astrocartography(), Bands(), bandSpots(), cityMarks(), COPIES (+35 more)
-
-### Community 62 - "json"
-Cohesion: 0.17
-Nodes (20): available(), chinese(), compute(), _date(), _declination(), _house_of(), iching(), lalkitab() (+12 more)
-
-### Community 63 - "App.tsx"
+### Community 53 - "windows.py"
 Cohesion: 0.07
-Nodes (48): CHART_FILES, CloudChart, FeedbackAccount, FeedbackItem, FeedbackStatus, RoddenChart, SharedChart, Access (+40 more)
+Nodes (20): _bhavas(), _bodies(), house_type(), houses(), kp(), mars_bhavas(), _dignity(), graha_insights() (+12 more)
 
-### Community 64 - "sign"
-Cohesion: 0.18
-Nodes (7): chart(), result(), row(), sign(), TestConditions, TestSelection, TestStrength
-
-### Community 65 - "periods"
-Cohesion: 0.11
-Nodes (12): _ak_graha_years(), ak_kendradi_graha_dasa(), buddhi_gati_dasa(), _count_to(), _graha_order(), karakas(), moola_dasa(), _moola_years() (+4 more)
-
-### Community 66 - "ChartReq"
+### Community 54 - "longevity.py"
 Cohesion: 0.13
-Nodes (33): ChartReq, _found(), longevity(), AngularReq, CalendarReq, change_timezone(), CorrelationReq, LifecycleReq (+25 more)
+Nodes (33): _ad_item(), _age(), _amsa_table(), _arc_table(), ashtakavarga_section(), _body(), _chip(), _date() (+25 more)
 
-### Community 67 - "TestAuth"
+### Community 55 - "workflows.py"
+Cohesion: 0.07
+Nodes (19): compute_angular_separation_return(), separation(), angular_return(), ardra_pravesha(), chart_at_jd(), dasa_transit_correlation(), entry_chart(), find_transit() (+11 more)
+
+### Community 56 - "MuhurtaFind.tsx"
+Cohesion: 0.11
+Nodes (39): Festival, FestivalDate, FestivalDay, FestivalTime, MuhurtaEvent, MuhurtaFind, MuhurtaJudged, MuhurtaWindow (+31 more)
+
+### Community 57 - "Natal"
+Cohesion: 0.10
+Nodes (10): amsayu(), _clean(), death_circumstances(), _lagna_lord_with(), marakas(), Natal, placement(), _reductions() (+2 more)
+
+### Community 58 - "TestAuth"
 Cohesion: 0.09
 Nodes (3): hash_password(), reset_password(), TestAuth
 
-### Community 68 - "view_routes.py"
+### Community 59 - "json"
+Cohesion: 0.16
+Nodes (14): area(), load(), main(), parts(), path(), simplify(), write(), build() (+6 more)
+
+### Community 60 - "strengths.py"
+Cohesion: 0.09
+Nodes (23): prastara_tables(), ashtakavarga_of(), ashtakavarga_view(), bar_group(), bars_of(), cusp_bala_of(), _motion(), pinda_transits() (+15 more)
+
+### Community 61 - "varga_charts.py"
+Cohesion: 0.16
+Nodes (30): _cn_le(), custom_varga(), d10(), d108(), d11(), d12(), d144(), d16() (+22 more)
+
+### Community 62 - "BirthData"
+Cohesion: 0.12
+Nodes (24): BirthData, _apparent_ecliptic(), refr(), TestMeridianAndRefraction, available(), chinese(), compute(), _date() (+16 more)
+
+### Community 63 - "mode_routes.py"
+Cohesion: 0.12
+Nodes (31): _found(), AngularReq, CalendarReq, change_timezone(), CorrelationReq, LifecycleReq, mode_angular_return(), mode_lifecycle() (+23 more)
+
+### Community 64 - "view_routes.py"
 Cohesion: 0.10
-Nodes (40): export_jhd(), ExportReq, sahams(), amsa(), AmsaReq, ashtakavarga(), AshtakavargaReq, aspect_table() (+32 more)
+Nodes (31): amsa(), AmsaReq, ashtakavarga(), AshtakavargaReq, aspect_table(), AspectTableReq, bars(), BarsReq (+23 more)
+
+### Community 65 - "to_jsonable"
+Cohesion: 0.12
+Nodes (32): to_jsonable(), amsa(), ashtakavarga(), aspect_table(), astrocartography(), bars(), best_dasa(), bhava_reading() (+24 more)
+
+### Community 66 - "translate.ts"
+Cohesion: 0.10
+Nodes (33): GRAMMAR, loaded, PAKSHA, SIGN_ABBR, SIGN_KEYS, wordsFor(), add(), ASPIRATE (+25 more)
+
+### Community 67 - "muhurtaMath.ts"
+Cohesion: 0.11
+Nodes (32): AVOID_BAND, bandsOf(), Dial(), GOOD_BAND, Hit, Pick, PLANET, PopInfo (+24 more)
+
+### Community 68 - "nakshatra.py"
+Cohesion: 0.11
+Nodes (17): _by_lord(), _conditional(), _cycle(), dasa_seed(), _elongation(), _forward_subs(), group_dasa(), karana_chaturaseeti_dasa() (+9 more)
 
 ### Community 69 - "server/__init__.py"
-Cohesion: 0.09
-Nodes (8): BodyLimit, ephemeris_unavailable(), healthz(), host_ok(), signed_in_only(), swiss_ephemeris_error(), client(), TestSecurity
+Cohesion: 0.06
+Nodes (11): BodyLimit, ephemeris_unavailable(), host_ok(), signed_in_only(), swiss_ephemeris_error(), client(), TestSecurity, Timeline (+3 more)
 
 ### Community 70 - "mundane_data.py"
-Cohesion: 0.05
-Nodes (24): mundane_summary(), birth_of(), dataset(), dropped(), _eclipses(), _event_factors(), _factors(), _file() (+16 more)
+Cohesion: 0.08
+Nodes (18): dataset(), dropped(), _eclipses(), _event_factors(), _factors(), _file(), _files(), _index() (+10 more)
 
-### Community 71 - "Predictions.tsx"
+### Community 71 - "graha.py"
+Cohesion: 0.10
+Nodes (15): _md(), _ak_graha_years(), ak_kendradi_graha_dasa(), buddhi_gati_dasa(), _count_to(), _graha_order(), karaka_dasa(), karakas() (+7 more)
+
+### Community 72 - "_Yogas"
+Cohesion: 0.18
+Nodes (3): owns(), rasi_drishti(), _Yogas
+
+### Community 73 - "sign"
+Cohesion: 0.18
+Nodes (7): chart(), result(), row(), sign(), TestConditions, TestSelection, TestStrength
+
+### Community 74 - "_db"
+Cohesion: 0.11
+Nodes (28): change_password(), _check_room(), _db(), delete_account(), delete_chart(), delete_feedback(), delete_shared(), find_users() (+20 more)
+
+### Community 75 - "Finance.tsx"
+Cohesion: 0.08
+Nodes (31): FinanceBar, FinanceEvent, FinanceEventKind, FinanceSuggest, barAt(), Change, changeOver(), dayStart() (+23 more)
+
+### Community 76 - "hooks.ts"
+Cohesion: 0.11
+Nodes (24): CREDITS, Emblem(), BUILT_IN, shrink(), Account, onSettings(), SavedTheme, backdropClose() (+16 more)
+
+### Community 77 - "Wheels.tsx"
+Cohesion: 0.12
+Nodes (30): WheelSlot, Avakahada(), band(), Bodies(), cls(), Kota(), KOTA_ZONES, Kurma() (+22 more)
+
+### Community 78 - "Predictions.tsx"
 Cohesion: 0.13
 Nodes (27): Answer, Answers, answerText(), chartKey(), COUNTS, EMPTY, EVENT_KINDS, Facts (+19 more)
 
-### Community 72 - "Mundane.tsx"
-Cohesion: 0.10
-Nodes (21): ABOUT, cap(), Card(), COLS, DATE, facts(), fmtYear(), KIND (+13 more)
-
-### Community 73 - "_tables"
-Cohesion: 0.11
-Nodes (16): _tables(), _aspects(), _clock(), _dp_line(), _entries(), _ephemeris(), laghu_parasari(), monthly_text() (+8 more)
-
-### Community 74 - "_db"
-Cohesion: 0.12
-Nodes (25): colors(), _db(), delete_account(), delete_chart(), delete_feedback(), delete_shared(), find_users(), get_chart() (+17 more)
-
-### Community 75 - "Timeline.tsx"
-Cohesion: 0.14
-Nodes (27): SkyPlace, TimelineYear, TimeSpan, ab(), ABBR, Conjunctions(), date(), dms() (+19 more)
-
-### Community 76 - "ref_react"
-Cohesion: 0.15
-Nodes (17): CREDITS, Emblem(), Account, backdropClose(), ART, Login(), SOCIAL, Tab (+9 more)
-
-### Community 77 - "translate.ts"
+### Community 79 - "auth.py"
 Cohesion: 0.07
-Nodes (46): GRAMMAR, loaded, PAKSHA, SIGN_ABBR, SIGN_KEYS, wordsFor(), CHART_LABELS, KEYS (+38 more)
+Nodes (28): AccountIn, AvatarIn, ChartIn, _check_names(), _check_terms(), DeleteIn, FactsIn, FeedbackIn (+20 more)
 
-### Community 78 - "ayurdaya.py"
-Cohesion: 0.08
+### Community 80 - "service.py"
+Cohesion: 0.10
+Nodes (19): festivals(), _festivals(), lifecycle(), locate_event(), _mode_s(), muhurta_day(), _muhurta_day(), muhurta_find() (+11 more)
+
+### Community 81 - "events.py"
+Cohesion: 0.11
+Nodes (12): _builder_key(), event_dasa(), event_years(), fitted_to_span(), locate_event(), nakshatra_progression_arc(), sub_periods(), sum_of_longitudes() (+4 more)
+
+### Community 82 - "Timeline.tsx"
+Cohesion: 0.15
+Nodes (28): SkyPlace, TimelineYear, TimeSpan, ab(), ABBR, Conjunctions(), date(), dms() (+20 more)
+
+### Community 83 - "ashtakavarga.py"
+Cohesion: 0.11
+Nodes (13): ashtakavarga_tables(), compute_ashtakavarga_ayurdaya(), compute_bav_and_sav(), compute_bhava_driven_sav(), compute_eight_contributor_sav(), compute_prastara_ashtakavarga(), compute_shodhya_pinda(), compute_shodhya_pinda_sensitive_points() (+5 more)
+
+### Community 84 - "ayurdaya.py"
+Cohesion: 0.09
 Nodes (14): _arc_span(), arc_years(), ashtakavarga_years(), class_of_years(), _degrees(), _lagna_cut(), lagna_years(), maraka_stars() (+6 more)
 
-### Community 79 - "auth.py"
-Cohesion: 0.09
-Nodes (23): AccountIn, _back(), _check_names(), _check_terms(), _creds(), _digest(), _fetch(), _first_name_username() (+15 more)
+### Community 85 - "basics.py"
+Cohesion: 0.10
+Nodes (17): amsa_rulers(), basics(), body_group(), core_info(), _dms(), extra_points(), _hms(), _hms12() (+9 more)
 
-### Community 80 - "core_logic/transits.py"
+### Community 86 - "_tables"
+Cohesion: 0.12
+Nodes (16): _tables(), _aspects(), _clock(), _dp_line(), _entries(), _ephemeris(), laghu_parasari(), monthly_text() (+8 more)
+
+### Community 87 - "report.py"
+Cohesion: 0.12
+Nodes (17): Dasa, level(), listing(), options(), _options(), _av(), basic(), chart_box() (+9 more)
+
+### Community 88 - "core_logic/transits.py"
 Cohesion: 0.11
 Nodes (13): check_sade_sati(), compute_anga_graha_transits(), compute_latta_afflictions(), compute_murthi_nirnaya(), evaluate_gochara_transit(), _fold(), gochara_row(), gochara_vedha() (+5 more)
 
-### Community 81 - "events.py"
-Cohesion: 0.09
-Nodes (14): _builder_key(), event_dasa(), event_year_definition(), event_years(), fitted_to_span(), locate_event(), nakshatra_progression_arc(), sub_periods() (+6 more)
-
-### Community 82 - "build_places_db.py"
-Cohesion: 0.29
-Nodes (11): build_fts(), download(), ensure(), iter_dump(), load_admin1(), load_countries(), load_places(), log() (+3 more)
-
-### Community 83 - "muhurtaMath.ts"
-Cohesion: 0.10
-Nodes (35): AVOID_BAND, bandsOf(), Dial(), GOOD_BAND, Hit, Pick, PLANET, PopInfo (+27 more)
-
-### Community 84 - "zones.ts"
-Cohesion: 0.21
-Nodes (18): place(), ZoneInput(), ZONE_COUNTRY, browserZone(), countryOf(), guessZone(), HALF_HOURS, offsetOf() (+10 more)
-
-### Community 85 - "basics.py"
-Cohesion: 0.09
-Nodes (19): amsa_rulers(), basics(), body_group(), core_info(), _dms(), extra_points(), _hms(), _hms12() (+11 more)
-
-### Community 86 - "BaseModel"
-Cohesion: 0.11
-Nodes (15): AvatarIn, change_password(), DeleteIn, FactsIn, FeedbackIn, FeedbackStatusIn, Home, HomeIn (+7 more)
-
-### Community 87 - "Finance.tsx"
-Cohesion: 0.05
-Nodes (81): FinanceBar, FinanceEvent, FinanceEventKind, FinanceOhlc, FinanceSuggest, aspectSide(), aspectW(), bandColor() (+73 more)
-
-### Community 88 - "MatchingRank.tsx"
-Cohesion: 0.22
-Nodes (15): MatchMatrix, Bitmap, copyBitmap(), CSS_VARS, downloadBlob(), inline(), sharePng(), toClipboard() (+7 more)
-
-### Community 89 - "_dasa_any"
-Cohesion: 0.12
-Nodes (13): fit_dasa(), dasa(), _dasa(), _dasa_any(), dasa_transit(), entry_chart(), _event_dasa(), locate_event() (+5 more)
-
-### Community 90 - "ashtakavarga.py"
-Cohesion: 0.13
-Nodes (10): compute_ashtakavarga_ayurdaya(), compute_bav_and_sav(), compute_bhava_driven_sav(), compute_eight_contributor_sav(), compute_prastara_ashtakavarga(), compute_shodhya_pinda(), compute_shodhya_pinda_sensitive_points(), ekadhipatya_sodhana() (+2 more)
-
-### Community 91 - "lore.py"
-Cohesion: 0.06
-Nodes (21): lore_bhava(), lore_graha(), lore_nakshatra(), lore_rashi(), bhava(), bhava_reading(), _dignities(), graha() (+13 more)
-
-### Community 92 - "core_logic/jamakkol.py"
-Cohesion: 0.09
-Nodes (9): aarudam(), jama_grahas(), jamam(), kalam_points(), kavippu(), points(), udayam(), veethi() (+1 more)
-
-### Community 93 - "kp_astrology.py"
-Cohesion: 0.16
-Nodes (8): _build_249_sub_table(), compute_cuspal_sub_lords(), compute_kp_significators(), get_kp_ruling_planets(), get_kp_sub_levels(), get_kp_sub_lords(), resolve_kp_horary_number(), TestKpLevels
-
-### Community 94 - "charts.py"
-Cohesion: 0.08
-Nodes (28): argala_signs(), _arudhas(), bodies(), _boxed(), _check(), _duration(), highlight(), marana() (+20 more)
-
-### Community 95 - "remedies.py"
+### Community 89 - "functools"
 Cohesion: 0.15
-Nodes (11): calculations_topics(), remedies_topics(), _abhukta_mula(), calculation_topics(), chart_flags(), _jyeshtha_gandanta(), _load(), _moon_gandanta() (+3 more)
+Nodes (11): fit_dasa(), dasa(), _dasa(), _dasa_any(), dasa_transit(), entry_chart(), _event_dasa(), _on_dasa() (+3 more)
 
-### Community 96 - "house_systems.py"
-Cohesion: 0.12
-Nodes (9): bhava_spans(), compute_dinamana_ratrimana(), compute_equal_houses(), compute_ishta_kala(), compute_trikuta_sandhyas(), astrocartography(), _bhavas(), bhavas_at() (+1 more)
+### Community 90 - "test_pending_options.py"
+Cohesion: 0.14
+Nodes (11): event_year_definition(), kp_period_date(), AmsaBala, vaiseshikamsa_counts(), bhava_arudhas(), _amsa(), TestAvasthaCompound, TestEventYearDefinition (+3 more)
+
+### Community 91 - "Sky"
+Cohesion: 0.15
+Nodes (6): _calendar(), _days(), _eclipses(), _entry(), _parana(), Sky
+
+### Community 92 - "financeLanes.ts"
+Cohesion: 0.14
+Nodes (20): barAxis(), barTicks(), DOTS, fitLanes(), fromClock(), GAP, laneHeight(), laneRows() (+12 more)
+
+### Community 93 - "traditionsMath.ts"
+Cohesion: 0.11
+Nodes (22): AZTEC_SIGNS, BRANCH_ANIMALS, BRANCH_HANZI, BRANCHES, branchIndex(), FLIGHT, flyStars(), LO_SHU (+14 more)
+
+### Community 94 - "JChart"
+Cohesion: 0.13
+Nodes (8): best_dasa(), _conditions(), _dignity(), _house(), _lord(), _strength(), JChart, rasi_bhukta_vimsottari_dasa()
+
+### Community 95 - "MatchingKutas.tsx"
+Cohesion: 0.13
+Nodes (23): MatchDetail, graveDoshas(), kujaOwn(), kutaTone(), Score(), Shortlist(), upFirst(), ASHTA_ABOUT (+15 more)
+
+### Community 96 - "Mundane.tsx"
+Cohesion: 0.09
+Nodes (17): ABOUT, Col, COLS, DATE, KIND, Listing, ListKey, needs() (+9 more)
 
 ### Community 97 - "festivals.py"
 Cohesion: 0.16
 Nodes (9): calendars(), criteria(), data(), _month_name(), _sign(), _solar_name(), tithi_text(), view() (+1 more)
 
-### Community 98 - "Intro.tsx"
+### Community 98 - "test_finance.py"
+Cohesion: 0.14
+Nodes (7): finance_events(), fetch(), FinanceApi, FinanceEvents, mercury(), ms(), post()
+
+### Community 99 - "test_muhurta.py"
+Cohesion: 0.11
+Nodes (6): Bala, day(), Eras, find(), FindMuhurta, MuhurtaDay
+
+### Community 100 - "zones.ts"
+Cohesion: 0.21
+Nodes (18): place(), ZoneInput(), ZONE_COUNTRY, browserZone(), countryOf(), guessZone(), HALF_HOURS, offsetOf() (+10 more)
+
+### Community 101 - "mundaneMath.ts"
+Cohesion: 0.11
+Nodes (20): categories(), categoryOf(), Cell, chiSquareP(), compare(), Confidence, DatasetName, DATASETS (+12 more)
+
+### Community 102 - "birth_of"
+Cohesion: 0.14
+Nodes (5): birth_of(), sections(), table(), TestLongevity, TestBhavaReading
+
+### Community 103 - "settings.py"
+Cohesion: 0.10
+Nodes (9): _add(), amsa_bala(), _ch(), config(), _degrees(), jchart(), schema(), varga_options() (+1 more)
+
+### Community 104 - "names.ts"
+Cohesion: 0.12
+Nodes (19): CHART_LABELS, KEYS, labels(), SANSKRIT, SANSKRIT_SIGNS, shown(), signName(), bodyLabel() (+11 more)
+
+### Community 105 - "TestAstrocartography"
+Cohesion: 0.21
+Nodes (5): house_with(), lon_at(), post(), TestAstrocartography, wrap()
+
+### Community 106 - "test_mundane_data.py"
+Cohesion: 0.11
+Nodes (4): Patterns, Records, calibrate(), sector_of()
+
+### Community 107 - "Intro.tsx"
 Cohesion: 0.19
 Nodes (18): around(), circle(), design(), petal(), polar(), Pt, quad(), R (+10 more)
 
-### Community 99 - "Panels.tsx"
-Cohesion: 0.04
-Nodes (100): AvView, ChartSpec, GrahaInsight, nowMoment(), Strengths, Table, lordsOf(), tr() (+92 more)
-
-### Community 101 - "varga_longitude"
+### Community 108 - "varga_longitude"
 Cohesion: 0.12
 Nodes (10): longitude_correlation(), amsa_ruler(), d150(), d30_unequal_longitude(), _nadi_index(), _reversing(), sub_varga(), varga_longitude() (+2 more)
 
-### Community 102 - "test_finance.py"
-Cohesion: 0.21
-Nodes (5): FinanceApi, FinanceEvents, mercury(), ms(), post()
+### Community 109 - "core_logic/jamakkol.py"
+Cohesion: 0.14
+Nodes (8): aarudam(), jama_grahas(), jamam(), kalam_points(), kavippu(), points(), udayam(), veethi()
 
-### Community 103 - "TestAstrocartography"
-Cohesion: 0.22
-Nodes (5): house_with(), lon_at(), post(), TestAstrocartography, wrap()
+### Community 110 - "kalachakra.py"
+Cohesion: 0.18
+Nodes (7): kalachakra_dasa(), kalachakra_pada(), kalachakra_row(), kalachakra_rule(), _kc_table_row(), _kc_wrap(), sudarsana_rule()
 
-### Community 104 - "language.ts"
+### Community 111 - "steps"
+Cohesion: 0.11
+Nodes (17): run, jobs, unittest, python, name, working-directory, name, run (+9 more)
+
+### Community 112 - "mundane_rodden.py"
+Cohesion: 0.13
+Nodes (13): countries(), hms(), km(), main(), match(), name_of(), new_record(), research() (+5 more)
+
+### Community 113 - "login"
+Cohesion: 0.16
+Nodes (10): check_password(), _client(), _digest(), _guard(), login(), logout(), logout_all(), _own_password() (+2 more)
+
+### Community 114 - "server/chakras.py"
+Cohesion: 0.15
+Nodes (7): avakahada(), _base_star(), _bodies(), ghataka_day(), _natal_point(), special_point(), wheels()
+
+### Community 115 - "chart_routes.py"
+Cohesion: 0.15
+Nodes (13): basics(), BhavaReadingReq, chart(), graha_insights(), GrahaInsightsReq, houses(), HousesReq, kp() (+5 more)
+
+### Community 116 - "remedies.py"
+Cohesion: 0.20
+Nodes (9): _abhukta_mula(), calculation_topics(), chart_flags(), _jyeshtha_gandanta(), _load(), _moon_gandanta(), _near_eclipse(), _sankranti() (+1 more)
+
+### Community 117 - "Places"
+Cohesion: 0.12
+Nodes (8): aliases(), founding(), moment_of_listing(), open_time(), Places, rodden_listing(), rodden_of(), zone()
+
+### Community 118 - "language.ts"
 Cohesion: 0.19
 Nodes (16): attr(), ATTRS, back, cache, listen(), listeners, observer, ordinals() (+8 more)
 
-### Community 105 - "Sky"
+### Community 119 - "wheelGeometry.ts"
 Cohesion: 0.15
-Nodes (6): _calendar(), _days(), _eclipses(), _entry(), _parana(), Sky
+Nodes (14): CHANDRA, KALA, KOTA_X, KOTA_Y, pack(), Point, Row, rowsOf() (+6 more)
 
-### Community 106 - "house_systems.py"
-Cohesion: 0.15
-Nodes (12): _armc_from_mc(), _asc1(), _asc_from_armc(), _check_latitude(), compute_campanus_houses(), compute_house_cusps(), compute_koch_houses(), compute_placidus_houses() (+4 more)
-
-### Community 107 - "kept.ts"
-Cohesion: 0.18
-Nodes (12): chain, Changes, flush(), leave(), pending, pull(), send(), watch() (+4 more)
-
-### Community 108 - "chinese_calendar.py"
-Cohesion: 0.19
+### Community 121 - "chinese_calendar.py"
+Cohesion: 0.21
 Nodes (6): _day(), _end(), lunar_date(), new_moon_by(), next_new_moon(), TestChineseCalendar
 
-### Community 109 - "traditionsMath.ts"
-Cohesion: 0.11
-Nodes (22): AZTEC_SIGNS, BRANCH_ANIMALS, BRANCH_HANZI, BRANCHES, branchIndex(), FLIGHT, flyStars(), LO_SHU (+14 more)
+### Community 122 - "dasa_routes.py"
+Cohesion: 0.30
+Nodes (10): best_dasa(), dasa(), dasa_transit(), DasaReq, entry_chart(), locate_event(), LocateReq, _on_dasa() (+2 more)
 
-### Community 110 - "MuhurtaFind.tsx"
-Cohesion: 0.11
-Nodes (39): Festival, FestivalDate, FestivalDay, FestivalTime, MuhurtaEvent, MuhurtaFind, MuhurtaJudged, MuhurtaWindow (+31 more)
-
-### Community 111 - "steps"
-Cohesion: 0.13
-Nodes (14): jobs, unittest, python, name, name, run, uses, with (+6 more)
-
-### Community 113 - "server/transits.py"
-Cohesion: 0.06
-Nodes (38): in_gandanta(), _iso(), samvatsaras(), year(), at(), combust(), refine(), spans() (+30 more)
-
-### Community 114 - "death_circumstances"
-Cohesion: 0.16
-Nodes (5): _clean(), death_circumstances(), _lagna_lord_with(), marakas(), placement()
-
-### Community 115 - "chart_routes.py"
-Cohesion: 0.16
-Nodes (12): basics(), BhavaReadingReq, chart(), graha_insights(), GrahaInsightsReq, houses(), HousesReq, kp() (+4 more)
-
-### Community 117 - "to_birth_data"
-Cohesion: 0.24
-Nodes (3): to_birth_data(), diff(), TestEphemerisOracle
-
-### Community 118 - "dasas.py"
+### Community 123 - "PriceChart"
 Cohesion: 0.20
-Nodes (6): dasa_list(), Dasa, level(), listing(), options(), _options()
+Nodes (15): aspectSide(), aspectW(), bandColor(), eventAbbr(), eventActor(), eventColor(), grahaStyle(), isAspect() (+7 more)
 
-### Community 119 - "JChart"
-Cohesion: 0.17
-Nodes (7): best_dasa(), _conditions(), _dignity(), _house(), _lord(), _strength(), JChart
-
-### Community 122 - "build_world_map.py"
-Cohesion: 0.39
-Nodes (6): area(), load(), main(), parts(), path(), simplify()
-
-### Community 123 - "Festivals"
-Cohesion: 0.27
-Nodes (3): dates(), Festivals, items()
-
-### Community 124 - "civil_day_panchanga"
-Cohesion: 0.18
-Nodes (5): civil_day_panchanga(), part(), _ends(), yogini_mrityu(), place()
+### Community 124 - "chakraTables.ts"
+Cohesion: 0.20
+Nodes (12): GHATAKA, GhatakaDay, ghatakaHits(), MONTHS, SHALAKA, shalakaPartner(), SYLLABLES, TARA_KIND (+4 more)
 
 ### Community 125 - "mundaneMath.test.ts"
-Cohesion: 0.14
-Nodes (14): categories(), categoryOf(), chiSquareP(), compare(), FactorRow, NO_FILTER, normalCdf(), bce (+6 more)
+Cohesion: 0.15
+Nodes (12): fmtDate(), FactorRow, NO_FILTER, bce, draw, india, quake, unsworn (+4 more)
 
-### Community 126 - "mundaneMath.ts"
-Cohesion: 0.11
-Nodes (18): Col, Cell, Confidence, DatasetName, DATASETS, Factor, Filter, GRAHAS (+10 more)
+### Community 126 - "oauth_callback"
+Cohesion: 0.19
+Nodes (9): _back(), _creds(), _fetch(), _home(), https(), oauth_callback(), oauth_start(), _redirect_uri() (+1 more)
 
 ### Community 127 - "place"
 Cohesion: 0.31
 Nodes (18): aberrate(), add(), at(), cross(), deflect(), dot(), from_ecliptic(), moon() (+10 more)
 
+### Community 128 - "f"
+Cohesion: 0.23
+Nodes (10): children(), move(), dasa_year_mapper(), advance(), f(), local(), rebased(), to_date() (+2 more)
+
 ### Community 129 - "ref_node_assert"
+Cohesion: 0.32
+Nodes (3): plan, nameAnka(), SYLLABLES
+
+### Community 132 - "Festivals"
 Cohesion: 0.27
-Nodes (4): def, plan, nameAnka(), SYLLABLES
-
-### Community 130 - "test_mundane_data.py"
-Cohesion: 0.08
-Nodes (11): Patterns, Records, home(), listings(), reference(), yahoo_day(), iso_day(), norm_ticker() (+3 more)
-
-### Community 131 - "_forward_from"
-Cohesion: 0.15
-Nodes (8): sudarsana_chakra_dasa(), brahma_dasa(), brahma_planet(), chakra_dasa(), _forward_from(), navamsa_dasa(), shoola_dasa(), start()
-
-### Community 132 - "test_astrocartography.py"
-Cohesion: 0.21
-Nodes (5): inside(), lon_at(), off(), TestAstrocartography, edge()
-
-### Community 133 - "put_chart"
-Cohesion: 0.14
-Nodes (8): ChartIn, _check_room(), _keep_category(), put_chart(), rename_chart(), RenameIn, share_chart(), ShareIn
+Nodes (3): dates(), Festivals, items()
 
 ### Community 134 - "PyResult"
 Cohesion: 0.21
 Nodes (14): chinese(), extra_bodies(), houses(), iching(), input(), lalkitab(), norm(), num() (+6 more)
 
-### Community 135 - "kalachakra_dasa"
-Cohesion: 0.11
-Nodes (10): _md(), periods(), karaka_dasa(), kalachakra_dasa(), kalachakra_pada(), kalachakra_row(), kalachakra_rule(), _kc_table_row() (+2 more)
-
 ### Community 136 - "mundane_finance.py"
-Cohesion: 0.07
-Nodes (34): big_companies(), build(), trusted(), cached(), calibrate(), _cap(), _clean(), companyish() (+26 more)
+Cohesion: 0.06
+Nodes (41): big_companies(), build(), home(), listings(), match(), reference(), trusted(), yahoo_day() (+33 more)
 
 ### Community 137 - "longitude_sums.py"
 Cohesion: 0.25
 Nodes (3): label(), part_in_division(), rows()
 
-### Community 139 - "host.sh"
-Cohesion: 0.52
-Nodes (5): admin(), alive(), halt(), keep(), host.sh script
+### Community 138 - "Finance"
+Cohesion: 0.20
+Nodes (11): FinanceOhlc, eventMatches(), EventsMenu(), Finance(), fmtPrice(), fmtWhen(), nearestBar(), safeZone() (+3 more)
 
-### Community 140 - "pinda_transits"
-Cohesion: 0.23
-Nodes (9): _motion(), pinda_transits(), dasa_at(), local(), text(), visit(), _samples(), _visits() (+1 more)
-
-### Community 141 - "test_muhurta.py"
-Cohesion: 0.11
-Nodes (6): Bala, day(), Eras, find(), FindMuhurta, MuhurtaDay
-
-### Community 142 - "MatchingDasas.tsx"
-Cohesion: 0.26
-Nodes (12): formatDuration(), units(), DasaList(), day(), graha(), GRAHAS, Level(), MatchDasaLists() (+4 more)
-
-### Community 143 - "file_routes.py"
-Cohesion: 0.04
-Nodes (15): TestPointNames, sample(), samples(), sky(), _add(), _ch(), config(), _degrees() (+7 more)
-
-### Community 144 - "Places"
-Cohesion: 0.13
-Nodes (10): aliases(), founding(), match(), moment_of_listing(), norm_name(), Places, rodden_listing(), rodden_of() (+2 more)
-
-### Community 145 - "karakas.py"
-Cohesion: 0.18
-Nodes (4): chara_karaka_slots(), compute_chara_karakas(), is_combust_by_orbs(), planetary_war()
-
-### Community 146 - "Jamakkol.tsx"
-Cohesion: 0.15
-Nodes (21): Basics, Jamakkol, JamakkolPoint, Moment, Inspector(), formatLon(), SIGNS, at() (+13 more)
-
-### Community 147 - "Research"
-Cohesion: 0.27
-Nodes (10): cellText(), colActive(), ColMenu(), Database(), DataTable(), needs(), Overview(), Research() (+2 more)
-
-### Community 148 - "jamakkol"
-Cohesion: 0.29
-Nodes (4): chart_ask(), jamakkol(), panel(), _with_houses()
-
-### Community 150 - "calc"
-Cohesion: 0.32
-Nodes (5): calc(), jpl_kernel(), kernel(), load(), naif()
-
-### Community 152 - "TestJplKernel"
-Cohesion: 0.12
-Nodes (4): arcsec(), TestJplKernel, TestSwissIsTheDefault, TestSwissOnDE442
-
-### Community 153 - "deltat.py"
+### Community 139 - "Card"
 Cohesion: 0.22
-Nodes (3): deltat_se202(), _tidal(), TestDeltaT
+Nodes (11): cap(), Card(), facts(), fmtYear(), money(), num(), outcomeOf(), Overview() (+3 more)
 
-### Community 156 - "BirthIn"
-Cohesion: 0.13
-Nodes (11): AdjustIn, angular_return(), BirthIn, calendar(), chakras(), correlation(), EventIn, _mode() (+3 more)
+### Community 140 - "kept.ts"
+Cohesion: 0.36
+Nodes (8): chain, Changes, flush(), leave(), pending, pull(), send(), watch()
 
-### Community 157 - "rodden.py"
-Cohesion: 0.14
-Nodes (7): rodden_chart(), chart(), facts(), listing(), _query(), with_death(), Rodden
-
-### Community 159 - "parse_jhd"
-Cohesion: 0.09
-Nodes (14): JhdReq, ini_export(), ini_parse(), IniExportReq, IniReq, mundane_patterns(), parse_jhd(), PatternsReq (+6 more)
-
-### Community 161 - "Detail"
+### Community 141 - "Detail"
 Cohesion: 0.33
 Nodes (9): Badge(), Detail(), fmtTime(), shortName(), useAdd(), useOpen(), foundingOf(), titleOf() (+1 more)
 
-### Community 162 - "crossings"
+### Community 142 - "calc"
 Cohesion: 0.32
-Nodes (5): crossings(), at(), edge(), arc_contains(), house_of()
+Nodes (5): calc(), jpl_kernel(), kernel(), load(), naif()
 
-### Community 165 - "_gzipped"
-Cohesion: 0.32
-Nodes (3): _gzipped(), mundane_dataset(), rodden_charts()
+### Community 143 - "unittest"
+Cohesion: 0.06
+Nodes (9): _build_249_sub_table(), compute_cuspal_sub_lords(), compute_kp_significators(), get_kp_ruling_planets(), get_kp_sub_levels(), get_kp_sub_lords(), resolve_kp_horary_number(), TestDeltaT (+1 more)
 
-### Community 166 - "compute_chara_dasa"
-Cohesion: 0.43
-Nodes (3): chara_sign_years(), compute_chara_dasa(), TestBphsDashas
+### Community 149 - "host.sh"
+Cohesion: 0.52
+Nodes (5): admin(), alive(), halt(), keep(), host.sh script
 
-### Community 167 - "Filters"
+### Community 150 - "jamakkol"
+Cohesion: 0.29
+Nodes (4): chart_ask(), jamakkol(), panel(), _with_houses()
+
+### Community 151 - "Filters"
 Cohesion: 0.38
 Nodes (7): byKind(), Filters(), MultiPick(), applyFilter(), countBy(), indicesOf(), kindOf()
 
-### Community 168 - "_star_planet"
-Cohesion: 0.33
-Nodes (3): _fold(), _sighra_like(), _star_planet()
+### Community 152 - "jpl.py"
+Cohesion: 0.06
+Nodes (12): asc2eph(), _curl(), fetch_jpl_file(), text(), fetch_jpl_files(), fetch_kernel(), KernelSwe, _sha256() (+4 more)
 
-### Community 169 - "_crossing"
-Cohesion: 0.33
-Nodes (3): _crossing(), hidden(), part_entries()
-
-### Community 170 - "ecliptic_rise_set"
-Cohesion: 0.33
-Nodes (3): ecliptic_rise_set(), semi_diameter(), special_lagna()
-
-### Community 171 - "dasa_routes.py"
-Cohesion: 0.30
-Nodes (10): best_dasa(), dasa(), dasa_transit(), DasaReq, entry_chart(), locate_event(), LocateReq, _on_dasa() (+2 more)
-
-### Community 172 - "yearOf"
-Cohesion: 0.40
-Nodes (5): fmtDate(), useRecords(), when(), yearBins(), yearOf()
-
-### Community 203 - "server/chakras.py"
+### Community 156 - "BirthIn"
 Cohesion: 0.11
-Nodes (9): eras(), lunar_month(), avakahada(), _base_star(), _bodies(), ghataka_day(), _natal_point(), special_point() (+1 more)
+Nodes (21): angular_return(), basics(), BirthIn, build_chart(), calendar(), chakras(), correlation(), _domain() (+13 more)
+
+### Community 157 - "rodden.py"
+Cohesion: 0.21
+Nodes (5): chart(), facts(), listing(), _query(), with_death()
+
+### Community 158 - "tableRows"
+Cohesion: 0.47
+Nodes (6): cellText(), colActive(), ColMenu(), DataTable(), tableRows(), cellMatches()
+
+### Community 160 - "build_places_db.py"
+Cohesion: 0.19
+Nodes (12): build_fts(), download(), ensure(), iter_dump(), load_admin1(), load_countries(), load_places(), log() (+4 more)
+
+### Community 162 - "zoneClock"
+Cohesion: 0.40
+Nodes (5): flagParts(), fullWhen(), pad2(), shortWhen(), zoneClock()
+
+### Community 163 - "avasthaCells"
+Cohesion: 0.60
+Nodes (5): avasthaCells(), firsts(), lajTone(), moodTone(), short()
+
+### Community 165 - "yogini_mrityu"
+Cohesion: 0.50
+Nodes (3): part(), yogini_mrityu(), place()
+
+### Community 167 - "selectKeys.ts"
+Cohesion: 0.83
+Nodes (3): onKey(), starts(), startSelectKeys()
+
+### Community 176 - "dashas.py"
+Cohesion: 0.10
+Nodes (17): chara_sign_years(), compute_chara_dasa(), compute_narayana_dasa_timeline(), compute_narayana_dasa_years(), compute_narayana_sign_order(), compute_vimshottari_balance(), compute_vimshottari_tree(), node() (+9 more)
 
 ## Knowledge Gaps
 - **6 isolated node(s):** `jpl-kernel`, `jpl-kernel`, `traditions`, `traditions`, `core-logic` (+1 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 1966 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **23 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 2023 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `norm360()` connect `norm360` to `factors.py`, `rasi.py`, `typing`, `tajika.py`, `core_logic/chakras.py`, `shadbala/__init__.py`, `file_routes.py`, `avasthas.py`, `dashas.py`, `math`, `panchanga.py`, `test_advanced_calculations.py`, `_star_planet`, `dasa_systems/__init__.py`, `workflows.py`, `components.py`, `core_logic/transits.py`, `kp_astrology.py`, `house_systems.py`, `house_systems.py`, `to_birth_data`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+- **Why does `norm360()` connect `norm360` to `f`, `core_logic/__init__.py`, `compatibility/__init__.py`, `natal_chart/__init__.py`, `dasa_systems/__init__.py`, `factors.py`, `unittest`, `jhd_io.py`, `shadbala/__init__.py`, `math`, `solve_longitude_crossing`, `test_advanced_calculations.py`, `panchanga.py`, `tajika.py`, `dashas.py`, `ephemeris/__init__.py`, `avasthas.py`, `workflows.py`, `core_logic/transits.py`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Are the 78 inferred relationships involving `norm360()` (e.g. with `compute_aspect_details()` and `compute_parasara_drik_virupas()`) actually correct?**
   _`norm360()` has 78 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `jpl-kernel`, `jpl-kernel`, `traditions` to the rest of the system?**
   _6 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `factors.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.0762739370334307 - nodes in this community are weakly interconnected._
-- **Why does `useChart` connect `useChart` to `Strengths.tsx`, `useChart`, `Longevity.tsx`, `Calculations.tsx`, `App.tsx`, `SouthGrid.tsx`, `Jamakkol.tsx`, `BirthDialog.tsx`, `api.ts`, `Research`, `MatchingKutas.tsx`, `Detail`, `store.ts`, `Matching.tsx`, `Chakras.tsx`, `Remedies.tsx`, `Muhurta.tsx`, `Lore.tsx`, `MatchingCompare.tsx`, `Traditions.tsx`, `Astrocartography.tsx`, `App.tsx`, `Predictions.tsx`, `Mundane.tsx`, `Timeline.tsx`, `Finance.tsx`, `MatchingRank.tsx`, `Panels.tsx`, `language.ts`, `MuhurtaFind.tsx`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
-- **Should `norm360` be split into smaller, more focused modules?**
-  _Cohesion score 0.039866555462885735 - nodes in this community are weakly interconnected._
-- **Why does `_Yogas` connect `_Yogas` to `yoga_engine/__init__.py`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+- **Should `Transits.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.03352856294032765 - nodes in this community are weakly interconnected._
+- **Why does `TestTier7Engines` connect `TestTier7Engines` to `unittest`?**
+  _High betweenness centrality (0.014) - this node is a cross-community bridge._
+- **Should `Panels.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.03362290862290862 - nodes in this community are weakly interconnected._
+- **Why does `Natal` connect `Natal` to `.touched_by`, `ayurdaya.py`, `.sees_house`, `core_logic/__init__.py`?**
+  _High betweenness centrality (0.013) - this node is a cross-community bridge._
