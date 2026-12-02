@@ -142,7 +142,10 @@ def yahoo_ohlc(symbol: str, range_: str = "1y", interval: str = "1d", end_ms: Op
     o, h, l, c, v = q.get("open") or [], q.get("high") or [], q.get("low") or [], q.get("close") or [], q.get("volume") or []
     bars = []
     for i, t in enumerate(ts):
-        if i >= len(c) or c[i] is None:
+        # the window's bars only: to an intraday window ending in the past Yahoo adds its latest price as one more bar (at
+        # the last close, months later, volume 0), which shrank the chart's count of the timeframe's width to 2 bars and
+        # put that day's candle next to the window's last
+        if i >= len(c) or c[i] is None or int(t) * 1000 > end:
             continue
         bars.append({
             "t": int(t) * 1000,

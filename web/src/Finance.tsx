@@ -1168,7 +1168,17 @@ export function Finance() {
     if (!ohlc.isPlaceholderData) widthKept.current = { key: yKey, n };
     return n;
   })();
-  const span = Math.min(zoomBars ?? frameN, Math.max(bars.length - 1, 1));
+  /** Whether a timeframe has bars at ``t`` (Yahoo keeps intraday bars only so far back; the latest bars always) */
+  const keeps = (r: (typeof RANGES)[number], t: number | null) =>
+    t == null || ohlc.data?.source !== "yahoo" || !YAHOO_KEEPS[r.interval] || t >= Date.now() - YAHOO_KEEPS[r.interval].ms;
+  /** The fewest bars the view zooms in to at ``t``: where none of the finer timeframes has bars, the next one down's span
+   *  in this one's bars (a week of W's hourly bars, a month of 3M's daily ones), where a zoom in would have gone on in
+   *  it; else 4 (a finer one takes over before then, or this is the finest) */
+  const leastBars = (t: number) => {
+    const finer = RANGES.slice(0, RANGES.indexOf(preset));
+    return finer.length && !finer.some((r) => keeps(r, t)) ? Math.max(4, (frameN * finer[finer.length - 1].ms) / preset.ms) : 4;
+  };
+  const span =Math.min(zoomBars ?? frameN, Math.max(bars.length - 1, 1));
   const endIdx = bars.length < 2 ? 0
     : windowEnd == null ? bars.length - 1 : Math.min(bars.length - 1, Math.max(span, bufAxis.at(windowEnd)));
   const loIdx = Math.max(0, endIdx - span);
@@ -1196,7 +1206,8 @@ export function Finance() {
     }, 160);
   };
   // the new timeframe's bars come: the view centred where it was asked, as wide in time as asked (the timeframe's width
-  // at the most), or ending at the latest bar
+  // at the most, its fewest bars there at the least: a day's view dragged back past the 15-minute bars opens on a week
+  // of hourly ones), or ending at the latest bar
   useEffect(() => {
     const p = pending.current;
     if (p == null || ohlc.isPlaceholderData || ohlc.data?.interval !== preset.interval || bars.length < 2) return;
@@ -1204,7 +1215,7 @@ export function Finance() {
     const n = bars.length, full = Math.min(frameN, n - 1), last = bars[n - 1].t;
     const lo = p.spanMs == null ? null : bufAxis.at(p.center == null ? last - p.spanMs : p.center - p.spanMs / 2);
     const hi = p.spanMs == null ? null : p.center == null ? n - 1 : bufAxis.at(p.center + p.spanMs / 2);
-    const width = lo == null || hi == null ? full : Math.min(full, Math.max(4, hi - lo));
+    const width = lo == null || hi == null ? full : Math.min(full, Math.max(leastBars(p.center ?? last), hi - lo));
     setZoomBars(width >= frameN - 1e-6 ? null : width);
     if (p.center == null) { setWindowEnd(null); return; }
     const end = Math.min(n - 1, Math.max(width, bufAxis.at(p.center) + width / 2));
@@ -1212,9 +1223,6 @@ export function Finance() {
   }, [bars, ohlc.isPlaceholderData, goSeq]);
   /** The moment in the middle of the view, away from the latest bars; null at them */
   const viewMid = (windowEnd != null || zoomBars != null) && bars.length >= 2 ? bufAxis.time((loIdx + endIdx) / 2) : null;
-  /** Whether a timeframe has bars at ``t`` (Yahoo keeps intraday bars only so far back; the latest bars always) */
-  const keeps = (r: (typeof RANGES)[number], t: number | null) =>
-    t == null || ohlc.data?.source !== "yahoo" || !YAHOO_KEEPS[r.interval] || t >= Date.now() - YAHOO_KEEPS[r.interval].ms;
   /** Another timeframe: away from the latest bars, it opens on the middle of the view */
   const pickRange = (id: string) => {
     if (id === preset.id) return;
@@ -1261,8 +1269,9 @@ export function Finance() {
     endAt(endIdx + by, span);
   };
   /** A scroll: the view ``scale`` times narrower, the bar ``frac`` of the way across staying where it is. Past the
-   *  timeframe's width it goes on in the next timeframe up; narrower than the next one down's span, in that one (when
-   *  Yahoo has its bars there); 4 bars at the least on the finest */
+   *  timeframe's width it goes on in the next timeframe up; narrower than the next one down's span, in that one when
+   *  Yahoo has its bars there, else it stops at that span (W far back at a week, 3M at a month); 4 bars at the least
+   *  on the finest */
   const zoomBy = (scale: number, frac: number) => {
     if (bars.length < 2 || pending.current) return;     // a timeframe on its way: the scroll waits for its bars
     const t0 = bufAxis.time(loIdx), t1 = bufAxis.time(endIdx), spanMs = (t1 - t0) / scale;
@@ -1275,7 +1284,8 @@ export function Finance() {
       const down = RANGES.slice(0, RANGES.indexOf(preset)).reverse().find((r) => keeps(r, mid));
       if (down && spanMs <= down.ms) { handOver(down, from, from + spanMs, false); return; }
     }
-    const width = Math.min(frameN, Math.max(4, span / scale), bars.length - 1);
+    // no narrower than the fewest bars there (a zoom in never widens a view already narrower)
+    const width = Math.min(frameN, Math.max(Math.min(span, leastBars(mid)), span / scale), bars.length - 1);
     const pivot = loIdx + frac * span;
     setZoomBars(width >= frameN - 1e-6 ? null : width);
     endAt(pivot - frac * width + width, width);

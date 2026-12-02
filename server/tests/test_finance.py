@@ -36,6 +36,26 @@ class FinanceApi(unittest.TestCase):
         self.assertIn("c", body["bars"][0])
         self.assertIn("t", body["bars"][0])
 
+    def test_yahoo_keeps_only_the_windows_bars(self):
+        # to an hourly window ending in the past, Yahoo adds its latest price as one more bar (at the last close, volume
+        # 0): it is no bar of the window
+        hour = 3_600_000
+        now = int(time.time() * 1000) // hour * hour
+        end = now - 200 * 24 * hour
+        ts = [end - 3 * hour, end - 2 * hour, end - hour, now - hour]
+        payload = {"chart": {"result": [{
+            "meta": {"symbol": "AAPL", "exchangeTimezoneName": "America/New_York"},
+            "timestamp": [t // 1000 for t in ts],
+            "indicators": {"quote": [{"open": [1.0] * 4, "high": [2.0] * 4, "low": [0.5] * 4, "close": [1.5] * 4,
+                                      "volume": [10, 10, 10, 0]}]},
+        }]}}
+        got = mock.MagicMock(status_code=200)
+        got.json.return_value = payload
+        with mock.patch.object(service.FN.httpx, "Client") as made:
+            made.return_value.__enter__.return_value.get.return_value = got
+            out = service.FN.yahoo_ohlc("AAPL", "1mo", "60m", end_ms=end, buffer=3)
+        self.assertEqual([b["t"] for b in out["bars"]], ts[:3])
+
     def test_ohlc_ccxt_pair(self):
         r = client.post("/api/finance/ohlc", json={"symbol": "BTC/USDT", "range": "1mo", "interval": "1d"})
         self.assertEqual(r.status_code, 200, r.text)

@@ -146,8 +146,10 @@ the parts they are built from.
   fetched before the view reaches them, and their arriving never moves it. The timeframes run into each other: zoomed out past
   one's full width the view goes on in the next one up, showing the same stretch of time; zoomed in narrower than the next
   one down's span (a day for H, a week for D, a month for W, then 3M and 6M), it goes on in that one when Yahoo has its bars
-  there; on the finest it can, 4 bars at the least. Dragged back past the earliest intraday bars Yahoo keeps, it goes on in
-  the next timeframe up that has bars there. The view stays as it is while the next timeframe's bars come. Dragged back to the latest bar, it follows
+  there, and where it has none the zoom stops at that span: no timeframe zooms in past where the next one would take
+  over, so W older than 60 days shows a week of candles at the least and 3M older than two years a month; H, the finest,
+  4 bars at the least. Dragged back past the earliest intraday bars Yahoo keeps, it goes on in the next timeframe up that
+  has bars there, at that least width when it was narrower (a day of 15-minute bars opens on a week of hourly ones). The view stays as it is while the next timeframe's bars come. Dragged back to the latest bar, it follows
   the live bars again. Picking another timeframe while away from the latest bars (dragged back or zoomed) keeps the place:
   the new timeframe opens centred on the moment in the middle of the view, at its own width (a new symbol starts at the
   latest bars). While away, a round arrow sits at the bottom right of the price (on the chart, not the price axis): a
