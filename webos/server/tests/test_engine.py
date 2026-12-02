@@ -170,6 +170,25 @@ class TestEngine(unittest.TestCase):
                 for lmt in (False, True):
                     self.assertEqual(json.loads(engine.ENGINE.day_night_span(bj, cj, lmt)), E.day_night_span(birth, cfg, lmt), (definition, var, lat, y, lmt))
 
+    def test_the_chart_is_the_pythons(self):
+        # /api/chart: positions, houses, sunrise, the special lagnas, upagrahas and sphutas, for every sample chart under
+        # settings that reach each part
+        variants = [{}, {"ayanamsa": "PUSHYA_PAKSHA", "swisseph_202": True, "nodes": "true"},
+                    {"ayanamsa": "TROPICAL", "sidereal_nakshatras_in_tropical": True}, {"topocentric": True},
+                    {"continuous_special_lagnas": True, "sunrise_definition": 2}, {"upagraha_day_definition": 1, "vyatipata_method": 1},
+                    {"mandi_rise": 2, "gulika_rise": 1, "kaala_rise": 0, "gulika_in_saturn_portion": False, "mandi_in_saturn_portion": False},
+                    {"ephemeris": "xalen", "true_positions": False}, {"ayanamsa": "JAGANNATHA", "no_nutation": True},
+                    {"true_positions": False, "apparent_refraction": True}]
+        names = json.loads(engine.ENGINE.handle("GET", "/api/samples", "", b"")[1])
+        for name in names:
+            jhd = json.loads(engine.ENGINE.handle("GET", "/api/samples/" + name, "", b"")[1])["content"]
+            b = json.loads(engine.ENGINE.handle("POST", "/api/jhd/parse", "", json.dumps({"content": jhd}).encode())[1])["birth"]
+            for settings in variants:
+                got, want = both("POST", "/api/chart", {"birth": b, "settings": settings, "name": name})
+                self.assertEqual(got, want, (name, settings))
+        # a mode's moved bodies are still the Python's
+        self.assertIsNone(engine.ENGINE.handle("POST", "/api/chart", "", json.dumps({"birth": {**b, "adjust": {"arc": 1.0}}}).encode()))
+
     def test_surya_siddhanta_is_left_to_the_python(self):
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
         with self.assertRaisesRegex(ValueError, "not in the engine yet"):

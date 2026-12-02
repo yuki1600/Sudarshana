@@ -12,6 +12,7 @@ pub mod deltat;
 pub mod ephemeris;
 pub mod error;
 pub mod jhd;
+pub mod lagnas;
 pub mod paths;
 pub mod py;
 pub mod settings;

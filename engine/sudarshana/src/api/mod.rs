@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::error::{Error, Result};
 
+mod chart;
 mod files;
 mod sky;
 
@@ -50,6 +51,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/jhd/export", handler: files::export },
     Route { method: "GET", path: "/api/samples", handler: files::samples },
     Route { method: "GET", path: "/api/samples/{}", handler: files::sample },
+    Route { method: "POST", path: "/api/chart", handler: chart::chart },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {

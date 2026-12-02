@@ -8,7 +8,9 @@ use crate::py;
 use crate::paths;
 use swisseph::{self as swe, Swe};
 
+pub mod chart;
 pub mod sun;
+pub use chart::{build_chart, kalavela_longitudes, Chart, SpecialPoints};
 pub use sun::{day_night_span, house_cusps, lagna_at, sunrise_sunset, DaySpan, Houses, SunTimes};
 
 // ---------------------------------------------------------------------------------------------------------------------
