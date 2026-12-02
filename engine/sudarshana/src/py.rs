@@ -43,6 +43,28 @@ pub fn norm360(deg: f64) -> f64 {
     }
 }
 
+/// Python's `sum()` of floats (CPython 3.12+, bltinmodule.c): the first item as is, then Neumaier's compensated sum,
+/// the compensation added once at the end when it is non-zero and finite. A plain `+=` loop can differ in the last bit.
+pub fn sum<I: IntoIterator<Item = f64>>(items: I) -> f64 {
+    let mut it = items.into_iter();
+    let Some(first) = it.next() else { return 0.0 };
+    let mut f = 0.0 + first; // the int start 0 plus the first float
+    let mut c = 0.0;
+    for x in it {
+        let t = f + x;
+        if f.abs() >= x.abs() {
+            c += (f - t) + x;
+        } else {
+            c += (x - t) + f;
+        }
+        f = t;
+    }
+    if c != 0.0 && c.is_finite() {
+        f += c;
+    }
+    f
+}
+
 /// Python's `round(x, ndigits)`: the exact value rounded half to even, back to the nearest float (Rust's formatting rounds
 /// the exact value the same way: checked against CPython on 26,612 values, ties included).
 pub fn round(x: f64, ndigits: usize) -> f64 {

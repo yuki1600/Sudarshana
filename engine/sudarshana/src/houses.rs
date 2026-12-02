@@ -49,7 +49,7 @@ pub fn arc_contains(start: f64, end: f64, lon: f64) -> bool {
 
 /// The first bhava (0 = 1st) whose arc holds `lon`; houses counted backward (from Rahu or Ketu) run from start down to end.
 pub fn house_of(lon: f64, bhavas: &[Span]) -> usize {
-    let back = bhavas.iter().map(|(s, _, e)| rem(e - s, 360.0)).sum::<f64>() > 361.0;
+    let back = crate::py::sum(bhavas.iter().map(|(s, _, e)| rem(e - s, 360.0))) > 361.0;
     bhavas
         .iter()
         .position(|&(s, _, e)| if back { arc_contains(e, s, lon) } else { arc_contains(s, e, lon) })

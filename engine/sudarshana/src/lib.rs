@@ -7,6 +7,8 @@
 
 pub mod api;
 pub mod ashtakavarga;
+pub mod aspects;
+pub mod avasthas;
 pub mod birth;
 pub mod coerce;
 pub mod data;
@@ -20,6 +22,7 @@ pub mod natal;
 pub mod paths;
 pub mod py;
 pub mod settings;
+pub mod shadbala;
 pub mod strength;
 pub mod time;
 pub mod vargas;

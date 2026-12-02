@@ -265,7 +265,8 @@ class TestEngine(unittest.TestCase):
                     got, want = both("POST", "/api/ashtakavarga", {"birth": b, "settings": settings, "division": d, "lagna": lagna})
                     self.assertEqual(got, want, (i, settings, d, lagna))
 
-    def births(self):
+    @staticmethod
+    def births(_self=None):
         if not hasattr(TestEngine, "_births"):
             out = []
             for name in json.loads(engine.ENGINE.handle("GET", "/api/samples", "", b"")[1]):
@@ -401,6 +402,79 @@ class TestPortedFunctions(unittest.TestCase):
                         for exc, rev in itertools.product((False, True), (False, True)):
                             self.assertEqual(ss("longitude_bhava_arudhas", lons[0], table, signs, lons, exc, rev),
                                              SS.longitude_bhava_arudhas(lons[0], lambda g: table[g], exc, rev))
+        finally:
+            SS.set_nodal_exaltation(settings.SettingsIn().nodal_parasara)
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestStrengths(unittest.TestCase):
+    """Shadbala, vimsopaka, vaiseshikamsa, the avasthas and the relationships beside the Python."""
+
+    def test_shadbala_of_every_sample_chart(self):
+        from core_logic import shadbala as SB
+        for b in TestEngine.births(TestEngine()):
+            birth = E.BirthData(**b)
+            for var, mt in itertools.product(({}, {"ayanamsa": "PUSHYA_PAKSHA", "nodes": "true", "swisseph_202": True}, {"sunrise_definition": 2}), (False, True)):
+                cfg = dataclasses.replace(E.EphemerisConfig(), **var)
+                SB.set_moolatrikona_bphs(mt)
+                try:
+                    sb = E.chart_shadbala(birth, E.build_chart(birth, cfg), cfg)
+                    want = json.loads(json.dumps({**sb, "rashmis": SB.rashmis_ishta_kashta(sb["planets"])}))
+                finally:
+                    SB.set_moolatrikona_bphs(settings.SettingsIn().moolatrikona_bphs)
+                self.assertEqual(call("chart_shadbala", b, dataclasses.asdict(cfg), mt), want, (b["place"], var, mt))
+
+    def test_vargas_strengths_and_avasthas(self):
+        import random
+        from core_logic import avasthas as AV, aspects_friendships as AF, shadbala as SB, sign_strength as SS
+        rnd = random.Random(5)
+        names = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+        try:
+            for case in range(300):
+                lons = [rnd.uniform(0, 360) for _ in range(9)]
+                lons[8] = (lons[7] + 180.0) % 360.0
+                if case % 4 == 0:
+                    lons[3] = (lons[0] + rnd.uniform(-20, 20)) % 360.0   # Mercury and Venus near the Sun, for combustion and war
+                    lons[5] = (lons[0] + rnd.uniform(-9, 9)) % 360.0
+                lagna = rnd.uniform(0, 360)
+                vs = [[rnd.randrange(12) for _ in range(9)] for _ in range(20)]
+                vs[0] = [int(x // 30) for x in lons]
+                nodal = case % 2 == 0
+                SS.set_nodal_exaltation(nodal)
+                self.assertEqual(call("compound_relationships", vs[3]), SB.compound_relationships(vs[3]))
+                for rasi in (False, True):
+                    got = call("vimsopaka_balas", vs, rasi)
+                    want = SB.vimsopaka_balas(dict(zip(SB.VARGA_ORDER, vs)), rasi)
+                    self.assertEqual(got, [[want[n][g] for g in ("dasa", "shodasa", "sapta", "shad")] for n in names])
+                for mode in range(8):
+                    flags = {k: rnd.random() < 0.5 for k in ("past_table", "combustion", "dispositor_combustion", "combustion_classical", "defeat", "dispositor_defeat",
+                                                              "neecha", "dispositor_neecha", "dispositor_neecha_rasi", "poor_vimsopaka", "dispositor_poor_vimsopaka",
+                                                              "sayanadi", "dispositor_sayanadi")}
+                    amsa = dict(swarudha=mode, rasi_lons=lons, retrograde=[rnd.random() < 0.3 for _ in range(9)],
+                                lagna_signs=[rnd.randrange(12) for _ in range(20)], lagna_lon=lagna, ghatis_since_sunrise=rnd.uniform(0, 60), **flags)
+                    want = SB.vaiseshikamsa_counts(dict(zip(SB.VARGA_ORDER, vs)), SB.AmsaBala(**amsa) if mode else None)
+                    got = call("vaiseshikamsa_counts", vs, amsa if mode else None, nodal)
+                    self.assertEqual(got, [[want[n][g] for g in ("shad", "sapta", "dasa", "shodasa")] for n in names], mode)
+                for compound, varga, burnt in itertools.product((False, True), (False, True), (False, True)):
+                    v = vs[1] if varga else None
+                    cb = [rnd.random() < 0.3 for _ in range(9)] if burnt else None
+                    want = json.loads(json.dumps(AV.graha_avasthas(lons, lagna, case % 60 + 0.37, compound, v, cb)))
+                    self.assertEqual(call("graha_avasthas", lons, lagna, case % 60 + 0.37, compound, v, cb, nodal), want)
+                for d in (0.0, 29.99, 45.0, 90.0, 120.0, 175.0, 180.0, 205.0, 239.0, 260.0, 299.9, rnd.uniform(0, 360)):
+                    for planet, full in itertools.product(range(1, 8), (False, True)):
+                        self.assertEqual(call("aspect_value", d, planet, full), SB.aspect_value(d, planet, full), (d, planet, full))
+                    for p in names:
+                        self.assertEqual(call("drik_virupas", d, p, 100.0), AF.compute_parasara_drik_virupas(d, p, 100.0))
+                for p, q in itertools.product(names, names):
+                    self.assertEqual(call("natural_relationship", p, q), AF.get_natural_relationship(p, q))
+                    m = AF.compute_panchadha_maitri(p, q, vs[0][0], vs[0][4])
+                    self.assertEqual(call("panchadha_maitri", p, q, vs[0][0], vs[0][4]), [m["compound_score"], m["compound_name_en"], m["compound_name_sa"]])
+                conj = rnd.sample(names, 3)
+                asp = rnd.sample(names, 2)
+                for dig in ("Exalted", "Own Sign", "Enemy sign", "Friend", "Moolatrikona", "General Sign"):
+                    laj = AV.compute_lajjitadi_avastha("Moon", case % 12, case % 12 + 1, conj, asp, dig)
+                    self.assertEqual(call("lajjitadi", case % 12, case % 12 + 1, conj, asp, dig),
+                                     [laj["primary_lajjitadi_avastha"], laj["meaning"], laj["all_qualifying_states"]])
         finally:
             SS.set_nodal_exaltation(settings.SettingsIn().nodal_parasara)
 

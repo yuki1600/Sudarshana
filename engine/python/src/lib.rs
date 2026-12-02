@@ -86,7 +86,7 @@ fn parse(s: &str) -> PyResult<Value> {
     serde_json::from_str(s).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-fn config_of(v: &Value) -> Config {
+pub(crate) fn config_of(v: &Value) -> Config {
     let d = Config::default();
     let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
     let b = |k: &str, x: bool| v[k].as_bool().unwrap_or(x);
@@ -118,7 +118,7 @@ fn config_of(v: &Value) -> Config {
     }
 }
 
-fn birth_of(v: &Value) -> Option<Birth> {
+pub(crate) fn birth_of(v: &Value) -> Option<Birth> {
     if v.is_null() {
         return None;
     }

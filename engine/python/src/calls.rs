@@ -3,7 +3,37 @@
 
 use serde_json::{json, Value};
 
-use sudarshana::{natal as N, strength as SS, vargas as V};
+use sudarshana::{aspects as AF, avasthas as AV, natal as N, shadbala as SB, strength as SS, vargas as V};
+
+fn maps<K: ToString>(v: Vec<(K, serde_json::Map<String, Value>)>) -> Value {
+    Value::Object(v.into_iter().map(|(k, m)| (k.to_string(), Value::Object(m))).collect())
+}
+
+fn sb_json(sb: &SB::Shadbala) -> Value {
+    json!({"planets": maps(sb.planets.clone()), "bhavas": sb.bhavas, "natures": sb.natures})
+}
+
+fn signs20(v: &Value) -> [[i64; 9]; 20] {
+    std::array::from_fn(|i| std::array::from_fn(|j| v[i][j].as_i64().unwrap_or(0)))
+}
+
+fn amsa(v: &Value) -> Option<SB::AmsaBala> {
+    if !v.is_object() {
+        return None;
+    }
+    let b = |k: &str| v[k].as_bool().unwrap_or(false);
+    Some(SB::AmsaBala {
+        swarudha: v["swarudha"].as_i64().unwrap_or(0), past_table: b("past_table"), combustion: b("combustion"),
+        dispositor_combustion: b("dispositor_combustion"), combustion_classical: b("combustion_classical"), defeat: b("defeat"),
+        dispositor_defeat: b("dispositor_defeat"), neecha: b("neecha"), dispositor_neecha: b("dispositor_neecha"),
+        dispositor_neecha_rasi: b("dispositor_neecha_rasi"), poor_vimsopaka: b("poor_vimsopaka"),
+        dispositor_poor_vimsopaka: b("dispositor_poor_vimsopaka"), sayanadi: b("sayanadi"), dispositor_sayanadi: b("dispositor_sayanadi"),
+        rasi_lons: v["rasi_lons"].as_array().map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default(),
+        retrograde: v["retrograde"].as_array().map(|a| a.iter().filter_map(Value::as_bool).collect()).unwrap_or_default(),
+        lagna_signs: v["lagna_signs"].as_array().map(|a| a.iter().filter_map(Value::as_i64).collect()).unwrap_or_default(),
+        lagna_lon: v["lagna_lon"].as_f64().unwrap_or(0.0), ghatis_since_sunrise: v["ghatis_since_sunrise"].as_f64().unwrap_or(0.0),
+    })
+}
 
 fn f(a: &Value, i: usize) -> f64 {
     a[i].as_f64().unwrap_or(0.0)
@@ -99,6 +129,37 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
         "pushkara_position" => json!(N::pushkara_position(f(a, 0), b(a, 1))),
         "drekkana" => json!(N::drekkana(f(a, 0), a[1].as_str().unwrap_or(""))),
         "arudha_pada" => json!(N::arudha_pada(i(a, 0), i(a, 1))),
+        // shadbala and avasthas
+        "chart_shadbala" => {
+            let (birth, cfg) = (crate::birth_of(&a[0]).ok_or("birth")?, crate::config_of(&a[1]));
+            SB::set_moolatrikona_bphs(b(a, 2));
+            let mut sw = swisseph::lock();
+            let ch = sudarshana::ephemeris::build_chart(&mut sw, &birth, &cfg, "PORPHYRY", false).map_err(|e| e.to_string())?;
+            let sb = SB::chart_shadbala(&mut sw, &birth, &ch, &cfg).map_err(|e| e.to_string())?;
+            let mut out = sb_json(&sb);
+            out["rashmis"] = maps(SB::rashmis_ishta_kashta(&sb));
+            out
+        }
+        "aspect_value" => json!(SB::aspect_value(f(a, 0), i(a, 1), b(a, 2))),
+        "compound_relationships" => json!(SB::compound_relationships(&ints(a, 0))),
+        "vimsopaka_balas" => json!(SB::vimsopaka_balas(&signs20(&a[0]), b(a, 1))),
+        "vaiseshikamsa_counts" => {
+            SS::set_nodal_exaltation(b(a, 2));
+            json!(SB::vaiseshikamsa_counts(&signs20(&a[0]), amsa(&a[1]).as_ref()))
+        }
+        "graha_avasthas" => {
+            SS::set_nodal_exaltation(b(a, 6));
+            let vs = a[4].as_array().map(|v| v.iter().filter_map(Value::as_i64).collect::<Vec<_>>());
+            let cb = a[5].as_array().map(|v| v.iter().filter_map(Value::as_bool).collect::<Vec<_>>());
+            maps(AV::graha_avasthas(&floats(a, 0), f(a, 1), f(a, 2), b(a, 3), vs.as_deref(), cb.as_deref()))
+        }
+        "lajjitadi" => {
+            let strs = |k: usize| a[k].as_array().map(|v| v.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or_default();
+            json!(AV::lajjitadi(i(a, 0), i(a, 1), &strs(2), &strs(3), a[4].as_str().unwrap_or("")))
+        }
+        "natural_relationship" => json!(AF::natural_relationship(a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""))),
+        "panchadha_maitri" => json!(AF::panchadha_maitri(a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""), i(a, 2), i(a, 3))),
+        "drik_virupas" => json!(AF::parasara_drik_virupas(f(a, 0), a[1].as_str().unwrap_or(""), f(a, 2))),
         // sign_strength: (..., nodal_parasara, typed)
         _ if name.starts_with("ss.") => {
             let n = a.as_array().map_or(0, Vec::len);

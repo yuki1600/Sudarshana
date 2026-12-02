@@ -27,6 +27,7 @@ pub struct Ctx {
 /// The settings' process-wide tables, for this request (server/settings.py `apply_process_wide`).
 pub fn apply_process_wide(s: &Settings) {
     crate::strength::set_nodal_exaltation(s.bool("nodal_parasara"));
+    crate::shadbala::set_moolatrikona_bphs(s.bool("moolatrikona_bphs"));
 }
 
 /// The varga schemes of the settings (server/settings.py `varga_options`).
