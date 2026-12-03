@@ -1,7 +1,7 @@
 //! The ephemeris: birth moments, the configuration of Settings > Model and ayanamsa and Grahas, the 22 ayanamsas and
 //! the grahas' sidereal positions. A port of core_logic/ephemeris (config.py, moments.py, positions.py, jpl.py);
-//! docs/SOURCES.md section 1 cites each choice. The Surya Siddhanta model is not ported yet: asked for, it answers
-//! [`Error::NotPorted`] and the web server's Python answers instead.
+//! docs/SOURCES.md section 1 cites each choice. The Surya Siddhanta model (Settings > Graha model) is `surya_siddhanta`,
+//! read through [`sss_chart`]: its positions, houses, sunrise and ayanamsa stand in for the Swiss Ephemeris'.
 
 use crate::error::{Error, Result};
 use crate::py;
@@ -301,9 +301,10 @@ fn plane_shift(s: &mut Swe, jd_ut: f64, cfg: &Config, star: &str, target: f64) -
 
 /// The ayanamsa in degrees at `jd_ut` for the configured choice, the user's correction included (config.py
 /// `ayanamsa_value`). The caller holds the library.
-pub fn ayanamsa_value(s: &mut Swe, jd_ut: f64, cfg: &Config, _longitude_east: Option<f64>) -> Result<f64> {
+/// The SSS ayanamsa depends on the place's local time (`longitude_east`, Ujjain when not given).
+pub fn ayanamsa_value(s: &mut Swe, jd_ut: f64, cfg: &Config, longitude_east: Option<f64>) -> Result<f64> {
     let base = match spec(cfg)? {
-        Spec::Sss => return Err(Error::NotPorted("the Sri Surya Siddhanta ayanamsa")),
+        Spec::Sss => return crate::surya_siddhanta::ayanamsa(jd_ut, longitude_east.unwrap_or(crate::surya_siddhanta::UJJAIN), cfg.ayanamsa_offset_deg),
         Spec::Tropical => 0.0,
         Spec::StarPlane { star, target } => {
             // swe_get_ayanamsa in mode 0x200 less (target - the star's sidereal longitude on that plane)
@@ -329,6 +330,57 @@ pub fn ayanamsa_value(s: &mut Swe, jd_ut: f64, cfg: &Config, _longitude_east: Op
         }
     };
     Ok(base + cfg.ayanamsa_offset_deg)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The Sri Surya Siddhanta model (config.py `_sss_chart`, `_ayanamsa_first`; positions.py `_sss_positions`)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// The base ayanamsa before the star correction (config.py `_ayanamsa_first`): swe_get_ayanamsa (the ET function, given
+/// the UT) in the Swiss mode of the choice (Lahiri for the star ayanamsas, 0x200 for the fixed-plane ones); the offset
+/// alone for the tropical, SSS and true-equinox (Chandra Hari) ones. The SSS model's equation of time reads it.
+fn ayanamsa_first(s: &mut Swe, jd_ut: f64, cfg: &Config) -> Result<f64> {
+    let (mode, delta) = match spec(cfg)? {
+        Spec::Tropical | Spec::Sss | Spec::Star { computed: true, .. } => return Ok(cfg.ayanamsa_offset_deg),
+        Spec::Swe { mode, delta } => (mode, delta),
+        Spec::StarPlane { .. } => (SSY_PLANE, 0.0),
+        Spec::Star { .. } => (swe::SIDM_LAHIRI, 0.0),
+    };
+    set_swe_sid_mode(s, mode, cfg);
+    Ok(s.get_ayanamsa(jd_ut) + delta + cfg.ayanamsa_offset_deg)
+}
+
+/// The Surya Siddhanta's chart at `jd_ut` for the place (Ujjain on the equator when none is given), under the chosen
+/// ayanamsa or its own.
+pub fn sss_chart(s: &mut Swe, jd_ut: f64, cfg: &Config, longitude_east: Option<f64>, latitude: Option<f64>) -> Result<crate::surya_siddhanta::Chart> {
+    use crate::surya_siddhanta as ss;
+    let lon = longitude_east.unwrap_or(ss::UJJAIN);
+    let lat = latitude.unwrap_or(0.0);
+    if matches!(spec(cfg)?, Spec::Sss) {
+        ss::chart(jd_ut, lon, lat, None, cfg.ayanamsa_offset_deg, None)
+    } else {
+        let ay = ayanamsa_value(s, jd_ut, cfg, None)?;
+        let first = ayanamsa_first(s, jd_ut, cfg)?;
+        ss::chart(jd_ut, lon, lat, Some(ay), 0.0, Some(first))
+    }
+}
+
+/// SSS mode's positions: the model's longitudes (no latitude or distance), the speed by a one-day difference, the
+/// retrogression the model's own (the sighra anomaly's range, SS 2.51-55; never the nodes'). Sun .. Ketu: the model
+/// has no outer planets.
+fn sss_positions(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>) -> Result<Positions> {
+    let (lon, lat) = (birth.map(|b| b.longitude_east), birth.map(|b| b.latitude));
+    let now = sss_chart(s, jd_ut, cfg, lon, lat)?.positions;
+    let next = sss_chart(s, jd_ut + 0.5, cfg, lon, lat)?.positions;
+    let before = sss_chart(s, jd_ut - 0.5, cfg, lon, lat)?.positions;
+    Ok((0..9)
+        .map(|i| {
+            let (name, l, retrograde) = now[i];
+            let speed = py::rem(next[i].1 - before[i].1 + 180.0, 360.0) - 180.0;
+            (name, Place { lon: l, lat: 0.0, speed, retrograde, sign_index: py::index(l, 30.0), deg_in_sign: py::rem(l, 30.0), dist: 0.0,
+                           lat_speed: 0.0, dist_speed: 0.0 })
+        })
+        .collect())
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -454,6 +506,9 @@ pub fn planet_positions(jd_ut: f64, cfg: &Config, birth: Option<&Birth>, include
 
 /// [`planet_positions`] for a caller already holding the library.
 pub fn planet_positions_with(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, include_outer: bool) -> Result<Positions> {
+    if cfg.siddhanta == 1 {
+        return sss_positions(s, jd_ut, cfg, birth);
+    }
     let mut names: Vec<&'static str> = CLASSICAL_PLANETS.to_vec();
     if include_outer {
         names.extend(OUTER_PLANETS);
@@ -483,6 +538,18 @@ pub mod eclipse;
 pub use eclipse::{next_eclipse, Eclipse};
 
 fn positions_of(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, names: &[&'static str], nodes: bool) -> Result<Positions> {
+    if cfg.siddhanta == 1 {
+        // planet_positions(...)[name]: a body the model lacks (an outer planet) is a KeyError
+        let all = sss_positions(s, jd_ut, cfg, birth)?;
+        let mut want: Vec<&str> = names.to_vec();
+        if nodes {
+            want.extend(["Rahu", "Ketu"]);
+        }
+        return want
+            .into_iter()
+            .map(|n| all.iter().find(|p| p.0 == n).cloned().ok_or_else(|| Error::Internal(format!("KeyError: {}", py::repr_str(n)))))
+            .collect();
+    }
     let fr = Frame::new(s, jd_ut, cfg, birth, true)?;
     let mut ids: Vec<i32> = names.iter().map(|n| planet_id(n)).collect();
     if nodes {

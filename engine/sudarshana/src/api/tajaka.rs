@@ -15,6 +15,7 @@ use crate::jchart::JChart;
 use crate::py;
 use crate::pydt::{self, DateTime};
 use crate::search::{self as S, Mode};
+use crate::tajika::{muntha_position, TAJAKA_LEVEL_YEARS};
 
 /// days: a search from a derived chart starts this many days away from it, so it moves on
 const STEP: f64 = 0.0035;
@@ -23,9 +24,6 @@ const TAJAKA: i64 = 1;
 const PRAVESHA: i64 = 2;
 
 const TAJAKA_LEVELS: [&str; 6] = ["annual", "monthly", "2.5 day", "5 hr", "25 min", "2 min"];
-/// 1, 1/12, 1/144 .. of a year
-const TAJAKA_LEVEL_YEARS: [f64; 6] = [1.0, 0.08333333333333333, 0.006944444444444444, 0.0005787037037037037, 4.8225308641975306e-05,
-                                      4.018775720164609e-06];
 
 /// tajika.tajaka_period: (level name, start and end in years since birth, counts per level). Each level is 1/12 of the
 /// one above; a negative month borrows a year.
@@ -46,30 +44,6 @@ fn tajaka_period(years: i64, months: i64, finer: [i64; 4]) -> (&'static str, f64
     }
     let end = start + TAJAKA_LEVEL_YEARS[counts.len() - 1];
     (name, start, end, counts)
-}
-
-/// tajika.muntha_position from the lagna (TN; Settings > Tajaka > Muntha): its longitude and its sign in each varga.
-/// Method 2 with more than one count asks the lords' signs, which the Python's mode doesn't give (its TypeError).
-fn muntha_position(ref_lon: f64, ref_signs: &[i64], counts: &[i64], method: i64) -> Result<(f64, Vec<i64>)> {
-    match method {
-        0 => {
-            let lon = 0.0 * 30.0 + ref_lon;
-            Ok((py::rem(lon, 360.0), vec![((lon * 0.03333333333333333) as i64).rem_euclid(12); ref_signs.len()]))
-        }
-        1 => {
-            let total: i64 = counts.iter().sum();
-            Ok((py::rem(total as f64 * 30.0 + ref_lon, 360.0), ref_signs.iter().map(|s| (s + total).rem_euclid(12)).collect()))
-        }
-        _ => {
-            if counts.len() > 1 && !ref_signs.is_empty() {
-                return Err(Error::Internal("TypeError: 'NoneType' object is not callable".into()));
-            }
-            let first = *counts.first().ok_or_else(|| Error::Internal("IndexError: list index out of range".into()))?;
-            let out: Vec<i64> = ref_signs.iter().map(|s| (s + first).rem_euclid(12)).collect();
-            let lon = py::rem((out[0] - ref_signs[0]) as f64 * 30.0 + ref_lon, 360.0);
-            Ok((lon, out))
-        }
-    }
 }
 
 /// The sunrise that begins the Vedic day of a moment.
@@ -114,7 +88,7 @@ pub fn tajaka(req: &Request) -> Result<Value> {
     for (i, k) in ["d25", "h5", "m25", "m2"].iter().enumerate() {
         finer[i] = int_field(&b, k, Some(0), |x| (0..=12).contains(&x))?;
     }
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     let s = &c.s;
     found_or_overflow((|| {
         let birth = &c.birth;
@@ -131,8 +105,8 @@ pub fn tajaka(req: &Request) -> Result<Value> {
         };
         let clock = Clock::of(birth, &c.cfg, definition, s.float("year_length"))?;
         let natal = JChart::with_options(&c.ch, &c.varga_options())?;
-        let ref_signs: Vec<i64> = natal.signs.iter().map(|v| v[0]).collect();
-        let (lon, signs) = muntha_position(natal.lons[0], &ref_signs, &counts, s.int("muntha_method"))?;
+        // the Muntha (method 2 reads the lords' signs from the natal chart's tables, as the reference program does)
+        let (lon, signs) = muntha_position(natal.lons[0], &natal.signs, &counts, start, s.int("muntha_method"))?;
         let (mut begin, mut finish) = (clock.date(start)?, clock.date(end)?);
         let mut title = if name == "annual" { "Tajaka".to_string() } else { format!("Tajaka {name}") }; // the year chart is just "Tajaka"
         if sunrise {
@@ -218,7 +192,7 @@ pub fn tithi_pravesha(req: &Request) -> Result<Value> {
     let year = int_field(&b, "year", None, |_| true)?;
     let month = int_field(&b, "month", Some(0), |x| (0..=13).contains(&x))?;
     let day = int_field(&b, "day", Some(0), |x| (0..=30).contains(&x))?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let (birth, cfg) = (&c.birth, &c.cfg);
         year_ok(birth, year)?;
@@ -246,7 +220,7 @@ pub fn tithi_pravesha_months(req: &Request) -> Result<Value> {
     let year = int_field(&b, "year", None, |_| true)?;
     int_field(&b, "month", Some(0), |x| (0..=13).contains(&x))?;
     int_field(&b, "day", Some(0), |x| (0..=30).contains(&x))?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let (birth, cfg) = (&c.birth, &c.cfg);
         year_ok(birth, year)?;
@@ -319,7 +293,7 @@ pub fn pravesha(req: &Request) -> Result<Value> {
     let birth = crate::birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?.birth;
     crate::settings::Settings::from_request(b.get("settings"))?;
     let w = moment_on(&b, &birth)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let jd_from = w.jd_ut();
         // how far back a chart of each period surely lies (a year, 2 months, 3 weeks, 3 days)

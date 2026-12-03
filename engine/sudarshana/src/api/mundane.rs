@@ -213,7 +213,7 @@ pub fn mundane(req: &Request) -> Result<Value> {
     let at_max = field(&b, "at_max", coerce::boolean, false, |_| true)?;
     let years = field(&b, "years", coerce::float, 1.0, |x| *x >= 0.0)?;
     let days = field(&b, "days", coerce::float, 0.0, |x| *x >= 0.0)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow(mundane_chart(&c.birth, &c.cfg, &c.s, &kind, backward, in_mode, body_, other, angle, &division, &eclipse, at_max, years, days))
 }
 
@@ -225,7 +225,7 @@ pub fn angular_return(req: &Request) -> Result<Value> {
     let bb = field(&b, "b", coerce::int, 2, |x| (1..=9).contains(x))? as usize;
     let backward = field(&b, "backward", coerce::boolean, false, |_| true)?;
     let (_, w) = form_moment(&b)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         if a == bb {
             return Err(Error::Value("choose two different bodies".into()));
@@ -297,7 +297,7 @@ pub fn special_search(req: &Request) -> Result<Value> {
     let backward = field(&b, "backward", coerce::boolean, true, |_| true)?;
     let division = field(&b, "division", coerce::int, 1, |x| V::DIVISIONS.contains(x))?;
     let (_, w) = form_moment(&b)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let mut lon = match target.as_str() {
             "planet" => c.nine()[value as usize],
@@ -339,16 +339,18 @@ pub fn sahams_list(_req: &Request) -> Result<Value> {
 pub fn transit(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let raw = b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?;
-    if !crate::birth::parse(raw)?.adjust.is_null() {
-        return Err(Error::NotPorted("a transit of a mode's moved chart (BirthIn.model_dump of its adjust)"));
-    }
+    // a mode's moved chart keeps its adjust (BirthIn.model_copy), dumped as pydantic dumps it
+    let adjust = match crate::birth::parse(raw)?.adjust {
+        Value::Null => Value::Null,
+        a => ctx::adjust_in(&a)?.dump(),
+    };
     let (_, w) = form_moment(&b)?;
     let start = when(&w).map_err(|e| match e {
         Error::Value(m) => Error::Internal(m), // not under _found: the Python's 500
         e => e,
     })?;
     let mut birth = crate::birth::to_json(&w);
-    birth.as_object_mut().expect("a birth").insert("adjust".into(), Value::Null);
+    birth.as_object_mut().expect("a birth").insert("adjust".into(), adjust);
     Ok(json!({"title": "Transit", "natal_dasas": true, "start": start.isoformat(), "birth": birth}))
 }
 
@@ -435,7 +437,7 @@ pub fn prasna(req: &Request) -> Result<Value> {
 /// 9th cusp (240) + the Moon's degrees in its sign when the lagna's lord is in the invisible half + 28.5, as 360-day years.
 pub fn nisheka(req: &Request) -> Result<Value> {
     let b = body(req)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let mandi = c.ch.special.as_ref().and_then(|sp| sp.upagrahas.iter().find(|x| x.0 == "Mandi")).map_or(0.0, |x| x.1);
         let (saturn, moon, lagna) = (c.lon("Saturn"), c.lon("Moon"), c.ch.lagna_lon);
@@ -456,7 +458,7 @@ pub fn nisheka(req: &Request) -> Result<Value> {
 pub fn lifecycle(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let n = field(&b, "n", coerce::int, 1, |x| *x == 1 || *x == -1)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let definition = if c.s.str("lifecycle_kind").eq_ignore_ascii_case("TITHI") { 4 } else { 3 };
         let t = Clock::of(&c.birth, &c.cfg, definition, 0.0)?.date(n as f64 * c.s.float("lifecycle_years"))?;
@@ -470,7 +472,7 @@ pub fn lifecycle(req: &Request) -> Result<Value> {
 pub fn move_lagna(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let forward = b.get("forward").and_then(coerce::boolean).ok_or_else(|| Error::Invalid("forward: a boolean".into()))?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let (since, until) = S::varga_window(c.birth.jd_ut(), 0, 1.0, &c.cfg, Some(&c.birth))?;
         let jd = c.birth.jd_ut() + if forward { until + 1.0 / 1440.0 } else { -since - 1.0 / 1440.0 };

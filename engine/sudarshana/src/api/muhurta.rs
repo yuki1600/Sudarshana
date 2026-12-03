@@ -594,7 +594,7 @@ pub fn muhurta_day(req: &Request) -> Result<Value> {
         Some(v) => v.as_str().filter(|l| ["purnimanta", "amanta", "saura"].contains(l))
             .ok_or_else(|| Error::Invalid("lunar: purnimanta, amanta or saura".into()))?.to_string(),
     };
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found(day(&c.birth, &c.cfg, &lunar))
 }
 
@@ -602,10 +602,10 @@ pub fn muhurta_day(req: &Request) -> Result<Value> {
 pub fn muhurta_find(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let event = b.get("event").and_then(Value::as_str).ok_or_else(|| Error::Invalid("event: a string".into()))?.to_string();
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     let natal_moon = match b.get("natal") {
         None | Some(Value::Null) => None,
-        Some(n) => Some(ctx::raw(n, b.get("settings"))?.lon("Moon")),
+        Some(n) => Some(super::found(ctx::raw(n, b.get("settings")))?.lon("Moon")),
     };
     found(find(&c.birth, &c.cfg, &event, natal_moon))
 }

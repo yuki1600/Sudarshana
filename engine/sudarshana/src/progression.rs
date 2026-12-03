@@ -7,18 +7,21 @@ use crate::py;
 /// Sun .. Saturn's divisors of the Bhrigu progression (a convention; no text found)
 pub const BHRIGU_DIVISORS: [f64; 7] = [19.0, 45.0, 14.0, 46.0, 83.0, 27.0, 30.0];
 
-/// The Sun's arc since birth: (Sun now - natal Sun) + (years - 4) x 360, raised by 360 until within 30 degrees of the
-/// mean motion `days` x 0.98564736 (`years` = progressed year - birth year, `days` since birth).
+/// The Sun's arc since birth of the progressions (miscellany.progression_sun_arc): (Sun now - natal Sun) + (years - 4)
+/// x 360, raised by 360 until within 30 deg of the mean motion `days` x 0.98564736 (`years` = progressed year - birth
+/// year, `days` since birth). A Sun already moved off its course (a mode's moved chart, whose Sun is not where the Sun
+/// was) never meets that window, and the Python raised it for ever: past the window, the turn nearest the mean motion.
 pub fn sun_arc(natal_sun: f64, sun_now: f64, years: i64, days: f64) -> Result<f64> {
+    let mean = days * 0.9856473590852141;
     let mut arc = (sun_now - natal_sun) + (years - 4) as f64 * 360.0;
-    let mut n = 0u32;
-    while (arc - days * 0.9856473590852141).abs() > 30.0 {
+    while arc - mean < -30.0 {
         arc += 360.0;
-        n += 1;
-        if n > 10_000_000 {
-            // the Python would search for ever: an arc past the mean motion is never raised into it
-            return Err(Error::Internal("the Sun's arc never meets its mean motion".into()));
-        }
+    }
+    while arc - mean > 180.0 {
+        arc -= 360.0;
+    }
+    if !arc.is_finite() {
+        return Err(Error::Value("the Sun's arc is not a number".into()));
     }
     Ok(arc)
 }

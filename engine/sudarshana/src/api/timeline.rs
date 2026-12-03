@@ -304,6 +304,6 @@ pub fn timeline(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let y = b.get("year").and_then(coerce::int).filter(|y| (1800..=2400).contains(y))
         .ok_or_else(|| Error::Invalid("year: a whole number from 1800 to 2400".into()))?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found(year(&c.birth, &c.cfg, y as i32, c.s.bool("combustion_classical")))
 }

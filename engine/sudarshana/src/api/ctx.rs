@@ -2,7 +2,7 @@
 //! tables set for this request (`apply_process_wide`), the chart with its outer grahas and nakshatra correction, and the
 //! configuration the engines search with (topocentric and refraction off: only the chart's positions use the place).
 
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::birth;
 use crate::coerce;
@@ -39,7 +39,7 @@ pub struct Adjusted {
 }
 
 /// service.AdjustIn, as pydantic reads it.
-struct AdjustIn {
+pub(crate) struct AdjustIn {
     base: Option<Value>,
     arc: f64,
     lons: Vec<(String, f64)>,
@@ -49,7 +49,17 @@ struct AdjustIn {
     muntha_signs: Option<Vec<i64>>,
 }
 
-fn adjust_in(v: &Value) -> Result<AdjustIn> {
+impl AdjustIn {
+    /// As pydantic's model_dump gives it: every field, the defaults filled in, `base` the object as it came.
+    pub(crate) fn dump(&self) -> Value {
+        let lons: Map<String, Value> = self.lons.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+        json!({"base": self.base, "arc": self.arc, "lons": lons, "lagna": self.lagna, "prasna_lagna": self.prasna_lagna,
+               "muntha": self.muntha, "muntha_signs": self.muntha_signs})
+    }
+}
+
+/// A birth's `adjust` as service.AdjustIn validates it (a 422 for a field of the wrong kind).
+pub(crate) fn adjust_in(v: &Value) -> Result<AdjustIn> {
     let o = v.as_object().ok_or_else(|| Error::Invalid("birth.adjust: an object".into()))?;
     let bad = |k: &str| Error::Invalid(format!("birth.adjust.{k}: a number"));
     let opt = |k: &str| -> Result<Option<f64>> {

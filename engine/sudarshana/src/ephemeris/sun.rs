@@ -1,6 +1,6 @@
 //! Houses, the lagna, sunrise and sunset, and the day or night a moment falls in. A port of core_logic/ephemeris/houses.py
-//! and sunrise.py (docs/SOURCES.md sections 1.3 and 1.4). The Surya Siddhanta's own sunrise and houses are not ported
-//! yet: asked for, they answer Error::NotPorted.
+//! and sunrise.py (docs/SOURCES.md sections 1.3 and 1.4); in the Surya Siddhanta model, its own lagna, meridian and
+//! sunrise.
 
 use swisseph::{self as swe, Swe};
 
@@ -33,14 +33,19 @@ pub fn house_cusps(s: &mut Swe, jd_ut: f64, latitude: f64, longitude_east: f64, 
     let letter = HOUSE_SYSTEMS.iter().find(|(k, _)| *k == key).map(|(_, l)| l.unwrap_or(b'E')).ok_or_else(|| {
         Error::Value(format!("unknown bhava system {system:?}; choose from {:?}", HOUSE_SYSTEMS.iter().map(|h| h.0).collect::<Vec<_>>()))
     })?;
+    let (asc, mc, mut cusps, armc, vertex, ay);
     if cfg.siddhanta == 1 {
-        return Err(Error::NotPorted("the Sri Surya Siddhanta's houses"));
+        // SSS mode: the SSS lagna and meridian, Porphyry split, whatever the system
+        let c = super::sss_chart(s, jd_ut, cfg, Some(longitude_east), Some(latitude))?;
+        (asc, mc, cusps, armc, vertex, ay) = (c.lagna, c.mc, c.cusps, c.sidereal_time * 15.0, 0.0, 0.0);
+    } else {
+        ay = ayanamsa_value(s, jd_ut, cfg, Some(longitude_east))?;
+        let (cusps_t, ascmc) = with_delta_t(s, jd_ut, cfg, |s| Ok(s.houses(jd_ut, latitude, longitude_east, letter)?))?;
+        asc = py::norm360(ascmc[0] - ay);
+        mc = py::norm360(ascmc[1] - ay);
+        cusps = cusps_t.map(|c| py::norm360(c - ay));
+        (armc, vertex) = (ascmc[2], ascmc[3]);
     }
-    let ay = ayanamsa_value(s, jd_ut, cfg, Some(longitude_east))?;
-    let (cusps_t, ascmc) = with_delta_t(s, jd_ut, cfg, |s| Ok(s.houses(jd_ut, latitude, longitude_east, letter)?))?;
-    let asc = py::norm360(ascmc[0] - ay);
-    let mc = py::norm360(ascmc[1] - ay);
-    let mut cusps = cusps_t.map(|c| py::norm360(c - ay));
     if key == "RASI" {
         let first = py::index(asc, 30.0);
         cusps = std::array::from_fn(|i| ((first + i as i64).rem_euclid(12)) as f64 * 30.0);
@@ -49,7 +54,7 @@ pub fn house_cusps(s: &mut Swe, jd_ut: f64, latitude: f64, longitude_east: f64, 
         let start = (asc / pada).floor() * pada;
         cusps = std::array::from_fn(|i| py::norm360(start + 30.0 * i as f64));
     }
-    Ok(Houses { system: key, cusps, ascendant: asc, mc, armc: ascmc[2], vertex: py::norm360(ascmc[3] - ay) })
+    Ok(Houses { system: key, cusps, ascendant: asc, mc, armc, vertex: py::norm360(vertex - ay) })
 }
 
 /// The sidereal ascendant at `jd_ut` for the birth's place.
@@ -70,12 +75,34 @@ pub struct SunTimes {
     pub lower_transit_jd: f64,
 }
 
+/// SSS mode (sunrise.py `_sss_sunrise_sunset`): the moment the SSS lagna reaches the Sun's longitude less the depression
+/// (the Sun on the horizon, SS 3.46-49), searched back from the end of the civil day, then forward to the lagna at Sun +
+/// 180 + depression (sunset); time_search.longitude_event's search, on the model's lagna and Sun of one chart a moment.
+/// No transits: the model computes sunrise and sunset only.
+fn sss_sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
+    let dep = match cfg.sunrise_definition {
+        0 | 3 => 0.0,
+        1 => 0.2680986783777464,
+        _ => 0.834765345044413,
+    };
+    let midnight = julian_day_ut(birth.year, birth.month, birth.day, 0.0 - birth.tz_east_hours, birth.gregorian);
+    let mut lagna_less_sun = |t: f64, target: f64| -> Result<f64> {
+        let c = super::sss_chart(s, t, cfg, Some(birth.longitude_east), Some(birth.latitude))?;
+        Ok(py::rem(c.lagna - c.positions[0].1 - target, 360.0))
+    };
+    let step = 1.0 / 12.0;
+    let rise = crate::search::crossing(&mut |t| lagna_less_sun(t, -dep), midnight + 1.0, -step, crate::search::LAGNA_TOL, None, None)?;
+    let set = crate::search::crossing(&mut |t| lagna_less_sun(t, 180.0 + dep), rise, step, crate::search::LAGNA_TOL, None, None)?;
+    Ok(SunTimes { sunrise_hours: (rise - midnight) * 24.0, sunset_hours: (set - midnight) * 24.0, sunrise_jd: rise, sunset_jd: set,
+                  upper_transit_hours: f64::NAN, lower_transit_hours: f64::NAN, upper_transit_jd: f64::NAN, lower_transit_jd: f64::NAN })
+}
+
 /// Sunrise and sunset of the local civil day (sunrise.py `sunrise_sunset`). `cfg.sunrise_definition` (Settings > Sunrise
 /// is when): 0 centre of the disc on the true horizon (the Surya Siddhanta's, 2.60-63), 1 its tip, 2 the tip on the
 /// apparent horizon, 3 the centre on the apparent horizon. The transits too: local noon and midnight after local midnight.
 pub fn sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
     if cfg.siddhanta == 1 {
-        return Err(Error::NotPorted("the Sri Surya Siddhanta's sunrise"));
+        return sss_sunrise_sunset(s, birth, cfg);
     }
     let d = cfg.sunrise_definition;
     let mut bits = 0;

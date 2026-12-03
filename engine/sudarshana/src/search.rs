@@ -65,6 +65,8 @@ impl Lon<'_> {
         let mut s = swisseph::lock();
         match (self.name, self.birth) {
             ("Lagna", Some(b)) => lagna_at(&mut s, jd, b, self.cfg),
+            // the Surya Siddhanta model: planet_positions' own (no frame of Swiss Ephemeris rows)
+            _ if self.cfg.siddhanta == 1 => Ok(body_place(&mut s, jd, self.cfg, self.birth, self.name)?.lon),
             _ => {
                 let fr = Frame::new(&mut s, jd, self.cfg, self.birth, false)?;
                 Ok(fr.lon(self.name, &fr.rows(&mut s, self.cfg, self.birth, &[body_id(self.name, self.cfg)])?[0]))
@@ -74,7 +76,7 @@ impl Lon<'_> {
 
     /// This body's and `other`'s longitudes at one moment: one frame for both when neither is the lagna.
     pub fn with(&self, other: &Lon, jd: f64) -> Result<(f64, f64)> {
-        if self.name == "Lagna" || other.name == "Lagna" {
+        if self.name == "Lagna" || other.name == "Lagna" || self.cfg.siddhanta == 1 {
             return Ok((self.at(jd)?, other.at(jd)?));
         }
         let mut s = swisseph::lock();
@@ -126,11 +128,18 @@ impl<'a> Sky<'a> {
 
     /// A body's longitude at `jd`.
     pub fn lon(&self, jd: f64, name: &'static str) -> Result<f64> {
+        if self.cfg.siddhanta == 1 {
+            return Ok(self.place(jd, name)?.lon);
+        }
         self.with(jd, name, false, |fr, r| fr.lon(name, r))
     }
 
     /// A body's place (its speed too) at `jd`.
     pub fn place(&self, jd: f64, name: &'static str) -> Result<Place> {
+        if self.cfg.siddhanta == 1 {
+            // the Surya Siddhanta model: planet_positions' own (no frame of Swiss Ephemeris rows)
+            return body_place(&mut swisseph::lock(), jd, self.cfg, self.birth, name);
+        }
         self.with(jd, name, true, |fr, r| fr.place(name, r))
     }
 }
@@ -503,16 +512,20 @@ const RADIUS_KM: [f64; 8] = [0.0, 695500.0, 1737.4, 3397.0, 2439.7, 71492.0, 605
 
 /// Apparent semi-diameter (deg): radius x 6.68e-9 AU/km / distance x 57.3; 0 for SunriseDefinition 0 and 3, + 0.5667 deg
 /// of refraction for 2.
-pub fn semi_diameter(p: usize, dist_au: f64, sunrise_definition: i64) -> f64 {
+/// A distance of 0 (the Surya Siddhanta model gives none) is the Python's ZeroDivisionError.
+pub fn semi_diameter(p: usize, dist_au: f64, sunrise_definition: i64) -> Result<f64> {
     if sunrise_definition == 0 || sunrise_definition == 3 || p >= RADIUS_KM.len() {
-        return 0.0;
+        return Ok(0.0);
+    }
+    if dist_au == 0.0 {
+        return Err(Error::Internal("ZeroDivisionError: float division by zero".into()));
     }
     let sd = RADIUS_KM[p] * 6.684578082767149e-09 / dist_au * 57.29577951308232;
-    if sunrise_definition == 2 {
+    Ok(if sunrise_definition == 2 {
         sd + 0.5666666666666667
     } else {
         sd
-    }
+    })
 }
 
 /// (rise, set) of body `p` by the ecliptic: the lagna at lon(p) - sd, then at lon(p) + 180 + sd; sd from the body's
@@ -522,7 +535,7 @@ pub fn ecliptic_rise_set(jd: f64, p: usize, birth: &Birth, sunrise_definition: i
         return Err(Error::Internal("KeyError: 'Lagna'".into()));
     }
     let dist = body_place(&mut swisseph::lock(), jd, cfg, None, NAMES[p])?.dist;
-    let sd = semi_diameter(p, dist, sunrise_definition);
+    let sd = semi_diameter(p, dist, sunrise_definition)?;
     let rise = longitude_event(jd, 0, -sd, Some(p), Mode::Diff, backward, cfg, Some(birth), None)?;
     let set = longitude_event(jd, 0, sd + 180.0, Some(p), Mode::Diff, backward, cfg, Some(birth), None)?;
     Ok((rise, set))

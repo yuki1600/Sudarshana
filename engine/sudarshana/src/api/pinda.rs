@@ -184,7 +184,7 @@ pub fn pinda_transits(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let star = b.get("star").and_then(coerce::int).filter(|s| (0..=26).contains(s)).ok_or_else(|| Error::Invalid("star: 0 to 26".into()))?;
     let sign = b.get("sign").and_then(coerce::int).filter(|s| (0..=11).contains(s)).ok_or_else(|| Error::Invalid("sign: 0 to 11".into()))?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found((|| {
         let (_, mds) = super::dasa::natal_dasa(&c, "vimsottari_dasa")?;
         let clock = Clock::of(&c.birth, &c.cfg, c.s.int("year_definition"), c.s.float("year_length"))?;

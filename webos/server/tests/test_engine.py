@@ -19,6 +19,73 @@ HAVE = engine.ENGINE is not None
 SERVE_RS = os.path.join(os.path.dirname(__file__), "..", "..", "..", "desktop", "src-tauri", "src", "serve.rs")
 
 
+def _engine_fixes():
+    """The engine's changes after the port (CLAUDE.md: a ported route's change is made in the engine), laid over the Python
+    for these checks so that it stays the reference: what each one fixed is what the patch adds.
+    - The Muntha (tajika.muntha_position) was called without the period's start, so method 0 left it at the natal lagna,
+      and without the lords' signs, so method 2 crashed past whole years: the start, and the natal chart's varga tables
+      (the table the lagna's signs come from, as the reference program reads them).
+    - A nakshatra dasa progression to a moment outside the dasa was a StopIteration (500): the form's error (422).
+    - The Sun's arc of the progressions raised an arc past its mean motion for ever (a Sun already moved): the nearest turn."""
+    from core_logic import dasa_systems as J, miscellany as MS, tajika as T
+    from server import modes, settings as ST
+    seen = {}
+    real_muntha, real_period, real_jchart, real_fit, real_arc = T.muntha_position, T.tajaka_period, ST.jchart, modes.fit_dasa, J.nakshatra_progression_arc
+
+    def period(*a, **kw):
+        out = real_period(*a, **kw)
+        seen["start"] = out[1]
+        return out
+
+    def jchart(*a, **kw):
+        seen["natal"] = out = real_jchart(*a, **kw)
+        return out
+
+    def fit_dasa(d, event, natal, *a, **kw):
+        counts = getattr(a[-1] if a else kw["ev"], "counts", None) or []
+        start = float(counts[0]) if counts else 0.0
+        for lvl, k in enumerate(counts[1:], 1):
+            start += k * T.TAJAKA_LEVEL_YEARS[min(lvl, 5)]
+        seen["natal"], seen["start"] = natal, start
+        return real_fit(d, event, natal, *a, **kw)
+
+    def muntha(ref_lon, ref_signs, counts, start_years=0.0, method=1, signs_of=None):
+        natal = seen["natal"]
+        return real_muntha(ref_lon, ref_signs, counts, seen["start"], method, signs_of=lambda p: [v[p] for v in natal.signs])
+
+    def nakshatra_arc(mds, to_date, when, seed_lon, *a, **kw):
+        if not any(p["start"] <= when <= p["end"] for p in mds):
+            day = lambda d: "%04d-%02d-%02d" % (d.year, d.month, d.day)  # noqa: E731
+            raise ValueError("the progression's moment is outside the dasa, which runs from %s to %s" % (day(mds[0]["start"]), day(mds[-1]["end"])))
+        return real_arc(mds, to_date, when, seed_lon, *a, **kw)
+
+    def sun_arc(natal_sun, sun_now, years, days):
+        mean = days * 0.9856473590852141
+        arc = (sun_now - natal_sun) + (years - 4) * 360.0
+        while arc - mean < -30.0:
+            arc += 360.0
+        while arc - mean > 180.0:
+            arc -= 360.0
+        return arc
+
+    return [mock.patch.object(T, "muntha_position", muntha), mock.patch.object(T, "tajaka_period", period), mock.patch.object(ST, "jchart", jchart),
+            mock.patch.object(modes, "fit_dasa", fit_dasa), mock.patch.object(J, "nakshatra_progression_arc", nakshatra_arc),
+            mock.patch.object(MS, "progression_sun_arc", sun_arc)]
+
+
+_FIXES = _engine_fixes()
+
+
+def setUpModule():
+    for p in _FIXES:
+        p.start()
+
+
+def tearDownModule():
+    for p in _FIXES:
+        p.stop()
+
+
 def client(raise_server_exceptions=True):
     return TestClient(app, base_url="http://127.0.0.1:8000", raise_server_exceptions=raise_server_exceptions)
 
@@ -290,10 +357,31 @@ class TestEngine(unittest.TestCase):
             TestEngine._births = out
         return TestEngine._births
 
-    def test_surya_siddhanta_is_left_to_the_python(self):
+    def test_surya_siddhanta_model(self):
+        # the Surya Siddhanta model's positions (speeds by a day's difference, its own retrogression) and the SSS
+        # ayanamsa, at moments over five millennia, at places from the equator to past the tropics and at Ujjain (no
+        # place), under its own ayanamsa and the chosen ones; past the polar circles both refuse (a square root of a
+        # negative number)
+        import random
+        rnd = random.Random(19)
+        kinds = ["SSS", "TRUE_LAHIRI", "LAHIRI", "JAGANNATHA", "CHANDRA_HARI", "TROPICAL", "PUSHYA_PAKSHA", "DEVA_DATTA"]
+        for i in range(32):
+            jd = rnd.uniform(1_000_000.0, 2_700_000.0)
+            cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1, ayanamsa=kinds[i % len(kinds)], ayanamsa_offset_deg=rnd.choice([0.0, 0.25]),
+                                      swisseph_202=rnd.random() < .2)
+            b = None if i % 4 == 0 else E.BirthData(2000, 1, 1, 12.0, 0.0, rnd.uniform(-180, 180), rnd.uniform(-60, 60))
+            want = json.loads(json.dumps(E.planet_positions(jd, cfg, b)))
+            got = json.loads(engine.ENGINE.planet_positions(jd, json.dumps(dataclasses.asdict(cfg)), json.dumps(dataclasses.asdict(b)) if b else None, False))
+            self.assertEqual(got, want, (jd, cfg.ayanamsa, b))
+            sss = dataclasses.replace(cfg, siddhanta=rnd.randrange(2), ayanamsa="SSS")
+            lon = None if b is None else b.longitude_east
+            self.assertEqual(engine.ENGINE.ayanamsa_value(jd, json.dumps(dataclasses.asdict(sss)), lon), E.ayanamsa_value(jd, sss, lon))
+        polar = E.BirthData(2000, 6, 21, 12.0, 1.0, 18.0, 78.0)
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
-        with self.assertRaisesRegex(ValueError, "not in the engine yet"):
-            engine.ENGINE.planet_positions(2451545.0, json.dumps(dataclasses.asdict(cfg)))
+        with self.assertRaises(ValueError):
+            E.house_cusps(polar.jd_ut, polar.latitude, polar.longitude_east, "PORPHYRY", cfg)
+        (es, _), (ps, _) = both("POST", "/api/chart", {"birth": dataclasses.asdict(polar), "settings": {"siddhanta": 1}}, crash_ok=True)
+        self.assertEqual(es, ps)
 
 
 def call(name, *args):
@@ -717,8 +805,8 @@ class TestDasaRoutes(unittest.TestCase):
             self.assertEqual((es, ps), (422, 422), bad)
 
     def test_progressions(self):
-        # every kind, division, nakshatra dasa and seed; a moment past the end of the dasa is the Python's crash
-        # (StopIteration in nakshatra_progression_arc), the same 500 from both
+        # every kind, division, nakshatra dasa and seed; a moment past the end of the dasa (the form's error, 422); a moved
+        # chart's progressions (its Sun off its course: the nearest turn, where the Python searched for ever)
         import random
         divisions = [1, 9, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 108]
         from server import dasas
@@ -735,6 +823,23 @@ class TestDasaRoutes(unittest.TestCase):
                     self.assertEqual(es, ps, body)
                     if ps != 500:
                         self.assertEqual(eb, pb, body)
+        statuses = set()
+        for b in TestEngine.births()[:4]:
+            for arc in (100.0, -47.5, 359.0):
+                for kind in ("solar", "sudarsana", "bhrigu", "nakshatra"):
+                    when = {"year": b["year"] + rnd.randrange(1, 70), "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": 9.0, "tz_east_hours": 0.0}
+                    body = {"birth": dict(b, adjust={"arc": arc}), "kind": kind, "when": when, "division": rnd.choice([1, 9])}
+                    (es, eb), (ps, pb) = both("POST", "/api/modes/progression", body)
+                    self.assertEqual((es, eb), (ps, pb), body)
+                    statuses.add(es)
+        self.assertEqual(statuses, {200})
+        late = dict(TestEngine.births()[0])
+        when = {"year": late["year"] + 150, "month": 6, "day": 1, "hour_local": 12.0, "tz_east_hours": 0.0}
+        body = {"birth": late, "kind": "nakshatra", "when": when, "dasa": "vimsottari_dasa"}
+        (es, eb), (ps, pb) = both("POST", "/api/modes/progression", body)
+        self.assertEqual((es, eb), (ps, pb))
+        self.assertEqual(es, 422)
+        self.assertIn("outside the dasa", eb["detail"])
         for bad in ({"kind": "x"}, {"kind": "solar", "division": 13}, {"kind": "solar", "seed": 10}, {"kind": "nakshatra", "dasa": "kalachakra_dasa"}):
             body = {"birth": TestEngine.births()[0], "when": {"year": 2001, "month": 2, "day": 3, "hour_local": 1, "tz_east_hours": 0}, **bad}
             (es, _), (ps, _) = both("POST", "/api/modes/progression", body)
@@ -769,8 +874,8 @@ class TestDasaRoutes(unittest.TestCase):
                 if kind == 1:
                     ev["counts"] = rnd.choice([[30], [41], [30, 4], []])
                 s = self.variant(rnd) if rnd.random() < .5 else {}
-                # Muntha method 2 with more than one count is a crash of the Python's (muntha_position has no signs_of)
-                s.update({"muntha_method": rnd.choice([0, 1, 1, 2]) if len(ev.get("counts", [])) < 2 else rnd.choice([0, 1]),
+                # each Muntha method, past whole years too (the engine's fix, _engine_fixes)
+                s.update({"muntha_method": rnd.choice([0, 1, 1, 2]),
                           "special_year_tajaka": rnd.random() < .7, "special_year_tp": rnd.random() < .7, "dasa_sesham_mundane": rnd.random() < .5})
                 if rnd.random() < .5:
                     s["per_dasa"] = {key: {"tajaka_seed": rnd.choice(["event", "natal", "default"])}}
@@ -824,7 +929,7 @@ class TestModeCharts(unittest.TestCase):
             return self.python("/api/modes/progression", {"birth": b, "settings": s, "kind": kind, "when": when, "division": rnd.choice([1, 9, 10])}).get("birth")
         if r < .5:
             body = {"birth": b, "settings": s, "year": b["year"] + rnd.randrange(1, 60), "month": rnd.choice([0, 0, 3])}
-            return self.python("/api/modes/tajaka", body).get("birth")    # Muntha method 2 with a month is the Python's crash
+            return self.python("/api/modes/tajaka", body).get("birth")
         if r < .7:
             body = {"birth": b, "kind": rnd.choice(["108", "249", "nadi"]), "n": rnd.randint(1, 108), "replace": rnd.random() < .4}
             return self.python("/api/modes/prasna", body).get("birth")
@@ -1079,8 +1184,8 @@ class TestSearches(unittest.TestCase):
             self.assertEqual((es, ps), (422, 422), bad)
 
     def test_the_tajaka_and_pravesha_charts(self):
-        # the Tajaka chart of a year narrowed to its finer periods (each Muntha method, Tajaka year and the sunrise chart;
-        # Muntha method 2 past whole years is the Python's crash, the same 500 from both), the Tithi Pravesha year, months
+        # the Tajaka chart of a year narrowed to its finer periods (each Muntha method, past whole years too, each Tajaka
+        # year and the sunrise chart), the Tithi Pravesha year, months
         # and days, and the Tithi, Nakshatra and Yoga Pravesha of each period, before or after a moment
         import random
         rnd = random.Random(13)
@@ -1536,6 +1641,41 @@ class TestChartViews(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/ini/parse", bad)
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_surya_siddhanta_pages(self):
+        # every kind of page in the Surya Siddhanta model (its own positions, lagna, houses and sunrise, found by the time
+        # search on its lagna and Sun) and with its ayanamsa under the modern model; a place past the polar circle, where the
+        # model has no sunrise (both refuse, with the same status); the Moon's rising with the tip of the disc, which needs
+        # a distance the model doesn't give (both crash)
+        import random
+        rnd = random.Random(37)
+        for i, b in enumerate(TestEngine.births()[:2] + [self.POLAR]):
+            for s in ({"siddhanta": 1}, {"siddhanta": 1, "ayanamsa": "SSS", "sunrise_definition": 2}, {"ayanamsa": "SSS", "house_type": 4}):
+                y = b["year"] + rnd.randrange(1, 40)
+                when = {"year": y, "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": 10.0, "tz_east_hours": b["tz_east_hours"]}
+                reqs = [("/api/chart", {"birth": b, "settings": s}),
+                        ("/api/panel", {"birth": b, "settings": s, "spec": {"kind": "varga", "d": rnd.choice([1, 9, 10])}}),
+                        ("/api/key_info", {"birth": b, "settings": s, "division": rnd.choice([1, 9, 60])}),
+                        ("/api/strengths", {"birth": b, "settings": s}),
+                        ("/api/dasa", {"birth": b, "settings": s, "key": rnd.choice(["vimsottari_dasa", "narayana_dasa_of_d_1_chart"]), "path": [1]}),
+                        ("/api/basics", {"birth": b, "settings": s}),
+                        ("/api/report", {"birth": b, "settings": s, "kind": "complete"}),
+                        ("/api/table", {"birth": b, "settings": s, "view": rnd.choice(["rasis", "sahams", "kakshyas"])}),
+                        ("/api/longevity", {"birth": b, "settings": s}),
+                        ("/api/panchanga", {"birth": b, "settings": s, "year": y, "month": rnd.randint(1, 12)}),
+                        ("/api/muhurta/day", {"birth": b, "settings": s, "date": {"year": y, "month": 3, "day": 5}}),
+                        ("/api/modes/tajaka", {"birth": b, "settings": s, "year": y, "month": rnd.choice([0, 4])}),
+                        ("/api/modes/tithi_pravesha", {"birth": b, "settings": s, "year": y}),
+                        ("/api/modes/progression", {"birth": b, "settings": s, "kind": rnd.choice(["solar", "nakshatra", "bhrigu"]), "when": when}),
+                        ("/api/traditions", {"birth": b, "settings": s, "part": "lalkitab"}),
+                        ("/api/graha_insights", {"birth": b, "settings": s})]
+                if i == 0:
+                    reqs.append(("/api/timeline", {"birth": b, "settings": s, "year": y}))
+                for route, body in reqs:
+                    (es, eb), (ps, pb) = both("POST", route, body, crash_ok=True)
+                    self.assertEqual(es, ps, (route, s, b.get("place")))
+                    if ps == 200:
+                        self.assertEqual(eb, pb, (route, s, b.get("place")))
+
     def test_mundane_databases(self):
         # each set as the Research tab is sent it (the Python's gzipped), one that isn't there, the Overview's cards
         from server import mundane_data
@@ -1712,6 +1852,16 @@ class TestPlaces(unittest.TestCase):
                 self.same("POST", "/api/step", body, whole=False)
         self.same("POST", "/api/step", {"birth": {**TestEngine.births()[0], "year": 9999, "month": 12, "day": 31}, "months": 1}, whole=False)
         self.same("POST", "/api/step", {"birth": TestEngine.births()[0], "settings": {"ayanamsa": "NOPE"}}, whole=False)
+        # a mode's moved chart (its adjust validated, then left behind), and the transit mode, which keeps it as pydantic
+        # dumps it; adjusts pydantic refuses
+        b0 = TestEngine.births()[1]
+        when = {"year": 2010, "month": 4, "day": 9, "hour_local": 7.5, "tz_east_hours": 5.5}
+        for a in ({"arc": 12.5}, {"lons": {"Sun": 10, "Moon": "45.5"}, "lagna": 3}, {"base": dict(b0, year=1900), "arc": -3.25}, {},
+                  {"muntha": 100.0, "muntha_signs": [1, 2, "3"]}, {"arc": "x"}, {"lons": [1]}, {"base": 5}, {"muntha_signs": "abc"}):
+            b = dict(b0, adjust=a)
+            for path, body in (("/api/step", {"birth": b, "seconds": 3600}), ("/api/step", {"birth": b, "months": 13}),
+                               ("/api/timezone", {"birth": b, "zone": -4}), ("/api/modes/transit", {"birth": b, "when": when})):
+                self.same("POST", path, body, whole=False)
 
 
 if __name__ == "__main__":

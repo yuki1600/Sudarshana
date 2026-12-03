@@ -74,7 +74,8 @@ Python's datetime arithmetic where an answer carries a date (`pydt.rs`), the tim
 longitude, difference, sum or midpoint reaching a value, sign and nakshatra entries, stations, the event spans, rising by the
 ecliptic, houses from a graha's moment, the user's special lagna and point, the calendar charts), the eclipses, a civil day's
 panchanga (`panchanga.rs`, core_logic/daily_panchanga), the 36 sahamas (`sahams.rs`) and horoscope matching's tables, kutas and Kuja
-dosha (`compat.rs`, core_logic/compatibility).
+dosha (`compat.rs`, core_logic/compatibility), and the Sri Surya Siddhanta model (`surya_siddhanta.rs`: its planets, lagna, houses and
+sunrise, and the SSS ayanamsa, its apsides in exact arithmetic as the Python's Fraction keeps them).
 
 A search reads many moments, so the positions are split (`ephemeris::Frame`): a moment's ayanamsa once for every body read then,
 and its rate a day only when a speed is wanted. A star's ayanamsa (True Lahiri, Pushya Paksha) costs a star's position each
@@ -87,9 +88,10 @@ desktop app) and the zones from `webos/data/zoneinfo` (the IANA files, which the
 A mode's chart that is not a moment (a birth's `adjust`: a progression's arc or moved grahas, a Prasna lagna, a Tajaka
 chart's Muntha) goes through every route the engine serves, as `server/basics.py` `adjusted` moves it (`api/ctx.rs`).
 
-Every other route is still the web server's Python (`webos/server/app`). A request the engine can't answer yet (a
-setting whose calculation isn't ported, such as the Surya Siddhanta model) comes back `None` from `handle`, and the
-Python answers it.
+The web server's Python (`webos/server/app`) still answers Finance's prices and symbol search (`/api/finance/ohlc`,
+`/api/finance/search`: they need the network, so they stay online-only) and the sign-in. A request the engine can't
+answer yet (one of the inputs no form sends: digits of other scripts, numbers past 64 bits) comes back `None` from
+`handle`, and the Python answers it.
 
 ## Porting a part of webos/core_logic
 

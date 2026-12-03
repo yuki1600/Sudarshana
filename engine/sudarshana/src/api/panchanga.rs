@@ -300,7 +300,7 @@ pub fn panchanga(req: &Request) -> Result<Value> {
     let b = body(req)?;
     let offset = int_field(&b, "offset", Some(0), -36500, 36500)?;
     let days = int_field(&b, "days", Some(7), 1, 31)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found(panchanga_days(&c.birth, &c.cfg, offset, days))
 }
 
@@ -316,6 +316,6 @@ pub fn panchanga_text(req: &Request) -> Result<Value> {
     let month = int_field(&b, "month", None, 1, 12)?;
     let day = int_field(&b, "day", Some(1), 1, 31)?;
     let days = int_field(&b, "days", Some(31), 1, 366)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     Ok(json!({"text": found(monthly_text(&c.birth, &c.cfg, &kind, year as i32, month as i32, day as i32, days))?}))
 }

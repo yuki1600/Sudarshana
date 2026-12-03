@@ -6,7 +6,7 @@ use swisseph::Swe;
 
 use super::{ayanamsa_value, day_night_span, house_cusps, julian_day_ut, planet_positions_with, sunrise_sunset, Birth, Config, Houses,
             Nodes, Positions, Engine};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::lagnas as L;
 use crate::py;
 
@@ -120,15 +120,16 @@ fn special_points(s: &mut Swe, birth: &Birth, c: &Chart, cfg: &Config) -> Result
 
 /// Everything the engines need from a birth (build.py `build_chart`).
 pub fn build_chart(s: &mut Swe, birth: &Birth, cfg: &Config, house_system: &str, with_special_points: bool) -> Result<Chart> {
-    if cfg.siddhanta == 1 {
-        return Err(Error::NotPorted("the Sri Surya Siddhanta model"));
-    }
     let jd = birth.jd_ut();
     let positions = planet_positions_with(s, jd, cfg, Some(birth), false)?;
     let houses = house_cusps(s, jd, birth.latitude, birth.longitude_east, house_system, cfg)?;
     let sun = sunrise_sunset(s, birth, cfg)?;
-    let ayanamsa = ayanamsa_value(s, jd, cfg, Some(birth.longitude_east))?;
-    let lst = py::rem(s.sidtime(jd) + birth.longitude_east / 15.0, 24.0);
+    let (ayanamsa, lst) = if cfg.siddhanta == 1 {
+        // the model's own ayanamsa and the sidereal time it shows
+        (super::sss_chart(s, jd, cfg, Some(birth.longitude_east), Some(birth.latitude))?.ayanamsa, houses.armc / 15.0)
+    } else {
+        (ayanamsa_value(s, jd, cfg, Some(birth.longitude_east))?, py::rem(s.sidtime(jd) + birth.longitude_east / 15.0, 24.0))
+    };
     let mut c = Chart {
         jd_ut: jd, ayanamsa, positions, lagna_lon: houses.ascendant, houses, sunrise_hours: sun.sunrise_hours,
         sunset_hours: sun.sunset_hours, birth_time_hours: birth.hour_local, local_sidereal_time_hours: lst, config: cfg.clone(),

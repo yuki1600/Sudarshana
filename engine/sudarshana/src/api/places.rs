@@ -45,11 +45,12 @@ pub fn zone(req: &Request) -> Result<Value> {
     }
 }
 
-/// The birth of a request that moves a chart's clock; a mode's moved bodies (adjust) aren't validated here yet.
+/// The birth of a request that moves a chart's clock: a mode's moved bodies (adjust) are validated, then left behind
+/// (service.step and timezone read `birth.data()`).
 fn birth_of(b: &Value) -> Result<Birth> {
     let bi = birth::parse(b.get("birth").ok_or_else(|| Error::Invalid("birth: required".into()))?)?;
     if !bi.adjust.is_null() {
-        return Err(Error::NotPorted("a mode's moved bodies (adjust)"));
+        super::ctx::adjust_in(&bi.adjust)?;
     }
     Ok(bi.birth)
 }

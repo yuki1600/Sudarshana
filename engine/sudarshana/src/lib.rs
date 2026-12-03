@@ -32,6 +32,7 @@ pub mod py;
 pub mod pydt;
 pub mod pyrandom;
 pub mod sahams;
+pub mod surya_siddhanta;
 pub mod search;
 pub mod settings;
 pub mod shadbala;

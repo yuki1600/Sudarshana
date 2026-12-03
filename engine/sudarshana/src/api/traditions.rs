@@ -330,7 +330,7 @@ pub fn traditions(req: &Request) -> Result<Value> {
     let male = flag(&b, "male", true)?;
     let person = field(&b, "person", "", 120)?;
     let chaldean = flag(&b, "chaldean", false)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found(match part {
         "western" if !traditions::house_systems().contains(&system) => Err(Error::Value(format!("unknown house system {}", py::repr_str(system)))),
         "western" => western(&c, system).map(Value::Object),

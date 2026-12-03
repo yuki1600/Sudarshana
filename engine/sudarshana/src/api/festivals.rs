@@ -946,7 +946,7 @@ pub fn festivals(req: &Request) -> Result<Value> {
     if !calendars_of()?.iter().any(|c| s(c, "id") == cal) {
         return Err(Error::Http(422, format!("No such calendar: {cal}")));
     }
-    let c = ctx::raw(&birth, b.get("settings"))?;
+    let c = super::found(ctx::raw(&birth, b.get("settings")))?;
     let year = i64::from(c.birth.year);
     // the year at a place, kept for the next calendar asked of it (service._festivals' lru_cache of 16)
     type Year = (Vec<(String, Vec<Map<String, Value>>)>, Vec<(String, Map<String, Value>)>);

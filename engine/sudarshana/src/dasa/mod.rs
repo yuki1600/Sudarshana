@@ -293,8 +293,9 @@ fn by_lord(lords: &[i64], years: &[f64]) -> (Vec<f64>, f64) {
 /// "Nakshatra Dasa Progression" (dasa_systems.nakshatra_progression_arc): every body and lagna of the natal chart moves
 /// by this arc. The longitude the running period stands for: from the start of the seed's nakshatra, each level's
 /// period index in equal parts (a nakshatra for each mahadasa, a ninth of that for each antardasa ..), plus the elapsed
-/// fraction of the deepest period; the arc is that less the seed's longitude. A moment no period holds, a period with
-/// no length or no table is the Python's crash (a 500).
+/// fraction of the deepest period; the arc is that less the seed's longitude. A moment outside the dasa (before its first
+/// period or past its last: the Python's StopIteration, a 500) is the form's to correct; inside it, a moment a level's
+/// periods miss by a rounding is the last period begun by then. A period with no length or no table is a 500.
 pub fn nakshatra_progression_arc(mds: &[Period], clock: &Clock, when: DateTime, seed_lon: f64) -> Result<f64> {
     const LEVELS: usize = 6;
     let crash = |m: &str| crate::Error::Internal(m.to_string());
@@ -302,7 +303,18 @@ pub fn nakshatra_progression_arc(mds: &[Period], clock: &Clock, when: DateTime, 
     let mut level: Vec<Period> = mds.to_vec();
     let mut path: Vec<i64> = Vec::new();
     for depth in 0..LEVELS {
-        let i = level.iter().position(|p| p.start <= when && when <= p.end).ok_or_else(|| crash("StopIteration"))?;
+        let i = match level.iter().position(|p| p.start <= when && when <= p.end) {
+            Some(i) => i,
+            None if depth == 0 => {
+                let day = |d: &crate::pydt::DateTime| format!("{:04}-{:02}-{:02}", d.year, d.month, d.day);
+                let (first, last) = (level.first(), level.last());
+                return Err(crate::Error::Value(match (first, last) {
+                    (Some(f), Some(l)) => format!("the progression's moment is outside the dasa, which runs from {} to {}", day(&f.start), day(&l.end)),
+                    _ => "the dasa has no periods".into(),
+                }));
+            }
+            None => level.iter().rposition(|p| p.start <= when).unwrap_or(0),
+        };
         lon += i as f64 * step;
         path.push(i as i64);
         let p = level[i].clone();

@@ -10,6 +10,7 @@ use crate::ephemeris::{Birth, Config};
 use crate::error::{Error, Result};
 use crate::py;
 use crate::settings::Settings;
+use crate::tajika::{muntha_position, tajaka_start};
 
 /// modes.TAJAKA, PRAVESHA, OTHER: the chart kinds of `event_year_definition`
 pub const TAJAKA: i64 = 1;
@@ -136,25 +137,6 @@ fn event_dasa(key: &str, jc: &DasaChart, clock: &Clock, natal: Option<&DasaChart
     build_with(key, jc, clock, kw, &x)
 }
 
-/// tajika.muntha_position's signs, as fit_dasa asks for them (no start years, no lords' signs): the Muntha's sign in
-/// each varga table.
-fn muntha_signs(ref_lon: f64, ref_signs: &[i64], counts: &[i64], method: i64) -> Result<Vec<i64>> {
-    match method {
-        0 => Ok(vec![((ref_lon * 0.03333333333333333) as i64).rem_euclid(12); ref_signs.len()]),
-        1 => {
-            let total: i64 = counts.iter().sum();
-            Ok(ref_signs.iter().map(|s| (s + total).rem_euclid(12)).collect())
-        }
-        _ => {
-            let Some(first) = counts.first() else { return Err(Error::Value("list index out of range".into())) };
-            if counts.len() > 1 {
-                return Err(Error::Internal("TypeError: 'NoneType' object is not callable".into()));
-            }
-            Ok(ref_signs.iter().map(|s| (s + first).rem_euclid(12)).collect())
-        }
-    }
-}
-
 /// modes.EVENT_VIEW: the periods an event chart's view shows of these dasas (all of the others).
 fn event_view(key: &str) -> Option<usize> {
     match key {
@@ -196,8 +178,8 @@ pub fn fit_dasa(key: &str, event: &DasaChart, natal: &DasaChart, birth: &Birth, 
     let tajaka = ev.kind == TAJAKA;
     let own_seed = tajaka && (seed == Some("event") || (seed == Some("natal") && TAJAKA_NATAL.contains(&k)));
     let muntha = if tajaka && !own_seed {
-        let ref_signs: Vec<i64> = natal.jc.signs.iter().map(|v| v[0]).collect();
-        muntha_signs(natal.jc.lons[0], &ref_signs, &ev.counts, s.int("muntha_method"))?
+        // the Muntha's signs, as the Tajaka chart has them (its start from the counts)
+        muntha_position(natal.jc.lons[0], &natal.jc.signs, &ev.counts, tajaka_start(&ev.counts), s.int("muntha_method"))?.1
     } else {
         Vec::new()
     };

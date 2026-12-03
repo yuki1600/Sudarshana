@@ -939,6 +939,6 @@ fn sections(c: &Ctx, dasa: &dyn Fn(&str) -> Result<(DasaChart, Vec<Period>)>) ->
 /// POST /api/longevity
 pub fn longevity(req: &Request) -> Result<Value> {
     let b = body(req)?;
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     super::modes::found_or_overflow(sections(&c, &|key| super::dasa::natal_dasa(&c, key)).map(Value::Array))
 }

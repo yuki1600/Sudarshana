@@ -84,7 +84,7 @@ pub fn laghu_parasari(req: &Request) -> Result<Value> {
         }
     };
     let (count_signs, one_cycle) = (flag("count_signs", true)?, flag("one_cycle", false)?);
-    let c = ctx::from_body(&b)?;
+    let c = super::found(ctx::from_body(&b))?;
     found_or_overflow((|| {
         let mut lons = [0.0f64; 33];
         for (name, lon) in c.points() {
