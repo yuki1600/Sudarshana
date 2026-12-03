@@ -49,7 +49,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/panchanga`, `POST /api/panchanga/text` (the Panchanga tab and its Copy menu: the monthly panchanga, the DP format, the ephemeris at 5:30 am, the movements) | 2026-12-03 |
 | `GET /api/festivals/calendars`, `POST /api/festivals` (every regional calendar's observances of a year at a place; the year kept for the next calendar, as the Python keeps it) | 2026-12-03 |
 | `POST /api/modes/mundane`, `/angular_return`, `/special_search`, `/transit`, `/prasna`, `/nisheka`, `/lifecycle`, `/tajaka`, `/tithi_pravesha` (and `/months`), `/pravesha`, `GET /api/sahams` (every mode that finds or marks a chart) | 2026-12-03 |
-| `POST /api/transit`, `/api/transit/calendar`, `/api/transit/correlation` (the Transits tab's views, the Transit Calendar, Longitude Correlation) | 2026-12-03 |
+| `POST /api/transit`, `/api/transit/calendar`, `/api/transit/correlation`, `/api/transit/domains`, `/api/transit/domain`, `/api/transit/ahead` (the Transits tab's views, the Transit Calendar, Longitude Correlation, Starlight's transits by domain of life with the lore's texts) | 2026-12-03 |
 | `POST /api/laghu_parasari`, `POST /api/pinda-transits` (longitude sums and their ages; Jupiter's and Saturn's visits with the Vimsottari periods then) | 2026-12-03 |
 | `POST /api/finance/events` (the Finance tab's overlays, found a 60-day block at a time and kept as the Python keeps them; 0.35 s for a cold year, the Python's 2 s) | 2026-12-03 |
 

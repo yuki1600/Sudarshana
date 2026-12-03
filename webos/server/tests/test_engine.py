@@ -1155,6 +1155,25 @@ class TestSearches(unittest.TestCase):
         (es, _), (ps, _) = both("POST", "/api/finance/events", {"birth": TestEngine.births()[0], "start_ms": 0, "end_ms": day, "tithis": [15]})
         self.assertEqual((es, ps), (422, 422))
 
+    def test_transits_by_domain(self):
+        # Starlight's Transits by domain of life: the domain buttons, a domain's table (D-1's bhavas in other house systems,
+        # the vargas' signs; each graha's stay and exact contacts, the gochara verdict, the lore pop-up) and "Coming up"
+        import random
+        rnd = random.Random(18)
+        births = TestEngine.births()[:3] + random_births(1, 81)
+        domains = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 81, 108, 144]
+        for i, nb in enumerate(births):
+            tb = dict(births[(i + 2) % len(births)], year=rnd.choice([2025, 2026, 2000]))
+            s = rnd.choice([{}, {"house_type": 4}, {"house_type_graha": 3, "house_cusp_in_middle": False}, {"d9": 1}, {"nodes": "true"}])
+            self.assertEqual(*both("POST", "/api/transit/domains", {"birth": tb, "natal": nb, "settings": s}))
+            for d in rnd.sample(domains, 2) + [1]:
+                body = {"birth": tb, "natal": nb, "settings": s, "division": d}
+                self.assertEqual(*both("POST", "/api/transit/domain", body), body)
+                self.assertEqual(*both("POST", "/api/transit/ahead", dict(body, years=rnd.choice([1, 2, 5]))), body)
+        for bad in ({"division": 13}, {"division": 1, "years": 3}):
+            (es, _), (ps, _) = both("POST", "/api/transit/ahead", {"birth": births[0], "natal": births[1], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system

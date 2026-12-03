@@ -32,7 +32,7 @@ const KALI: f64 = 588465.5 - 75.77 / 360.0;
 const JOVIAN_YEAR: f64 = 1577917828.0 / (364220.0 * 12.0);
 const OFFSET: i64 = 25;
 
-fn iso(jd: f64, tz: f64) -> String {
+pub(crate) fn iso(jd: f64, tz: f64) -> String {
     let (y, m, d, h) = jd_to_calendar(jd + tz / 24.0, true);
     let mi = (h * 60.0).round_ties_even() as i64;
     if mi < 1440 {
@@ -55,7 +55,7 @@ fn samvatsaras(jd0: f64, jd1: f64, tz: f64) -> Vec<Value> {
     out
 }
 
-fn in_gandanta(lon: f64) -> bool {
+pub(crate) fn in_gandanta(lon: f64) -> bool {
     let x = py::rem(lon, 120.0);
     x >= 120.0 - GANDANTA || x < GANDANTA
 }

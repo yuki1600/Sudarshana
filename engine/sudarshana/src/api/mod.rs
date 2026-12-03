@@ -15,6 +15,7 @@ mod aspect_table;
 pub mod av;
 mod chart;
 mod dasa;
+mod domains;
 pub mod ctx;
 mod festivals;
 mod finance;
@@ -109,6 +110,9 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/transit", handler: transit::transit },
     Route { method: "POST", path: "/api/transit/calendar", handler: transit::transit_calendar },
     Route { method: "POST", path: "/api/transit/correlation", handler: transit::correlation },
+    Route { method: "POST", path: "/api/transit/domains", handler: domains::domains },
+    Route { method: "POST", path: "/api/transit/domain", handler: domains::domain_table },
+    Route { method: "POST", path: "/api/transit/ahead", handler: domains::domain_ahead },
     Route { method: "POST", path: "/api/laghu_parasari", handler: laghu::laghu_parasari },
     Route { method: "POST", path: "/api/pinda-transits", handler: pinda::pinda_transits },
     Route { method: "POST", path: "/api/finance/events", handler: finance::finance_events },
