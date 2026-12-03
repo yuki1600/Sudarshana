@@ -17,6 +17,7 @@ mod astrocarto;
 pub mod av;
 mod basics;
 mod chakras;
+mod compare;
 mod chart;
 mod dasa;
 mod domains;
@@ -102,6 +103,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/matching", handler: windows::matching },
     Route { method: "GET", path: "/api/matching/matrix", handler: windows::matching_matrix },
     Route { method: "POST", path: "/api/matching/detail", handler: windows::matching_detail },
+    Route { method: "POST", path: "/api/matching/compare", handler: compare::matching_compare },
     Route { method: "POST", path: "/api/graha_insights", handler: insights::graha_insights },
     Route { method: "GET", path: "/api/lore/nakshatra/{}", handler: lore::nakshatra },
     Route { method: "GET", path: "/api/lore/graha/{}", handler: lore::graha },

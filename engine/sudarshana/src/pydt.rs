@@ -261,3 +261,82 @@ mod tests {
         assert_eq!(ordinal(9999, 12, 31), MAX_ORDINAL);
     }
 }
+
+#[cfg(unix)]
+mod local {
+    use std::os::raw::{c_char, c_int, c_long};
+
+    /// struct tm as macOS's and glibc's localtime_r fill it.
+    #[repr(C)]
+    pub struct Tm {
+        pub tm_sec: c_int,
+        pub tm_min: c_int,
+        pub tm_hour: c_int,
+        pub tm_mday: c_int,
+        pub tm_mon: c_int,
+        pub tm_year: c_int,
+        pub tm_wday: c_int,
+        pub tm_yday: c_int,
+        pub tm_isdst: c_int,
+        pub tm_gmtoff: c_long,
+        pub tm_zone: *const c_char,
+    }
+
+    extern "C" {
+        fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
+    }
+
+    /// (year, month, day, hour, minute, second) of the Unix time `secs` on this computer's clock.
+    pub fn fields(secs: i64) -> Option<[i64; 6]> {
+        let mut tm = std::mem::MaybeUninit::<Tm>::zeroed();
+        let p = unsafe { localtime_r(&secs, tm.as_mut_ptr()) };
+        if p.is_null() {
+            return None;
+        }
+        let tm = unsafe { tm.assume_init() };
+        Some([i64::from(tm.tm_year) + 1900, i64::from(tm.tm_mon) + 1, i64::from(tm.tm_mday), i64::from(tm.tm_hour), i64::from(tm.tm_min),
+              i64::from(tm.tm_sec)])
+    }
+}
+
+#[cfg(windows)]
+mod local {
+    use std::os::raw::c_int;
+
+    /// struct tm as the C runtime's _localtime64_s fills it.
+    #[repr(C)]
+    pub struct Tm {
+        pub tm_sec: c_int,
+        pub tm_min: c_int,
+        pub tm_hour: c_int,
+        pub tm_mday: c_int,
+        pub tm_mon: c_int,
+        pub tm_year: c_int,
+        pub tm_wday: c_int,
+        pub tm_yday: c_int,
+        pub tm_isdst: c_int,
+    }
+
+    extern "C" {
+        fn _localtime64_s(out: *mut Tm, t: *const i64) -> c_int;
+    }
+
+    pub fn fields(secs: i64) -> Option<[i64; 6]> {
+        let mut tm = std::mem::MaybeUninit::<Tm>::zeroed();
+        if unsafe { _localtime64_s(tm.as_mut_ptr(), &secs) } != 0 {
+            return None;
+        }
+        let tm = unsafe { tm.assume_init() };
+        Some([i64::from(tm.tm_year) + 1900, i64::from(tm.tm_mon) + 1, i64::from(tm.tm_mday), i64::from(tm.tm_hour), i64::from(tm.tm_min),
+              i64::from(tm.tm_sec)])
+    }
+}
+
+/// datetime.now(): this computer's wall clock, naive, to the microsecond (floored, as CPython takes it).
+pub fn now_local() -> Result<DateTime> {
+    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| Error::Internal(e.to_string()))?;
+    let secs = d.as_secs() as i64;
+    let [y, m, day, h, mi, s] = local::fields(secs).ok_or_else(|| Error::Internal("localtime failed".into()))?;
+    // a leap second (60) is clamped as CPython clamps it
+    DateTime::new(y, m, day, h, mi, s.min(59), i64::from(d.subsec_micros()))
+}

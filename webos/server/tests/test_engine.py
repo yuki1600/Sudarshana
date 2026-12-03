@@ -1357,6 +1357,24 @@ class TestChartViews(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/matching/detail", bad)
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_matching_compare(self):
+        # two charts compared: the Ashta Kuta with Kuja dosha by the bhavas, the areas, the grid, the cross aspects, the
+        # factors and the marriage dasas (the running periods by this computer's clock, as datetime.now() reads it)
+        import random
+        rnd = random.Random(23)
+        births = self.births(10, 191)
+        extra = [{"aspect_parasara": False, "aspect_full": 60, "chara_karakas": 1, "house_type": 4, "arudha_nodes": False, "d9": 1}]
+        for i in range(14):
+            body = {"bride": rnd.choice(births), "groom": rnd.choice(births), "settings": (self.VARIANTS + extra)[i % (len(self.VARIANTS) + 1)],
+                    "bride_name": rnd.choice(["Bride", "Sita"]), "groom_name": rnd.choice(["Groom", "Rama"])}
+            (es, eb), (ps, pb) = both("POST", "/api/matching/compare", body, crash_ok=True)
+            self.assertEqual(es, ps, body)
+            if ps != 500:
+                self.assertEqual(eb, pb, body)
+        for bad in ({}, {"bride": self.POLAR}, {"bride": self.POLAR, "groom": {"year": 1}}):
+            (es, _), (ps, _) = both("POST", "/api/matching/compare", bad)
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_graha_insights(self):
         # Starlight's Planets tab in any varga (a division outside the list is the Python's 500 too)
         import random
