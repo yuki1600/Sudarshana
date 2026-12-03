@@ -576,7 +576,7 @@ fn hits_of(hits: &[(f64, Vec<f64>)], x: f64) -> &[f64] {
 }
 
 /// data/lore's JSON files, read once a process as lore._load does.
-fn lore(name: &str) -> Result<&'static Value> {
+pub(super) fn lore(name: &str) -> Result<&'static Value> {
     static CACHE: OnceLock<std::sync::Mutex<HashMap<String, &'static Value>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
     if let Some(v) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(name) {

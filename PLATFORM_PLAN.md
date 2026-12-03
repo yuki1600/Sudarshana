@@ -200,6 +200,11 @@ that finds a chart (`/api/modes/*`: the Mundane form, returns, the Special Searc
 Lifecycle), the Transits tab (its views, calendar, correlation and the domains of life), Finance's events, Laghu Parasari, the
 pinda transits, the user's special lagna and point in Key Info and the chart panes, and a bhava chart's houses from a graha's
 moment. The searches run 4 to 6 times faster than the Python's.
+Then (step 8, 2026-12-03) the chart's own pages: the Report (`/api/report`, the slowest page), the Basics page (`/api/basics`,
+`/api/amsa`, `/api/houses`, `/api/kp`), every
+Key Info mode and Strengths list (`/api/table`), a chart pane's menu (`/api/chart/ask`), Jamakkol, the Chakras wheels, the
+Vimsottari seeds, Starlight's Planets tab (`/api/graha_insights`) and its bhava readings, the matching score and Ashta Kuta
+(`compat.rs`), and the files the desktop app needs offline: the lore pop-ups, the remedies, the Calculations tab, the colours.
 Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 
 The zones: the server's zoneinfo and the engine both read one copy of the IANA files, `webos/data/zoneinfo` (refreshed
@@ -214,7 +219,7 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. The progressions and the Longevity tab done too (`/api/modes/progression`, `/api/longevity`) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
 | 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Done** (2026-12-03): time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals, the modes, the Transits tab with its domains, Finance's events, Laghu Parasari, the pinda transits |
-| 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya |
+| 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya, KP, the matching score and Ashta Kuta (the full comparison of two charts still the Python's) |
 | 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only |
 
 The routes that only read files (chart files, samples, places, lore, remedies, festivals, the lists) are ported as

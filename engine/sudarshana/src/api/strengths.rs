@@ -31,7 +31,7 @@ fn with_note(mut v: Value, note: String) -> Value {
 }
 
 /// The lagna and Sun .. Saturn's rasi signs and their ashtakavarga (ashtakavarga_of).
-fn ashtakavarga_of(c: &Ctx) -> Value {
+pub(super) fn ashtakavarga_of(c: &Ctx) -> Value {
     let mut signs = vec![sign_of(c.ch.lagna_lon)];
     signs.extend(PLANETS[..7].iter().map(|p| sign_of(c.lon(p))));
     let (parasara, definition, bhava_driven) = av::options(&c.s);
@@ -39,12 +39,12 @@ fn ashtakavarga_of(c: &Ctx) -> Value {
     json!({"signs": signs, "bav": r.bav, "reduced": r.reduced, "pindas": r.pindas, "sav": r.sav})
 }
 
-fn shadbala(c: &Ctx) -> Result<Shadbala> {
+pub(super) fn shadbala(c: &Ctx) -> Result<Shadbala> {
     let mut sw = swisseph::lock();
     SB::chart_shadbala(&mut sw, &c.birth, &c.ch, &c.cfg)
 }
 
-fn shadbala_of(sb: &Shadbala) -> Value {
+pub(super) fn shadbala_of(sb: &Shadbala) -> Value {
     const KEYS: [&str; 11] = ["sthana", "kala", "dig", "cheshta", "naisargika", "drig", "total", "rupas", "percent", "ishta", "kashta"];
     let planets: Vec<Value> = sb.planets[..7]
         .iter()
@@ -106,7 +106,7 @@ fn varga_signs(c: &Ctx) -> Result<[[i64; 9]; 20]> {
     Ok(out)
 }
 
-fn vimsopaka_of(c: &Ctx) -> Result<Vec<Value>> {
+pub(super) fn vimsopaka_of(c: &Ctx) -> Result<Vec<Value>> {
     let vim = SB::vimsopaka_balas(&varga_signs(c)?, c.s.bool("vimsopaka_from_rasi"));
     Ok(PLANETS
         .iter()

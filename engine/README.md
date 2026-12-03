@@ -52,6 +52,12 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/transit`, `/api/transit/calendar`, `/api/transit/correlation`, `/api/transit/domains`, `/api/transit/domain`, `/api/transit/ahead` (the Transits tab's views, the Transit Calendar, Longitude Correlation, Starlight's transits by domain of life with the lore's texts) | 2026-12-03 |
 | `POST /api/laghu_parasari`, `POST /api/pinda-transits` (longitude sums and their ages; Jupiter's and Saturn's visits with the Vimsottari periods then) | 2026-12-03 |
 | `POST /api/finance/events` (the Finance tab's overlays, found a 60-day block at a time and kept as the Python keeps them; 0.35 s for a cold year, the Python's 2 s) | 2026-12-03 |
+| `POST /api/basics`, `POST /api/amsa`, `POST /api/houses`, `POST /api/kp`, `POST /api/vargas` (the Basics page: Key Info, Core Info, the small ashtakavarga, the rasi and navamsa; the amsa rulers; the bhavas and their occupants; KP's star and sub lords; Chakras > Many Vargas) | 2026-12-03 |
+| `POST /api/table`, `GET /api/tables` (every Key Info mode and Strengths list: latitudes, the aspect evaluation, the divisional longitudes and rasis, taras, latta, yogi, pushkaras, special tithis, karakas, combustion, war, Brahma-Rudra-Maheswara, mrityu bhaga, drekkanas, the malicious divisions, sahamas, friendships, Shadbala's parts, rashmis, vaiseshikamsas, the avasthas, Tajaka's balas, murthis, anga grahas, kakshyas) | 2026-12-03 |
+| `POST /api/jamakkol`, `POST /api/chakras`, `POST /api/chakras/special_point`, `POST /api/seeds`, `POST /api/graha_insights`, `POST /api/chart/ask` (Jamakkol Prasanam; every Chakras wheel and the Sarvatobhadra's special points; the Vimsottari seed comparison; Starlight's Planets tab; a chart pane's menu: highlights, relationships, when a body changes sign, marana karaka sthana, Pachakadi, the chart as text) | 2026-12-03 |
+| `POST /api/report` (Copy basic and complete calculations: Core Info, the Key Info list, the charts as text, the karakas, the ashtakavarga, the strengths, the avasthas, six dasas with their antardasas) | 2026-12-03 |
+| `POST /api/matching`, `GET /api/matching/matrix`, `POST /api/matching/detail` (the Horoscope Matching Score, the pada table, the Ashta Kuta with the ancillary kutas, Dasa Kuta and Kuja dosha: `compat.rs`) | 2026-12-03 |
+| `GET /api/lore/nakshatra/{n}`, `/graha/{ab}`, `/rashi/{n}`, `/bhava/{n}`, `POST /api/lore/bhava_reading`, `GET /api/remedies/topics`, `POST /api/remedies/chart`, `GET /api/calculations/topics`, `GET /api/colors` (the lore pop-ups from data/lore and a bhava read for the chart with BPHS 11's tests; the remedies, BPHS 85-96's birth conditions; the reference pages) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
@@ -62,7 +68,8 @@ engine, Tajaka's balas, the dasas and their year clocks, longevity (`ayurdaya.rs
 Python's datetime arithmetic where an answer carries a date (`pydt.rs`), the time searches (`search.rs`, core_logic/time_search: a
 longitude, difference, sum or midpoint reaching a value, sign and nakshatra entries, stations, the event spans, rising by the
 ecliptic, houses from a graha's moment, the user's special lagna and point, the calendar charts), the eclipses, a civil day's
-panchanga (`panchanga.rs`, core_logic/daily_panchanga) and the 36 sahamas (`sahams.rs`).
+panchanga (`panchanga.rs`, core_logic/daily_panchanga), the 36 sahamas (`sahams.rs`) and horoscope matching's tables, kutas and Kuja
+dosha (`compat.rs`, core_logic/compatibility).
 
 A search reads many moments, so the positions are split (`ephemeris::Frame`): a moment's ayanamsa once for every body read then,
 and its rate a day only when a speed is wanted. A star's ayanamsa (True Lahiri, Pushya Paksha) costs a star's position each

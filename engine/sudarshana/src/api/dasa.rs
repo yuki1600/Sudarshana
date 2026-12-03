@@ -28,7 +28,7 @@ fn year_name(definition: i64) -> &'static str {
 }
 
 /// The chart the dasas read (service._dasa: settings.jchart with the day's lords by the settings' day definitions).
-fn dasa_chart(c: &ctx::Ctx) -> Result<DasaChart> {
+pub(super) fn dasa_chart(c: &ctx::Ctx) -> Result<DasaChart> {
     let jc = JChart::with_options(&c.ch, &c.varga_options())?;
     let day = {
         let mut sw = swisseph::lock();

@@ -123,7 +123,7 @@ fn body_text(label: &str, p: Option<usize>, sign: i64) -> String {
     format!("{name} in {} ({})", SIGNS[sign as usize], MODES[sign.rem_euclid(3) as usize])
 }
 
-fn natal_of(c: &Ctx) -> Result<(Natal, crate::shadbala::Shadbala)> {
+pub(super) fn natal_of(c: &Ctx) -> Result<(Natal, crate::shadbala::Shadbala)> {
     let mut sw = swisseph::lock();
     let sb = crate::shadbala::chart_shadbala(&mut sw, &c.birth, &c.ch, &c.cfg)?;
     let day = crate::ephemeris::day_lords(&mut sw, &c.birth, &c.cfg, c.s.bool("kaala_day_night_separate"), c.s.int("weekday_definition"),
@@ -497,7 +497,7 @@ fn niryana_antardasas(n: &Natal, md: &Period, opt: &V::VargaOptions) -> Result<(
 
 /// key_info.brahma_rudra_maheswara (JUS 2.1): Brahma; Rudra, the stronger of the lords of the 8th from the lagna and
 /// from the 7th; Maheswara from the lord of the 8th from the atmakaraka (the 6th if a node is in either).
-fn brahma_rudra_maheswara(dc: &DasaChart) -> (usize, usize, usize) {
+pub(super) fn brahma_rudra_maheswara(dc: &DasaChart) -> (usize, usize, usize) {
     let (sg, lons) = (&dc.jc.signs[0], &dc.jc.lons);
     let rudra = SS::stronger_by_dignity(SS::sign_lord((sg[0] + 7).rem_euclid(12), sg, lons), SS::sign_lord((sg[0] + 1).rem_euclid(12), sg, lons), sg, lons);
     let ak = sg[dc.jc.atmakaraka()];
@@ -671,7 +671,7 @@ fn chip(reason: &str) -> Value {
 }
 
 /// key_info.lords_of_sign: the lord's name as the view prints it; both lords for Aquarius only.
-fn lords_of_sign(sign: i64) -> &'static str {
+pub(super) fn lords_of_sign(sign: i64) -> &'static str {
     if sign == 10 {
         return "Saturn and Rahu";
     }
@@ -680,7 +680,7 @@ fn lords_of_sign(sign: i64) -> &'static str {
 
 /// key_info.malicious_divisions: the lords of the 64th navamsa (PM 8.61) and the 22nd drekkana (PM 9.4) from the lagna
 /// and from the Moon; both are the point + 210 degrees.
-fn malicious_divisions(lagna: f64, moon: f64) -> Result<Vec<(String, &'static str)>> {
+pub(super) fn malicious_divisions(lagna: f64, moon: f64) -> Result<Vec<(String, &'static str)>> {
     let (x, yy) = (py::rem(lagna + 210.0, 360.0), py::rem(moon + 210.0, 360.0));
     let mut rows = vec![(s("The 64th navamsa"), lords_of_sign(V::d9(x, 0)))];
     for (nm, sc) in [("Pararsara", 0), ("Parivritti traya", 1), ("Somanatha", 2), ("Uma-Shambhu", 4)] {

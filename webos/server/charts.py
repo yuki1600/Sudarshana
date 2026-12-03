@@ -274,7 +274,7 @@ def marana(ch, s, spec):
 
 def pachakadi(ch, s, spec, planet=None, rasi=None):
     sign = sign_of(ch, s, spec)
-    signs = [sign(x) for x in _nine(ch)][1:8]
+    signs = [sign(x) for x in _nine(ch)]      # by point index, as pachakadi_signs reads them (the lagna's unused)
     if planet is not None:
         got = K.pachakadi_signs(planet, signs)
         return "\n".join("%s: %s" % (k, SIGNS[v]) for k, v in got.items())

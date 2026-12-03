@@ -12,7 +12,10 @@ use serde_json::{json, Value};
 use crate::error::{Error, Result};
 
 mod aspect_table;
+mod ask;
 pub mod av;
+mod basics;
+mod chakras;
 mod chart;
 mod dasa;
 mod domains;
@@ -20,9 +23,13 @@ pub mod ctx;
 mod festivals;
 mod finance;
 mod files;
+mod houses;
+mod insights;
+mod jamakkol;
 pub mod keyinfo;
 mod laghu;
 mod longevity;
+mod lore;
 mod modes;
 mod mundane;
 mod muhurta;
@@ -30,11 +37,16 @@ mod panchanga;
 mod pinda;
 pub mod panel;
 mod places;
+mod reading;
+mod remedies;
+mod report;
 mod sky;
 mod strengths;
+mod tables;
 mod tajaka;
 mod transit;
 pub mod timeline;
+mod windows;
 
 pub use files::sample_charts;
 
@@ -75,6 +87,30 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/chart", handler: chart::chart },
     Route { method: "POST", path: "/api/panel", handler: panel::panel },
     Route { method: "POST", path: "/api/key_info", handler: keyinfo::key_info },
+    Route { method: "POST", path: "/api/basics", handler: basics::basics },
+    Route { method: "POST", path: "/api/amsa", handler: basics::amsa },
+    Route { method: "POST", path: "/api/vargas", handler: basics::vargas },
+    Route { method: "POST", path: "/api/houses", handler: houses::houses },
+    Route { method: "POST", path: "/api/kp", handler: houses::kp },
+    Route { method: "POST", path: "/api/table", handler: tables::table_view },
+    Route { method: "GET", path: "/api/tables", handler: tables::listing },
+    Route { method: "POST", path: "/api/jamakkol", handler: jamakkol::jamakkol },
+    Route { method: "POST", path: "/api/chakras", handler: chakras::chakras },
+    Route { method: "POST", path: "/api/chakras/special_point", handler: chakras::special_point },
+    Route { method: "POST", path: "/api/seeds", handler: windows::seeds },
+    Route { method: "POST", path: "/api/matching", handler: windows::matching },
+    Route { method: "GET", path: "/api/matching/matrix", handler: windows::matching_matrix },
+    Route { method: "POST", path: "/api/matching/detail", handler: windows::matching_detail },
+    Route { method: "POST", path: "/api/graha_insights", handler: insights::graha_insights },
+    Route { method: "GET", path: "/api/lore/nakshatra/{}", handler: lore::nakshatra },
+    Route { method: "GET", path: "/api/lore/graha/{}", handler: lore::graha },
+    Route { method: "GET", path: "/api/lore/rashi/{}", handler: lore::rashi },
+    Route { method: "GET", path: "/api/lore/bhava/{}", handler: lore::bhava },
+    Route { method: "POST", path: "/api/lore/bhava_reading", handler: reading::bhava_reading_route },
+    Route { method: "GET", path: "/api/remedies/topics", handler: remedies::topics },
+    Route { method: "POST", path: "/api/remedies/chart", handler: remedies::chart_flags },
+    Route { method: "GET", path: "/api/calculations/topics", handler: remedies::calculation_topics },
+    Route { method: "GET", path: "/api/colors", handler: remedies::colors },
     Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
     Route { method: "GET", path: "/api/countries", handler: places::countries },
     Route { method: "GET", path: "/api/states", handler: places::states },
@@ -104,6 +140,8 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/modes/nisheka", handler: mundane::nisheka },
     Route { method: "POST", path: "/api/modes/lifecycle", handler: mundane::lifecycle },
     Route { method: "POST", path: "/api/chart/move_lagna", handler: mundane::move_lagna },
+    Route { method: "POST", path: "/api/chart/ask", handler: ask::chart_ask },
+    Route { method: "POST", path: "/api/report", handler: report::report },
     Route { method: "POST", path: "/api/modes/tajaka", handler: tajaka::tajaka },
     Route { method: "POST", path: "/api/modes/tithi_pravesha", handler: tajaka::tithi_pravesha },
     Route { method: "POST", path: "/api/modes/tithi_pravesha/months", handler: tajaka::tithi_pravesha_months },

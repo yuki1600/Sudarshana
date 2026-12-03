@@ -12,6 +12,7 @@ pub mod ayurdaya;
 pub mod avasthas;
 pub mod birth;
 pub mod coerce;
+pub mod compat;
 pub mod dasa;
 pub mod data;
 pub mod deltat;

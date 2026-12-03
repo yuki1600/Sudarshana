@@ -84,6 +84,11 @@ fn entry(key: &str) -> Option<&'static (&'static str, &'static str, &'static str
     CATALOGUE.iter().find(|e| e.0 == key)
 }
 
+/// A dasa's title, as the Dasas tab names it.
+pub fn title(key: &str) -> Option<&'static str> {
+    entry(key).map(|e| e.1)
+}
+
 /// Whether the screen lists this dasa.
 pub fn exists(key: &str) -> bool {
     entry(key).is_some()
@@ -309,6 +314,13 @@ pub fn build_with(key: &str, dc: &DasaChart, clock: &Clock, kw: &Map<String, Val
         "tithi_yogini_dasa_of_janma_tithi" => nk::tithi_yogini_dasa(dc, clock, x.progress),
         _ => Err(Error::Http(404, format!("no such dasa: {key}"))),
     }
+}
+
+/// The antardasas of mahadasa `i` as the report lists them (dasa_systems.sub_periods with the dasa's rule); an index the
+/// periods don't have is the Python's IndexError or KeyError, a 500.
+pub fn antardasas(key: &str, dc: &DasaChart, clock: &Clock, mds: &[Period], i: i64, kw: &Map<String, Value>) -> Result<Vec<Period>> {
+    let r = rule(key, dc, kw)?;
+    sub_periods(mds, clock, &[i], r.as_ref())?.map_err(Error::Internal)
 }
 
 /// The sub-period rule of the dasas that divide by their own table.

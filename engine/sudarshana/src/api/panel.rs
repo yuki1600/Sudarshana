@@ -94,7 +94,8 @@ impl Default for Spec {
 
 pub fn parse_spec(v: Option<&Value>) -> Result<Spec> {
     let mut sp = Spec::default();
-    let Some(v) = v.filter(|v| !v.is_null()) else { return Ok(sp) };
+    let Some(v) = v else { return Ok(sp) };
+    // a ChartSpec, not an optional one: null is refused as any other non-object
     let o = v.as_object().ok_or_else(|| Error::Invalid("spec: an object".into()))?;
     let bad = |k: &str| Error::Invalid(format!("spec.{k}: not a valid value"));
     if let Some(k) = o.get("kind") {
@@ -120,7 +121,7 @@ pub fn parse_spec(v: Option<&Value>) -> Result<Spec> {
     Ok(sp)
 }
 
-fn check(spec: &Spec) -> Result<()> {
+pub(super) fn check(spec: &Spec) -> Result<()> {
     let known = |d: i64| V::DIVISIONS.contains(&d);
     if (spec.kind == "varga" || spec.kind == "bhava") && !known(spec.d) {
         return Err(Error::Value(format!("no such division: D-{}", spec.d)));

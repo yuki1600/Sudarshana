@@ -18,7 +18,7 @@ use crate::search as S;
 use crate::vargas::{self as V, VargaOptions};
 
 const BODIES: [&str; 10] = ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
-const NAK: f64 = 360.0 / 27.0;
+pub(super) const NAK: f64 = 360.0 / 27.0;
 /// by house from the natal Moon
 const MURTHI_CLASS: [usize; 12] = [0, 1, 2, 3, 1, 0, 2, 3, 1, 2, 0, 3];
 const TARA_MEANING: [&str; 9] = ["Birth", "Wealth", "Danger", "Well-being", "Obstacles", "Achievement", "Death", "Friend", "Good friend"];
@@ -68,10 +68,10 @@ fn gochara_vedha(signs: &[i64], planet: usize, house: usize) -> bool {
 // The 28-star wheel (key_info.py)
 // ---------------------------------------------------------------------------------------------------------------------
 
-const NAKSHATRAS_27: [&str; 27] = ["Aswi", "Bhar", "Krit", "Rohi", "Mrig", "Ardr", "Puna", "Push", "Asre", "Magh", "PPha", "UPha", "Hast", "Chit",
+pub(super) const NAKSHATRAS_27: [&str; 27] = ["Aswi", "Bhar", "Krit", "Rohi", "Mrig", "Ardr", "Puna", "Push", "Asre", "Magh", "PPha", "UPha", "Hast", "Chit",
                                    "Swat", "Visa", "Anu", "Jye", "Mool", "PSha", "USha", "Srav", "Dhan", "Sata", "PBha", "UBha", "Reva"];
 
-fn nakshatras_28() -> Vec<&'static str> {
+pub(super) fn nakshatras_28() -> Vec<&'static str> {
     let mut v = NAKSHATRAS_27[..21].to_vec();
     v.push("Abhi");
     v.extend(&NAKSHATRAS_27[21..]);
@@ -79,21 +79,21 @@ fn nakshatras_28() -> Vec<&'static str> {
 }
 
 /// (name, meaning, steps forward on the 28-star wheel): PVR 26.4.2
-const SPECIAL_TARAS: [(&str, &str, i64); 11] = [("Janma", "Existence", 0), ("Karma", "Work", 9), ("Samudayika", "Collective", 17),
+pub(super) const SPECIAL_TARAS: [(&str, &str, i64); 11] = [("Janma", "Existence", 0), ("Karma", "Work", 9), ("Samudayika", "Collective", 17),
                                                 ("Sanghatika", "Social", 15), ("Jaati", "Family", 3), ("Naidhana", "Death", 6), ("Desa", "Nation", 11),
                                                 ("Abhisheka", "Coronation", 27), ("Aadhaana", "Kindling", 18), ("Vainasika", "Destructive", 21),
                                                 ("Maanasa", "Mental", 24)];
 /// Sun .. Rahu: latta direction and count (inclusive; PVR 26.7)
-const LATTA: [(i64, i64); 8] = [(1, 12), (-1, 22), (1, 3), (-1, 7), (1, 6), (-1, 5), (1, 8), (-1, 9)];
+pub(super) const LATTA: [(i64, i64); 8] = [(1, 12), (-1, 22), (1, 3), (-1, 7), (1, 6), (-1, 5), (1, 8), (-1, 9)];
 /// Sun .. Rahu: the aspected stars (inclusive counts; PVR 26.5)
-const NAK_ASPECTS: [&[i64]; 8] = [&[14, 15], &[14, 15], &[1, 3, 7, 8, 15], &[1, 15], &[10, 15, 19], &[1, 15], &[3, 5, 15, 19], &[]];
+pub(super) const NAK_ASPECTS: [&[i64]; 8] = [&[14, 15], &[14, 15], &[1, 3, 7, 8, 15], &[1, 15], &[10, 15, 19], &[1, 15], &[3, 5, 15, 19], &[]];
 
-fn nak27(lon: f64) -> i64 {
+pub(super) fn nak27(lon: f64) -> i64 {
     (py::rem(lon, 360.0) / NAK) as i64
 }
 
 /// The star on the 28-star wheel: Abhijit is the last quarter of Uttarashadha (276 deg 40 min to 280 deg).
-fn nak28(lon: f64) -> i64 {
+pub(super) fn nak28(lon: f64) -> i64 {
     let x = py::rem(lon, 360.0);
     if (276.0 + 2.0 / 3.0..280.0).contains(&x) {
         return 21;
@@ -113,7 +113,7 @@ fn special_name(star: i64, table: &[(&str, &str, i64)]) -> String {
 }
 
 /// The star a planet (0 Sun .. 7 Rahu) kicks.
-fn latta_star(planet: usize, lon: f64) -> i64 {
+pub(super) fn latta_star(planet: usize, lon: f64) -> i64 {
     let (sign, count) = LATTA[planet];
     (nak28(lon) + sign * (count - 1)).rem_euclid(28)
 }
@@ -144,7 +144,7 @@ const ANGA_RESULTS: [[&str; 9]; 9] = [
     RES_SIX, RES_SIX, RES_SIX, RES_NINE, RES_NINE, RES_NINE,
 ];
 
-fn anga_graha(transit: &[f64], natal_ref: f64) -> Vec<(&'static str, &'static str)> {
+pub(super) fn anga_graha(transit: &[f64], natal_ref: f64) -> Vec<(&'static str, &'static str)> {
     let k = nak27(natal_ref);
     (0..transit.len()).map(|p| {
         let i = ANGA_INDEX[p][(nak27(transit[p]) - k).rem_euclid(27) as usize];
@@ -177,7 +177,7 @@ fn lons(c: &Ctx) -> [f64; 10] {
 /// The murthi of each planet: the Moon's sign at its last entry into its sign, from the natal Moon (not the Moon's).
 /// `last`: (signs, D-1 signs, murthis) of a row a day or less before, whose murthi a graha keeps while its sign and its D-1
 /// sign (`d1`, this row's) are both the same.
-fn murthis(jd: f64, signs: &[i64], moon_sign: i64, cfg: &Config, last: Option<&(Vec<i64>, Vec<i64>, Vec<String>)>, d1: &[i64]) -> Result<Vec<String>> {
+pub(super) fn murthis(jd: f64, signs: &[i64], moon_sign: i64, cfg: &Config, last: Option<&(Vec<i64>, Vec<i64>, Vec<String>)>, d1: &[i64]) -> Result<Vec<String>> {
     let mut out = vec!["-".to_string(); 10];
     let moon = S::body_longitude(2, cfg, None)?;
     for p in 1..9 {
@@ -264,7 +264,7 @@ fn av_rows(nl: &[f64; 10], tl: &[f64; 10], c: &Ctx, natal_varga: i64, transit_va
 }
 
 /// Each body's kakshya: the eighth of its sign (3 deg 45' each) it is in, and that kakshya's lord.
-fn kakshyas(tl: &[f64; 10]) -> Vec<Value> {
+pub(super) fn kakshyas(tl: &[f64; 10]) -> Vec<Value> {
     let dms = |d: f64| format!("{}°{:02}'", d as i64, (py::rem(d, 1.0) * 60.0).round_ties_even() as i64);
     tl.iter().enumerate().map(|(p, &x)| {
         let lon = py::norm360(x);

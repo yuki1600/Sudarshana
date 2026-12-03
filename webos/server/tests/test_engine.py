@@ -840,7 +840,14 @@ class TestModeCharts(unittest.TestCase):
                         ("/api/yogas", {"birth": b, "settings": s, "group": rnd.randrange(11), "division": 1, "bhava": True}),
                         ("/api/dasa", {"birth": b, "settings": s, "key": rnd.choice(["vimsottari_dasa", "narayana_dasa_of_d_1_chart", "moola_dasa"]), "path": [1]}),
                         ("/api/dasa/best", {"birth": b, "settings": s}),
-                        ("/api/longevity", {"birth": b, "settings": s})]
+                        ("/api/longevity", {"birth": b, "settings": s}),
+                        ("/api/basics", {"birth": b, "settings": s}),
+                        ("/api/amsa", {"birth": b, "settings": s, "division": rnd.choice([9, 60, 150])}),
+                        ("/api/houses", {"birth": b, "settings": s, "ref": rnd.randrange(10)}),
+                        ("/api/kp", {"birth": b, "settings": s, "ref": rnd.randrange(10)}),
+                        ("/api/table", {"birth": b, "settings": s, "view": rnd.choice(["rasis", "varga_longitudes", "aspects", "sahams", "avasthas_parashara",
+                                                                                         "kakshyas", "pushkaras", "brahma", "friends_compound"]),
+                                        "varga": d})]
                 for route, body in reqs:
                     got, want = both("POST", route, body)
                     self.assertEqual(got, want, (route, body))
@@ -1205,6 +1212,247 @@ class TestSearches(unittest.TestCase):
                 spec = rnd.choice([{"kind": "bhava", "d": 1}, {"kind": "varga", "d": d}, {"kind": "bhava", "d": 9}])
                 body = {"birth": b, "settings": s, "spec": spec, "view": rnd.choice(["standard", "special_lagna"])}
                 self.assertEqual(*both("POST", "/api/panel", body, crash_ok=True), body)
+
+
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestChartViews(unittest.TestCase):
+    """The Basics page (Key Info, Core Info, the amsa rulers, Houses, KP) and the list views beside the Python, under the
+    settings that change them."""
+
+    POLAR = {"year": 1950, "month": 6, "day": 21, "hour_local": 12.0, "tz_east_hours": 1.0, "longitude_east": 18.0, "latitude": 69.6, "place": "Tromso"}
+    VARIANTS = [{}, {"ayanamsa": "LAHIRI", "nodes": "true", "sunrise_definition": 2}, {"ayanamsa": "TROPICAL", "sidereal_nakshatras_in_tropical": True},
+                {"weekday_definition": 1, "mahakala_definition": 2, "kaala_day_night_separate": False, "house_type": 4, "house_cusp_in_middle": False},
+                {"d9": 1, "d30": 1, "d150": 1, "d150_names": 1, "d60": 2, "chara_karakas": 3, "house_type": 0, "bhava_nodes_reversed": True},
+                {"special_point_on": True, "special_lagna_on": True, "av_definition": 0, "house_type": 9, "house_type_graha": 6},
+                {"ayanamsa": "RAMAN", "swisseph_202": True, "house_type": 2, "house_type_graha": 1, "sunrise_definition": 0}]
+
+    def births(self, n, seed):
+        return TestEngine.births() + random_births(n, seed) + [self.POLAR]
+
+    def test_basics_and_amsa_rulers(self):
+        import random
+        rnd = random.Random(8)
+        for i, b in enumerate(self.births(24, 61)):
+            s = self.VARIANTS[i % len(self.VARIANTS)]
+            body = {"birth": b, "settings": s, "name": rnd.choice(["", "Ramana"])}
+            self.assertEqual(*both("POST", "/api/basics", body), body)
+            for d in rnd.sample([9, 2, 3, 4, 7, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60, 150], 5):
+                body = {"birth": b, "settings": s, "division": d}
+                self.assertEqual(*both("POST", "/api/amsa", body), body)
+        for bad in ({"division": 5}, {"division": "x"}, {"name": 3}):
+            (es, _), (ps, _) = both("POST", "/api/amsa", {"birth": self.POLAR, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        # Chakras > Many Vargas: its twelve panels, or the divisions asked for
+        from core_logic import varga_charts as V
+        for i, b in enumerate(self.births(6, 63)):
+            for divisions in (None, [], rnd.sample(V.DIVISIONS, 5)):
+                body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)], "divisions": divisions}
+                self.assertEqual(*both("POST", "/api/vargas", body), body)
+        (es, _), (ps, _) = both("POST", "/api/vargas", {"birth": self.POLAR, "divisions": [13]})
+        self.assertEqual((es, ps), (422, 422))
+        # before sunrise on 1 January of year 1, the day before is out of Python's dates: its 500
+        early = {"year": 1, "month": 1, "day": 1, "hour_local": 0.5, "tz_east_hours": 0.0, "longitude_east": 0.0, "latitude": 0.0}
+        (es, _), (ps, _) = both("POST", "/api/basics", {"birth": early}, crash_ok=True)
+        self.assertEqual((es, ps), (500, 500))
+
+    def test_houses_and_kp(self):
+        import random
+        rnd = random.Random(12)
+        for i, b in enumerate(self.births(20, 71)):
+            s = dict(self.VARIANTS[i % len(self.VARIANTS)], house_type=rnd.randrange(11), house_type_graha=rnd.randrange(11),
+                     house_cusp_in_middle=rnd.random() < .5, bhava_nodes_reversed=rnd.random() < .5)
+            for route in ("/api/houses", "/api/kp"):
+                body = {"birth": b, "settings": s, "ref": rnd.randrange(10)}
+                self.assertEqual(*both("POST", route, body), body)
+        (es, _), (ps, _) = both("POST", "/api/kp", {"birth": self.POLAR, "ref": 10})
+        self.assertEqual((es, ps), (422, 422))
+
+    def test_every_table(self):
+        # every Key Info mode and Strengths list (GET /api/tables), the avasthas in each varga, the aspect evaluation's
+        # options with a natal chart
+        import random
+        from core_logic import varga_charts as V
+        from server import tables
+        rnd = random.Random(14)
+        self.assertEqual(*both("GET", "/api/tables"))
+        views = sorted(tables.VIEWS)
+        extra = [{"pushkara_patel": True, "mrityu_second_table": True, "mrityu_location": 0, "combustion_classical": False, "combustion_by_motion": False},
+                 {"avastha_compound": False, "nodal_parasara": False, "moolatrikona_bphs": False, "mrityu_location": 1, "swarudha": 3}]
+        births = self.births(10, 81)
+        for i, b in enumerate(births):
+            for view in views:
+                s = rnd.choice(self.VARIANTS + extra)
+                body = {"birth": b, "settings": s, "view": view, "varga": rnd.choice(V.DIVISIONS) if view in tables.VARGA_VIEWS else 1}
+                self.assertEqual(*both("POST", "/api/table", body), body)
+        for _ in range(40):
+            b, natal = rnd.choice(births), rnd.choice(births)
+            options = {"aspecting_varga": rnd.choice(V.DIVISIONS), "aspected_varga": rnd.choice([1, 1, 9, 10]), "aspecting_natal": rnd.random() < .5,
+                       "aspected_natal": rnd.random() < .5, "natal": natal if rnd.random() < .7 else None}
+            body = {"birth": b, "settings": rnd.choice(self.VARIANTS), "view": "aspects", "options": {k: v for k, v in options.items() if rnd.random() < .8}}
+            self.assertEqual(*both("POST", "/api/table", body), body)
+        for bad in ({"view": "nope"}, {"view": "rasis", "varga": 13}, {"view": "aspects", "options": {"x": 1}}, {"view": "aspects", "options": [1]}):
+            (es, _), (ps, _) = both("POST", "/api/table", {"birth": self.POLAR, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        (es, _), (ps, _) = both("POST", "/api/table", {"birth": self.POLAR, "view": "aspects", "options": {"natal": {"year": 1}}}, crash_ok=True)
+        self.assertEqual((es, ps), (500, 500))
+
+    def test_jamakkol(self):
+        # the moment of the question at any hour (past midnight after DST too), as a rasi chart and by the houses from the lagna
+        import random
+        rnd = random.Random(15)
+        for i, b in enumerate(self.births(16, 91)):
+            for kind in ("rasi", "bhava"):
+                b2 = dict(b, hour_local=rnd.choice([b["hour_local"], rnd.uniform(0, 24), 5.99, 6.0, 17.99, 18.0, 24.5]))
+                s = dict(self.VARIANTS[i % len(self.VARIANTS)], bhava_ref=rnd.randrange(10), house_type=rnd.randrange(11))
+                body = {"birth": b2, "settings": s, "kind": kind}
+                self.assertEqual(*both("POST", "/api/jamakkol", body), body)
+        for bad in ({"kind": "x"}, {"settings": {"bhava_ref": 99}, "kind": "bhava"}):
+            (es, _), (ps, _) = both("POST", "/api/jamakkol", {"birth": self.POLAR, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_chakras(self):
+        # every wheel, each set of bodies in any varga, the base point or star, a Tajaka chart's base; the special points
+        import random
+        from core_logic import varga_charts as V
+        from server import chakras
+        rnd = random.Random(16)
+        births = self.births(12, 101)
+        sets = ["planets", "yogini", "trisphuta", "upagrahas", "lagnas", "sahams"]
+        for i, b in enumerate(births):
+            natal = rnd.choice(births)
+            for _ in range(3):
+                o = {"show": rnd.sample(sets, rnd.randrange(0, 4)), "planet_varga": rnd.choice(V.DIVISIONS), "base_division": rnd.choice([1, 9, 10]),
+                     "base_point": rnd.choice([None, None, 0, 2, 5, 11]), "base_star": rnd.choice([None, None, None, 0, 13, 27]), "chart_kind": rnd.choice([None, 0, 1, 2])}
+                body = {"birth": b, "natal": natal, "settings": self.VARIANTS[i % len(self.VARIANTS)],
+                        "options": {k: v for k, v in o.items() if rnd.random() < .8}}
+                self.assertEqual(*both("POST", "/api/chakras", body), body)
+            for kind in ("tara", "special_nakshatra", "tithi", "house", "planet"):
+                body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)], "kind": kind, "value": rnd.randrange(36 if kind == "tithi" else 9),
+                        "division": rnd.choice(V.DIVISIONS), "point": rnd.choice(chakras.HOUSE_POINTS), "star": rnd.choice([None, "Aswi", "Reva", "x"])}
+                self.assertEqual(*both("POST", "/api/chakras/special_point", body), body)
+        for bad in ({"options": {"show": ["x"]}}, {"options": {"base_star": 28}}, {"options": None}, {"natal": {"year": 1}}):
+            (es, _), (ps, _) = both("POST", "/api/chakras", {"birth": self.POLAR, "natal": self.POLAR, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        (es, _), (ps, _) = both("POST", "/api/chakras/special_point", {"birth": self.POLAR, "kind": "tara", "value": 20}, crash_ok=True)
+        self.assertEqual((es, ps), (500, 500))
+
+    def test_seeds(self):
+        for i, b in enumerate(self.births(20, 111)):
+            body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)], "pada_houses": i % 2 == 0}
+            self.assertEqual(*both("POST", "/api/seeds", body), body)
+
+    def test_matching_scores(self):
+        # the Horoscope Matching Score from a chart's Moon, the 36 x 36 table, and every pair of padas' Ashta Kuta
+        import random
+        rnd = random.Random(17)
+        self.assertEqual(*both("GET", "/api/matching/matrix"))
+        for i, b in enumerate(self.births(10, 121)):
+            body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)], "bride": i % 2 == 0, "nakshatra": rnd.randrange(27), "pada": rnd.randrange(4)}
+            self.assertEqual(*both("POST", "/api/matching", body), body)
+        for bn in range(27):
+            for gn in range(27):
+                body = {"bride_nakshatra": bn, "bride_pada": rnd.randrange(4), "groom_nakshatra": gn, "groom_pada": rnd.randrange(4)}
+                self.assertEqual(*both("POST", "/api/matching/detail", body), body)
+        for bad in ({"bride_pada": 4}, {"groom_nakshatra": -1}, {"bride_nakshatra": "x"}):
+            (es, _), (ps, _) = both("POST", "/api/matching/detail", bad)
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_graha_insights(self):
+        # Starlight's Planets tab in any varga (a division outside the list is the Python's 500 too)
+        import random
+        from core_logic import varga_charts as V
+        rnd = random.Random(18)
+        extra = [{"aspect_parasara": False, "aspect_full": 60, "pushkara_patel": True, "longevity_orbs": True, "mrityu_location": 0}]
+        for i, b in enumerate(self.births(14, 131)):
+            for d in (1, rnd.choice(V.DIVISIONS)):
+                body = {"birth": b, "settings": (self.VARIANTS + extra)[i % (len(self.VARIANTS) + 1)], "division": d}
+                self.assertEqual(*both("POST", "/api/graha_insights", body), body)
+        (es, _), (ps, _) = both("POST", "/api/graha_insights", {"birth": self.POLAR, "division": 13}, crash_ok=True)
+        self.assertEqual((es, ps), (500, 500))
+        (es, _), (ps, _) = both("POST", "/api/graha_insights", {"birth": self.POLAR, "division": 145})
+        self.assertEqual((es, ps), (422, 422))
+
+    def test_lore(self):
+        # every nakshatra, graha, rashi and bhava pop-up (a number with leading zeros too); out of range, the 422s
+        for n in range(1, 28):
+            self.assertEqual(*both("GET", "/api/lore/nakshatra/%d" % n), n)
+        for ab in ("Su", "Mo", "Ma", "Me", "Ju", "Ve", "Sa", "Ra", "Ke"):
+            self.assertEqual(*both("GET", "/api/lore/graha/" + ab), ab)
+        for n in range(1, 13):
+            self.assertEqual(*both("GET", "/api/lore/rashi/%d" % n), n)
+            self.assertEqual(*both("GET", "/api/lore/bhava/%d" % n), n)
+        self.assertEqual(*both("GET", "/api/lore/nakshatra/005"))
+        for path in ("/api/lore/nakshatra/0", "/api/lore/nakshatra/28", "/api/lore/graha/Ur", "/api/lore/rashi/13", "/api/lore/bhava/0"):
+            (es, _), (ps, _) = both("GET", path)
+            self.assertEqual((es, ps), (422, 422), path)
+        self.assertIsNone(engine.ENGINE.handle("GET", "/api/lore/rashi/+5", "", b""))     # pydantic's other ways of writing a number: the Python's
+
+    def test_chart_pane_commands(self):
+        # a chart pane's menu on every kind of chart: the highlights, relationships, when a body changes sign, marana karaka
+        # sthana, Pachakadi, and the chart copied as text (South, North, East and all three)
+        import random
+        from core_logic import varga_charts as V
+        rnd = random.Random(19)
+        kinds = {"highlight": ["argala", "virodhargala", "rasi_drishti_of_rasi", "graha_drishti", "rasi_drishti", "owned", "moolatrikona", "exalted", "debilitated", None],
+                 "relationships": ["permanent", "temporary", "compound", None], "when": [None], "marana": [None], "pachakadi": [None],
+                 "text": ["south", "north", "east", "all", None]}
+        specs = [{"kind": "varga", "d": d} for d in V.DIVISIONS] + [{"kind": "bhava", "d": 1}, {"kind": "bhava", "d": 9}, {"kind": "custom", "d": 7, "cyclic": True},
+                                                                   {"kind": "sub", "m": 9, "n": 9}, {"kind": "varga", "d": 13}]
+        for i, b in enumerate(self.births(8, 151)):
+            s = dict(self.VARIANTS[i % len(self.VARIANTS)], bhava_ref=rnd.randrange(10), house_type=rnd.choice([0, 1, 3, 4]))
+            for question, ks in kinds.items():
+                for kind in ks:
+                    body = {"birth": b, "settings": s, "spec": rnd.choice(specs), "question": question, "kind": kind,
+                            "planet": rnd.choice([None, 0, 1, 5, 7, 8, 9]), "rasi": rnd.choice([None, 0, 4, 11])}
+                    if question == "pachakadi" and rnd.random() < .5:
+                        body["planet"] = None if rnd.random() < .5 else rnd.randrange(1, 8)
+                    (es, eb), (ps, pb) = both("POST", "/api/chart/ask", body, crash_ok=True)
+                    self.assertEqual(es, ps, body)
+                    if ps != 500:
+                        self.assertEqual(eb, pb, body)
+        # Pachakadi reads each graha's own sign (Saturn and a rasi's too)
+        b = TestEngine.births()[0]
+        for extra in ({"planet": 7}, {"rasi": 3}):
+            (es, eb), (ps, pb) = both("POST", "/api/chart/ask", {"birth": b, "question": "pachakadi", **extra})
+            self.assertEqual((es, eb), (200, pb), extra)
+        for route, body in (("/api/chart/ask", {"question": "text", "spec": None}), ("/api/panel", {"spec": None}), ("/api/chart/ask", {"question": "x"})):
+            (es, _), (ps, _) = both("POST", route, {"birth": b, **body})
+            self.assertEqual((es, ps), (422, 422), (route, body))
+
+    def test_bhava_reading(self):
+        # each bhava read for the chart, from the lagna and from a graha, in each house system
+        import random
+        rnd = random.Random(20)
+        for i, b in enumerate(self.births(8, 161)):
+            for house in range(1, 13):
+                s = dict(self.VARIANTS[i % len(self.VARIANTS)], house_type=rnd.choice([0, 1, 2, 3, 4, 9]), house_type_graha=rnd.choice([0, 1, 3, 6]),
+                         house_cusp_in_middle=rnd.random() < .5, aspect_full=rnd.choice([60, 100]), bhava_nodes_reversed=rnd.random() < .5)
+                body = {"birth": b, "settings": s, "house": house, "ref": rnd.choice([0, 0, 0, rnd.randrange(1, 10)])}
+                self.assertEqual(*both("POST", "/api/lore/bhava_reading", body), body)
+        for bad in ({"house": 0}, {"house": 13}, {"ref": 10}):
+            (es, _), (ps, _) = both("POST", "/api/lore/bhava_reading", {"birth": self.POLAR, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_report(self):
+        # Copy basic and complete calculations: every part of the text, with a place line or without, any chart's name
+        import random
+        rnd = random.Random(21)
+        extra = [{"kalachakra_method": 2, "kalachakra_rohini_leo": False, "moola_lagna": False, "sudasa_ad": 1, "year_definition": 1, "narayana_varga": 9}]
+        for i, b in enumerate(self.births(8, 171)):
+            for complete in (False, True):
+                body = {"birth": b, "settings": (self.VARIANTS + extra)[(i + complete) % (len(self.VARIANTS) + 1)], "complete": complete,
+                        "name": rnd.choice(["", "Ramana Maharshi"]), "title": rnd.choice(["Natal Chart", "Rasi"]), "place": rnd.choice(["", "Tiruchuli, India"])}
+                self.assertEqual(*both("POST", "/api/report", body), body)
+
+    def test_remedies_and_reference_pages(self):
+        for path in ("/api/remedies/topics", "/api/calculations/topics", "/api/colors"):
+            self.assertEqual(*both("GET", path), path)
+        # the birth conditions of BPHS 85-96 on births near an amavasya, a sankranti, a gandanta or an eclipse too
+        near = [{"year": 2024, "month": 4, "day": 8, "hour_local": h, "tz_east_hours": -5.0, "longitude_east": -96.8, "latitude": 32.8} for h in (10.0, 13.5)]
+        near += [{"year": 2025, "month": 1, "day": 14, "hour_local": 8.8, "tz_east_hours": 5.5, "longitude_east": 77.2, "latitude": 28.6}]
+        for i, b in enumerate(self.births(20, 141) + near):
+            body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)]}
+            self.assertEqual(*both("POST", "/api/remedies/chart", body), body)
 
 
 def _local_hours(ts: int) -> dict:

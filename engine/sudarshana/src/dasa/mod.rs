@@ -5,7 +5,7 @@
 pub mod catalogue;
 pub mod conditional;
 mod graha;
-mod kalachakra;
+pub mod kalachakra;
 mod nakshatra;
 mod rasi;
 pub mod events;
