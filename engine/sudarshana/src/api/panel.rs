@@ -156,11 +156,13 @@ pub fn bhavas(c: &Ctx, reference: usize) -> Result<Vec<Span>> {
         let cusps: Vec<f64> = (0..12).map(|i| point + 30.0 * i as f64).collect();
         return Ok(bhava_spans(point, t, &cusps, middle));
     }
-    if reference != 0 {
-        return Err(Error::NotPorted("the houses of a graha's moment (time_search.cusps_by_reference)"));
-    }
     let system = SYSTEMS[(t - 3) as usize];
-    let hc = house_cusps(&mut swisseph::lock(), c.birth.jd_ut(), c.birth.latitude, c.birth.longitude_east, system, &c.cfg)?;
+    let hc = if reference != 0 {
+        // the houses of the moment the lagna reaches the reference's longitude
+        crate::search::cusps_by_reference(&c.birth, point, system, &c.cfg)?
+    } else {
+        house_cusps(&mut swisseph::lock(), c.birth.jd_ut(), c.birth.latitude, c.birth.longitude_east, system, &c.cfg)?
+    };
     Ok(bhava_spans(hc.ascendant, t, &hc.cusps, middle))
 }
 
@@ -360,7 +362,8 @@ fn bodies(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>, so: &
 }
 
 /// A chart panel (charts.py `panel`): its title, the lagna's sign, each sign's bodies, and the varga's degrees.
-pub fn panel_of(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>, karakas: &[(String, String)],
+#[allow(clippy::too_many_arguments)]
+pub fn panel_of(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>, karakas: &[(String, String)], users: &[(String, f64)],
                 sign: Option<&SignOf>, retro_all: bool) -> Result<Map<String, Value>> {
     let own;
     let so = match sign {
@@ -383,6 +386,9 @@ pub fn panel_of(c: &Ctx, spec: &Spec, view: &str, optional: &Map<String, Value>,
             }
         }
         boxes[g as usize].push(label);
+    }
+    for (label, lon) in users {
+        boxes[so.sign(*lon)? as usize].push(label.clone());
     }
     let adj = c.adjusted.as_ref();
     if let Some(pl) = adj.and_then(|a| a.prasna_lagna) {
@@ -458,9 +464,6 @@ pub fn panel(req: &Request) -> Result<Value> {
     found((|| {
         let c = ctx::from_body(&b)?;
         let s = &c.s;
-        if s.bool("special_point_on") || s.bool("special_lagna_on") {
-            return Err(Error::NotPorted("the user's special point and graha special lagna (time_search)"));
-        }
         let spec = parse_spec(b.get("spec"))?;
         let view = match b.get("view") {
             None | Some(Value::Null) => "standard".to_string(),
@@ -488,6 +491,7 @@ pub fn panel(req: &Request) -> Result<Value> {
             }
             _ => None,
         };
+        let users = super::keyinfo::user_points(&c)?;
         let mut karakas: Vec<(String, String)> = Vec::new();
         if view == "chara_karaka" {
             let nine = c.nine();
@@ -505,6 +509,6 @@ pub fn panel(req: &Request) -> Result<Value> {
                 }
             }
         }
-        Ok(Value::Object(panel_of(&c, &spec, &view, &optional, &karakas, natal_sign.as_ref(), false)?))
+        Ok(Value::Object(panel_of(&c, &spec, &view, &optional, &karakas, &users, natal_sign.as_ref(), false)?))
     })())
 }

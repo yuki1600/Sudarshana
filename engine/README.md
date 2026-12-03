@@ -44,14 +44,23 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/modes/progression` (solar, nakshatra dasa, Sudarsana and Bhrigu progressions) | 2026-12-02 |
 | `POST /api/longevity` (the Longevity tab: the three pairs, the spans, the marakas, Rudra and the Shoola dasas, the 8th bhava, the ashtakavarga, the yogas) | 2026-12-03 |
 | `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds) | 2026-12-02 |
+| `POST /api/timeline` (the Calendar tab's year: signs, retrogressions, gandanta, combustion, conjunctions, eclipses, samvatsaras) | 2026-12-03 |
+| `GET /api/muhurta/events`, `POST /api/muhurta/day`, `POST /api/muhurta/find` (the Muhurta tab: a day's panchang and muhurtas, the month's search for an event) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
 the Prashna sphutas, the chart they make (`ephemeris::build_chart`, the base of every other route), the day's
 weekday, hora and Kaala lords under each day definition, the panchanga, the divisional charts in every scheme, the
 sign-strength rules, the ashtakavarga, Shadbala and Bhava Bala, vimsopaka and vaiseshikamsa, the avasthas, the yoga
-engine, Tajaka's balas, the dasas and their year clocks, longevity (`ayurdaya.rs`), the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`), and
-Python's datetime arithmetic where an answer carries a date (`pydt.rs`).
+engine, Tajaka's balas, the dasas and their year clocks, longevity (`ayurdaya.rs`), the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`),
+Python's datetime arithmetic where an answer carries a date (`pydt.rs`), the time searches (`search.rs`, core_logic/time_search: a
+longitude, difference, sum or midpoint reaching a value, sign and nakshatra entries, stations, the event spans, rising by the
+ecliptic, houses from a graha's moment, the user's special lagna and point, the calendar charts), the eclipses, and a civil day's
+panchanga (`panchanga.rs`, core_logic/daily_panchanga).
+
+A search reads many moments, so the positions are split (`ephemeris::Frame`): a moment's ayanamsa once for every body read then,
+and its rate a day only when a speed is wanted. A star's ayanamsa (True Lahiri, Pushya Paksha) costs a star's position each
+time, three of them for a body's place; a longitude needs one. The numbers are the Python's to the last bit.
 
 The places come from `webos/databases/places.db` (GeoNames; built by `databases/build_places_db.py`, bundled in the
 desktop app) and the zones from `webos/data/zoneinfo` (the IANA files, which the server's zoneinfo reads too:

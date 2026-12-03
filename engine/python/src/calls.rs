@@ -202,6 +202,84 @@ pub fn call(name: &str, a: &Value) -> Result<Value, String> {
                 })
             })?
         }
+        // time_search: (..., cfg, birth or null) as dataclasses.asdict gives them
+        _ if name.starts_with("ts.") => search(&name[3..], a)?,
+        "next_eclipse" => {
+            let e = sudarshana::ephemeris::next_eclipse(f(a, 0), a[1].as_str().unwrap_or(""), crate::birth_of(&a[2]).as_ref(), b(a, 3),
+                                                        &crate::config_of(&a[4])).map_err(|e| e.to_string())?;
+            json!({"kind": e.kind, "type": e.kind_of, "max_jd": e.max_jd, "begin_jd": e.begin_jd, "end_jd": e.end_jd, "sun_lon": e.sun_lon,
+                   "moon_lon": e.moon_lon, "rahu_lon": e.rahu_lon})
+        }
         other => return Err(format!("no function {other}")),
+    })
+}
+
+fn opt_usize(a: &Value, k: usize) -> Option<usize> {
+    a[k].as_u64().map(|x| x as usize)
+}
+
+fn opt_f64(a: &Value, k: usize) -> Option<f64> {
+    a[k].as_f64()
+}
+
+/// The time searches (core_logic/time_search.py) by name.
+fn search(name: &str, a: &Value) -> Result<Value, String> {
+    use sudarshana::search as S;
+    let n = a.as_array().map_or(0, Vec::len);
+    let mode = |k: usize| S::Mode::parse(a[k].as_str().unwrap_or("diff")).map_err(|e| e.to_string());
+    let cfg_at = |k: usize| crate::config_of(&a[k]);
+    let birth_at = |k: usize| crate::birth_of(&a[k]);
+    let pair = |x: sudarshana::Result<(f64, f64)>| r(x.map(|(p, q)| vec![p, q]));
+    Ok(match name {
+        "longitude_event" => {
+            let (cfg, birth) = (cfg_at(6), birth_at(7));
+            r(S::longitude_event(f(a, 0), i(a, 1) as usize, f(a, 2), opt_usize(a, 3), mode(4)?, b(a, 5), &cfg, birth.as_ref(), opt_f64(a, 8)))?
+        }
+        "part_entries" => {
+            let (cfg, birth) = (cfg_at(6), birth_at(7));
+            let name: &'static str = sudarshana::search::NAMES.iter().chain(["Uranus", "Neptune", "Pluto"].iter())
+                .find(|x| Some(**x) == a[0].as_str()).copied().ok_or("no such body")?;
+            let lon = S::longitude_func(name, &cfg, birth.as_ref()).map_err(|e| e.to_string())?;
+            r(S::part_entries(&mut |t: f64| lon.at(t), f(a, 1), f(a, 2), f(a, 3), f(a, 4), opt_f64(a, 5)))?
+        }
+        "retrograde_station" => r(S::retrograde_station(f(a, 0), i(a, 1) as usize, b(a, 2), &cfg_at(3)))?,
+        "retrograde_period" => pair(S::retrograde_period(f(a, 0), i(a, 1) as usize, b(a, 2), &cfg_at(3)))?,
+        "event_period" | "half_cycle_period" => {
+            let (cfg, birth) = (cfg_at(6), birth_at(7));
+            let go = if name == "event_period" { S::event_period } else { S::half_cycle_period };
+            pair(go(f(a, 0), i(a, 1) as usize, f(a, 2), opt_usize(a, 3), mode(4)?, b(a, 5), &cfg, birth.as_ref()))?
+        }
+        "varga_window" => pair(S::varga_window(f(a, 0), i(a, 1) as usize, i(a, 2), &cfg_at(3), birth_at(4).as_ref()))?,
+        "sign_window" => pair(S::sign_window(f(a, 0), i(a, 1) as usize, a[2].as_i64(), b(a, 3), &cfg_at(4), birth_at(5).as_ref()))?,
+        "ecliptic_rise_set" => {
+            let birth = birth_at(2).ok_or("birth")?;
+            pair(S::ecliptic_rise_set(f(a, 0), i(a, 1) as usize, &birth, i(a, 3), b(a, 4), &cfg_at(5)))?
+        }
+        "cusps_by_reference" => {
+            let birth = birth_at(0).ok_or("birth")?;
+            let h = S::cusps_by_reference(&birth, f(a, 1), a[2].as_str().unwrap_or(""), &cfg_at(3)).map_err(|e| e.to_string())?;
+            json!({"system": h.system, "cusps": h.cusps, "ascendant": h.ascendant, "mc": h.mc, "armc": h.armc, "vertex": h.vertex})
+        }
+        "special_lagna" => {
+            let birth = birth_at(0).ok_or("birth")?;
+            r(S::special_lagna(&birth, i(a, 1) as usize, f(a, 2), b(a, 3), i(a, 4), &cfg_at(5)))?
+        }
+        "solar_year" => r(S::solar_year(f(a, 0), b(a, 1), i(a, 2), b(a, 3), &cfg_at(4)))?,
+        "solar_month" => r(S::solar_month(f(a, 0), b(a, 1), b(a, 2), &cfg_at(3)))?,
+        "lunar_year" => r(S::lunar_year(f(a, 0), b(a, 1), i(a, 2), i(a, 3), &cfg_at(4)))?,
+        "lunar_month" => r(S::lunar_month(f(a, 0), b(a, 1), i(a, 2), &cfg_at(3)))?,
+        "lunar_day" => r(S::lunar_day(f(a, 0), b(a, 1), &cfg_at(2)))?,
+        "fortnight" => r(S::fortnight(f(a, 0), b(a, 1), &cfg_at(2)))?,
+        "special_point" => {
+            let from = match a[5].as_str().unwrap_or("") {
+                "planet" => S::PointFrom::Planet(i(a, 6) as usize),
+                "saham" => S::PointFrom::Saham(f(a, 6)),
+                "sign" => S::PointFrom::Sign(i(a, 6)),
+                "midpoint" => S::PointFrom::Midpoint(a[6][0].as_u64().unwrap_or(0) as usize, a[6][1].as_u64().unwrap_or(0) as usize),
+                _ => S::PointFrom::Nothing,
+            };
+            json!(S::special_point(&floats(a, 0), f(a, 1), f(a, 2), f(a, 3), b(a, 4), from))
+        }
+        other => return Err(format!("no function ts.{other} ({n} arguments)")),
     })
 }

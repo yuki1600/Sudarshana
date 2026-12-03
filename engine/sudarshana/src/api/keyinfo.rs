@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 
-use super::ctx::{self, Ctx, PLANETS};
+use super::ctx::{self, Ctx, PLANETS, PLANET_ABBR};
 use super::{body, Request};
 use crate::coerce;
 use crate::error::{Error, Result};
@@ -83,6 +83,39 @@ fn outer_dignity(name: &str, sign: i64, c: &Ctx) -> Value {
     } else {
         Value::Null
     }
+}
+
+/// The user's special point and graha special lagna, by their symbols (basics.py `user_points`; Settings > Special
+/// points): a point at an offset from a graha, the start of a sign or the mid-point of two grahas, and a graha's
+/// longitude at its last rise by the ecliptic moving some circles a day since (time_search).
+pub fn user_points(c: &Ctx) -> Result<Vec<(String, f64)>> {
+    use crate::search::{self as S, PointFrom};
+    let s = &c.s;
+    let mut out: Vec<(String, f64)> = Vec::new();
+    let mut put = |k: String, x: f64| match out.iter_mut().find(|(n, _)| *n == k) {
+        Some(e) => e.1 = x, // a dict's key set again keeps its place
+        None => out.push((k, x)),
+    };
+    let nine = c.nine();
+    if s.bool("special_point_on") {
+        // the Python builds every kind's argument, the sahama's too, whose day or night birth is day_lords'
+        crate::ephemeris::day_lords(&mut swisseph::lock(), &c.birth, &c.cfg, true, 0, 1)?;
+        let (p1, p2) = (s.int("special_point_planet") as usize, s.int("special_point_planet2") as usize);
+        let from = match s.str("special_point_kind") {
+            "planet" => PointFrom::Planet(p1),
+            "sign" => PointFrom::Sign(s.int("special_point_sign")),
+            "midpoint" => PointFrom::Midpoint(p1, p2),
+            _ => return Err(Error::NotPorted("a special point from a sahama (sahams_library)")),
+        };
+        let x = S::special_point(&nine, s.float("special_point_offset"), 0.0, 0.0, s.bool("special_point_after"), from);
+        put(s.str("special_point_symbol").to_string(), crate::py::rem(x, 360.0));
+    }
+    if s.bool("special_lagna_on") {
+        let (planet, speed) = (s.int("special_lagna_planet"), s.int("special_lagna_speed"));
+        let lon = S::special_lagna(&c.birth, planet as usize, speed as f64, s.bool("special_lagna_nodes_reverse"), s.int("sunrise_definition"), &c.cfg)?;
+        put(format!("{}{}", PLANET_ABBR[(planet - 1) as usize], speed), lon);
+    }
+    Ok(out)
 }
 
 /// The outer grahas and the house and graha arudhas as the charts draw them (basics.py `extra_points`).
@@ -183,9 +216,7 @@ pub fn key_info(req: &Request) -> Result<Value> {
         coerce::string(n).ok_or_else(|| Error::Invalid("name: a string".into()))?;
     }
     let c = ctx::from_body(&b)?;
-    if c.s.bool("special_point_on") || c.s.bool("special_lagna_on") {
-        return Err(Error::NotPorted("the user's special point and graha special lagna (time_search)"));
-    }
+    let users = user_points(&c)?;
     let extras = extra_points(&c, d)?;
-    Ok(json!(points_table(&c, d, &[], &extras)?))
+    Ok(json!(points_table(&c, d, &users, &extras)?))
 }

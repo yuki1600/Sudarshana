@@ -467,63 +467,165 @@ pub fn body_positions(s: &mut Swe, jd_ut: f64, cfg: &Config, names: &[&'static s
     positions_of(s, jd_ut, cfg, None, names, false)
 }
 
+/// One body of [`planet_positions`] (a graha, an outer planet, Rahu or Ketu), exactly as it computes it: what a search
+/// reads at each moment (time_search.body_longitude's `planet_positions(jd, cfg, birth)[body]`).
+pub fn body_place(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, name: &'static str) -> Result<Place> {
+    let node = matches!(name, "Rahu" | "Ketu");
+    if !node && planet_id(name) < 0 {
+        return Err(Error::Internal(format!("KeyError: {}", py::repr_str(name))));
+    }
+    let names: &[&'static str] = if node { &[] } else { std::slice::from_ref(&name) };
+    let out = positions_of(s, jd_ut, cfg, birth, names, node)?;
+    Ok(out.into_iter().find(|(n, _)| *n == name).expect("the body asked for").1)
+}
+
+pub mod eclipse;
+pub use eclipse::{next_eclipse, Eclipse};
+
 fn positions_of(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, names: &[&'static str], nodes: bool) -> Result<Positions> {
-    if cfg.siddhanta == 1 {
-        return Err(Error::NotPorted("the Sri Surya Siddhanta model"));
-    }
-    let mut topo = None;
-    if cfg.topocentric {
-        let b = birth.ok_or_else(|| Error::Value("topocentric positions need birth (lon/lat/altitude)".into()))?;
-        s.set_topo(b.longitude_east, b.latitude, b.altitude_m);
-        topo = Some((b.longitude_east, b.latitude, b.altitude_m));
-    }
-    let mut flags = calc_flags(cfg, jd_ut);
-    let sp = spec(cfg)?;
-    if !sp.computed() {
-        // sidereal mode: mean equinox, like the ayanamsa it is reduced by; the true-equinox ayanamsas take true-equinox positions
-        flags |= swe::FLG_NONUT;
-    }
-    let lon_east = birth.map(|b| b.longitude_east);
-    let (ay, ay_rate);
-    let star_plane = matches!(sp, Spec::StarPlane { .. });
-    if let Spec::StarPlane { ref star, target } = sp {
-        // sidereal positions on the invariable plane, shifted by the star
-        ay = -plane_shift(s, jd_ut, cfg, star, target)?;
-        ay_rate = plane_shift(s, jd_ut - 0.5, cfg, star, target)? - plane_shift(s, jd_ut + 0.5, cfg, star, target)?;
-        s.set_sid_mode(SSY_PLANE, 0.0, 0.0);
-        flags = (flags & !swe::FLG_NONUT) | swe::FLG_SIDEREAL;
-    } else {
-        ay = ayanamsa_value(s, jd_ut, cfg, lon_east)?;
-        ay_rate = ayanamsa_value(s, jd_ut + 0.5, cfg, lon_east)? - ayanamsa_value(s, jd_ut - 0.5, cfg, lon_east)?; // deg/day
-    }
-    let pack = |lon_trop: f64, lat: f64, speed_trop: f64, dist: f64, lat_speed: f64, dist_speed: f64| {
-        let lon = py::norm360(lon_trop - ay);
-        let speed = speed_trop - ay_rate;
-        Place { lon, lat, speed, retrograde: speed < 0.0, sign_index: py::index(lon, 30.0), deg_in_sign: py::rem(lon, 30.0), dist,
-                lat_speed, dist_speed }
-    };
-    let node_id = if cfg.nodes == Nodes::Mean { swe::MEAN_NODE } else { swe::TRUE_NODE };
-    let (mut raw, mut xx) = with_delta_t(s, jd_ut, cfg, |s| {
-        let mut raw = Vec::with_capacity(names.len());
-        for n in names {
-            raw.push(calc(s, cfg, jd_ut, planet_id(n), flags, topo)?);
-        }
-        Ok((raw, if nodes { calc(s, cfg, jd_ut, node_id, flags, topo)? } else { [0.0; 6] }))
-    })?;
-    if cfg.apparent_refraction && !cfg.true_positions && !star_plane {
-        let b = birth.ok_or_else(|| Error::Value("ApparentRefraction needs the birth place".into()))?;
-        // the sidereal longitude goes to swe_azalt as if it were the ecliptic of date
-        let mut refr = |row: [f64; 6]| {
-            let [lon, lat] = apparent_ecliptic(s, jd_ut, row[0] - ay, row[1], row[2], b);
-            [lon + ay, lat, row[2], row[3], row[4], row[5]]
-        };
-        raw = raw.into_iter().map(&mut refr).collect();
-        xx = refr(xx);
-    }
-    let mut out: Positions = names.iter().zip(&raw).map(|(n, r)| (*n, pack(r[0], r[1], r[3], r[2], r[4], r[5]))).collect();
+    let fr = Frame::new(s, jd_ut, cfg, birth, true)?;
+    let mut ids: Vec<i32> = names.iter().map(|n| planet_id(n)).collect();
     if nodes {
-        out.push(("Rahu", pack(xx[0], xx[1], xx[3], xx[2], xx[4], xx[5])));
-        out.push(("Ketu", pack(xx[0] + 180.0, -xx[1], xx[3], xx[2], -xx[4], xx[5])));
+        ids.push(node_id(cfg));
+    }
+    let rows = fr.rows(s, cfg, birth, &ids)?;
+    let mut out: Positions = names.iter().zip(&rows).map(|(n, r)| (*n, fr.place(n, r))).collect();
+    if nodes {
+        let xx = rows[names.len()];
+        out.push(("Rahu", fr.place("Rahu", &xx)));
+        out.push(("Ketu", fr.place("Ketu", &xx)));
     }
     Ok(out)
+}
+
+/// The node the settings use (Settings > Grahas: mean or true).
+pub fn node_id(cfg: &Config) -> i32 {
+    if cfg.nodes == Nodes::Mean {
+        swe::MEAN_NODE
+    } else {
+        swe::TRUE_NODE
+    }
+}
+
+/// A body's number for the library: a graha's, an outer planet's, or the node's for Rahu and Ketu (-1: none).
+pub fn body_id(name: &str, cfg: &Config) -> i32 {
+    if matches!(name, "Rahu" | "Ketu") {
+        node_id(cfg)
+    } else {
+        planet_id(name)
+    }
+}
+
+/// What a moment's positions are reduced by (positions.py `planet_positions`, before its bodies): the position flags,
+/// the ayanamsa and, once asked for, its rate a day (only the speeds need it); the topocentric place and the invariable
+/// plane's sidereal mode, which are the library's state, set again before each body. A search that reads only
+/// longitudes skips the rate, and the bodies of one moment share the frame: the same numbers, fewer computations (a
+/// star's ayanamsa costs a star's position each time).
+#[derive(Debug, Clone)]
+pub struct Frame {
+    pub jd_ut: f64,
+    flags: i32,
+    sp: Spec,
+    ay: f64,
+    ay_rate: Option<f64>,
+    topo: Option<(f64, f64, f64)>,
+    lon_east: Option<f64>,
+}
+
+impl Frame {
+    /// A moment's frame: its ayanamsa, and its rate too with `rate`.
+    pub fn new(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>, rate: bool) -> Result<Frame> {
+        if cfg.siddhanta == 1 {
+            return Err(Error::NotPorted("the Sri Surya Siddhanta model"));
+        }
+        let mut topo = None;
+        if cfg.topocentric {
+            let b = birth.ok_or_else(|| Error::Value("topocentric positions need birth (lon/lat/altitude)".into()))?;
+            s.set_topo(b.longitude_east, b.latitude, b.altitude_m);
+            topo = Some((b.longitude_east, b.latitude, b.altitude_m));
+        }
+        let mut flags = calc_flags(cfg, jd_ut);
+        let sp = spec(cfg)?;
+        if !sp.computed() {
+            // sidereal mode: mean equinox, like the ayanamsa it is reduced by; the true-equinox ayanamsas take true-equinox positions
+            flags |= swe::FLG_NONUT;
+        }
+        let lon_east = birth.map(|b| b.longitude_east);
+        let ay = if let Spec::StarPlane { ref star, target } = sp {
+            // sidereal positions on the invariable plane, shifted by the star
+            flags = (flags & !swe::FLG_NONUT) | swe::FLG_SIDEREAL;
+            -plane_shift(s, jd_ut, cfg, star, target)?
+        } else {
+            ayanamsa_value(s, jd_ut, cfg, lon_east)?
+        };
+        let mut fr = Frame { jd_ut, flags, sp, ay, ay_rate: None, topo, lon_east };
+        if rate {
+            fr.rate(s, cfg)?;
+        }
+        Ok(fr)
+    }
+
+    fn star_plane(&self) -> bool {
+        matches!(self.sp, Spec::StarPlane { .. })
+    }
+
+    pub fn has_rate(&self) -> bool {
+        self.ay_rate.is_some()
+    }
+
+    /// The ayanamsa's motion a day (deg), computed the first time it is asked for.
+    pub fn rate(&mut self, s: &mut Swe, cfg: &Config) -> Result<f64> {
+        if let Some(r) = self.ay_rate {
+            return Ok(r);
+        }
+        let jd = self.jd_ut;
+        let r = match &self.sp {
+            Spec::StarPlane { star, target } => plane_shift(s, jd - 0.5, cfg, star, *target)? - plane_shift(s, jd + 0.5, cfg, star, *target)?,
+            _ => ayanamsa_value(s, jd + 0.5, cfg, self.lon_east)? - ayanamsa_value(s, jd - 0.5, cfg, self.lon_east)?, // deg/day
+        };
+        self.ay_rate = Some(r);
+        Ok(r)
+    }
+
+    /// The library's rows of the bodies `ids` (see [`body_id`]) at the frame's moment, refraction applied.
+    pub fn rows(&self, s: &mut Swe, cfg: &Config, birth: Option<&Birth>, ids: &[i32]) -> Result<Vec<[f64; 6]>> {
+        if let Some((lon, lat, alt)) = self.topo {
+            s.set_topo(lon, lat, alt); // nothing when the place is the one set
+        }
+        if self.star_plane() {
+            s.set_sid_mode(SSY_PLANE, 0.0, 0.0);
+        }
+        let (jd_ut, flags, topo) = (self.jd_ut, self.flags, self.topo);
+        let mut raw = with_delta_t(s, jd_ut, cfg, |s| ids.iter().map(|&id| calc(s, cfg, jd_ut, id, flags, topo)).collect::<Result<Vec<_>>>())?;
+        if cfg.apparent_refraction && !cfg.true_positions && !self.star_plane() {
+            let b = birth.ok_or_else(|| Error::Value("ApparentRefraction needs the birth place".into()))?;
+            // the sidereal longitude goes to swe_azalt as if it were the ecliptic of date
+            for row in raw.iter_mut() {
+                let [lon, lat] = apparent_ecliptic(s, jd_ut, row[0] - self.ay, row[1], row[2], b);
+                *row = [lon + self.ay, lat, row[2], row[3], row[4], row[5]];
+            }
+        }
+        Ok(raw)
+    }
+
+    /// A body's place from its row (the node's for Rahu and Ketu), as planet_positions gives it. The frame has its rate.
+    pub fn place(&self, name: &str, r: &[f64; 6]) -> Place {
+        let ay_rate = self.ay_rate.expect("a frame with its rate");
+        let pack = |lon_trop: f64, lat: f64, speed_trop: f64, dist: f64, lat_speed: f64, dist_speed: f64| {
+            let lon = py::norm360(lon_trop - self.ay);
+            let speed = speed_trop - ay_rate;
+            Place { lon, lat, speed, retrograde: speed < 0.0, sign_index: py::index(lon, 30.0), deg_in_sign: py::rem(lon, 30.0), dist,
+                    lat_speed, dist_speed }
+        };
+        if name == "Ketu" {
+            pack(r[0] + 180.0, -r[1], r[3], r[2], -r[4], r[5])
+        } else {
+            pack(r[0], r[1], r[3], r[2], r[4], r[5])
+        }
+    }
+
+    /// A body's longitude from its row: its place's, without the speed.
+    pub fn lon(&self, name: &str, r: &[f64; 6]) -> f64 {
+        py::norm360(if name == "Ketu" { r[0] + 180.0 } else { r[0] } - self.ay)
+    }
 }

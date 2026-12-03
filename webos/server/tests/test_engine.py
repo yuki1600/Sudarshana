@@ -846,6 +846,154 @@ class TestModeCharts(unittest.TestCase):
                     self.assertEqual(got, want, (route, body))
 
 
+@unittest.skipUnless(HAVE, "the Rust engine is not built (./start.sh builds it)")
+class TestSearches(unittest.TestCase):
+    """core_logic/time_search beside the engine's search.rs on random moments, bodies and targets under settings that
+    change them (the ayanamsa kinds, true nodes, topocentric, Swiss Ephemeris 2.02, a star on the invariable plane), and
+    the routes built on it."""
+
+    CFGS = [E.EphemerisConfig(), dataclasses.replace(E.EphemerisConfig(), ayanamsa="LAHIRI", nodes="true"),
+            dataclasses.replace(E.EphemerisConfig(), ayanamsa="TROPICAL"),
+            dataclasses.replace(E.EphemerisConfig(), ayanamsa="PUSHYA_PAKSHA", swisseph_202=True),
+            dataclasses.replace(E.EphemerisConfig(), ayanamsa="CUSTOM_STAR", custom_star=",alVir", custom_star_fixed_plane=True),
+            dataclasses.replace(E.EphemerisConfig(), ayanamsa="RAMAN", topocentric=True, nodes="true")]
+    BIRTHS = [E.BirthData(1990, 5, 17, 14.5, 5.5, 77.59, 12.97, 920.0, True, "", 1010.0, 25.0), E.BirthData(1869, 10, 2, 7.2, 4.8, 69.6, 21.64),
+              E.BirthData(2001, 1, 20, 23.9, -5.0, -74.0, 40.7), E.BirthData(1950, 6, 21, 12.0, 0.0, 18.0, 69.6)]
+
+    def same(self, name, python, *args):
+        """The engine's function beside the Python's: the same answer, or both refuse (a search that finds nothing, a
+        house system the latitude has none of)."""
+        try:
+            want = json.loads(json.dumps(python()))
+        except Exception:
+            want = "raises"
+        try:
+            got = call(name, *args)
+        except ValueError:
+            got = "raises"
+        self.assertEqual(got, want, (name, args[:6]))
+
+    def test_longitude_events(self):
+        # a body, a difference, a sum or a midpoint reaching a value, forward or back, the lagna's too, with a stop
+        import random
+        from core_logic import time_search as S
+        rnd = random.Random(1)
+        for k in range(60):
+            cfg, birth = self.CFGS[k % len(self.CFGS)], self.BIRTHS[k % len(self.BIRTHS)]
+            jd = rnd.uniform(2380000, 2490000)
+            a = rnd.randrange(0 if k % 5 == 0 else 1, 10)
+            b = rnd.choice([None, None, rnd.randrange(1, 10)])
+            b = None if b == a else b
+            mode = rnd.choice(["diff", "diff", "sum", "mid"]) if b is not None else "diff"
+            target, back = rnd.choice([0.0, 30.0, 180.0, rnd.uniform(0, 360), -1.5]), rnd.random() < .5
+            stop = jd + rnd.choice([5, 40, 400]) if (rnd.random() < .3 and not back) else None
+            self.same("ts.longitude_event", lambda: S.longitude_event(jd, a, target, b, mode, back, cfg, birth, stop),
+                      jd, a, target, b, mode, back, dataclasses.asdict(cfg), dataclasses.asdict(birth), stop)
+
+    def test_every_search(self):
+        import random
+        from core_logic import time_search as S
+        rnd = random.Random(2)
+        for k in range(10):
+            cfg, birth = self.CFGS[k % len(self.CFGS)], self.BIRTHS[k % len(self.BIRTHS)]
+            c, bj = dataclasses.asdict(cfg), dataclasses.asdict(birth)
+            jd = rnd.uniform(2380000, 2490000)
+            name = rnd.choice(["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu", "Uranus", "Neptune", "Pluto"])
+            part, speed = rnd.choice([30.0, 360.0 / 27.0]), rnd.choice([None, S.MAX_SPEED[name]])
+            span, step = (40.0, 3.0) if name == "Moon" else (400.0, 10.0)
+            outer = name in ("Uranus", "Neptune", "Pluto")     # Finance reads them without a place
+            lon = (lambda t: E.planet_positions(t, cfg, include_outer=True)[name]["lon"]) if outer else E.longitude_func(name, cfg, birth)
+            self.same("ts.part_entries", lambda: S.part_entries(lon, jd, jd + span, part, step, speed), name, jd, jd + span, part, step, speed, c,
+                      None if outer else bj)
+            p, fwd, back = rnd.randrange(3, 10), rnd.random() < .5, rnd.random() < .5
+            if not (p >= 8 and cfg.nodes == "mean"):     # the mean nodes never turn: the Python would search for ever
+                self.same("ts.retrograde_station", lambda: S.retrograde_station(jd, p, fwd, cfg), jd, p, fwd, c)
+                self.same("ts.retrograde_period", lambda: S.retrograde_period(jd, p, fwd, cfg), jd, p, fwd, c)
+            a, b, tg = rnd.randrange(1, 10), rnd.choice([None, 1, 2]), rnd.uniform(0, 360)
+            b = None if b == a else b
+            for fn in ("event_period", "half_cycle_period"):
+                self.same("ts." + fn, lambda: getattr(S, fn)(jd, a, tg, b, "diff", back, cfg, birth), jd, a, tg, b, "diff", back, c, bj)
+            m, pv = rnd.choice([1, 2, 3, 9, 12, 60]), rnd.randrange(1, 10)
+            self.same("ts.varga_window", lambda: S.varga_window(jd, pv, m, cfg, birth), jd, pv, m, c, bj)
+            ps, sg = rnd.randrange(1, 10), rnd.choice([None, rnd.randrange(12)])
+            self.same("ts.sign_window", lambda: S.sign_window(jd, ps, sg, back, cfg, birth), jd, ps, sg, back, c, bj)
+            pr, sd = rnd.randrange(1, 10), rnd.randrange(4)
+            self.same("ts.ecliptic_rise_set", lambda: S.ecliptic_rise_set(jd, pr, birth, sd, back, cfg), jd, pr, bj, sd, back, c)
+            system, rl = rnd.choice(["EQUAL", "PLACIDUS", "RASI", "EQUAL_PADA", "KOCH"]), rnd.uniform(0, 360)
+            self.same("ts.cusps_by_reference", lambda: S.cusps_by_reference(birth, rl, system, cfg), bj, rl, system, c)
+            spd, nr = rnd.choice([1, 5, 12]), rnd.random() < .5
+            self.same("ts.special_lagna", lambda: S.special_lagna(birth, pr, spd, nr, sd, cfg), bj, pr, spd, nr, sd, c)
+            sign, trop, d = rnd.randrange(12), rnd.random() < .5, rnd.randrange(6)
+            self.same("ts.solar_year", lambda: S.solar_year(jd, back, sign, trop, cfg), jd, back, sign, trop, c)
+            self.same("ts.solar_month", lambda: S.solar_month(jd, back, trop, cfg), jd, back, trop, c)
+            self.same("ts.lunar_year", lambda: S.lunar_year(jd, back, d, sign, cfg), jd, back, d, sign, c)
+            self.same("ts.lunar_month", lambda: S.lunar_month(jd, back, d, cfg), jd, back, d, c)
+            self.same("ts.lunar_day", lambda: S.lunar_day(jd, back, cfg), jd, back, c)
+            self.same("ts.fortnight", lambda: S.fortnight(jd, back, cfg), jd, back, c)
+            kind, eb = rnd.choice(["solar", "lunar"]), rnd.choice([None, birth])
+            self.same("next_eclipse", lambda: E.next_eclipse(jd, kind, eb, back, cfg), jd, kind, eb and dataclasses.asdict(eb), back, c)
+            pts = [rnd.uniform(0, 360) for _ in range(10)]
+            dg, mi, se, after = rnd.uniform(0, 30), rnd.randrange(60), rnd.uniform(0, 60), rnd.random() < .5
+            for frm, val, kw in (("planet", 3, {"planet": 3}), ("saham", 123.4, {"saham": 123.4}), ("sign", 7, {"sign": 7}),
+                                 ("midpoint", [2, 9], {"midpoint": (2, 9)}), ("none", None, {})):
+                self.same("ts.special_point", lambda: S.special_point(pts, dg, mi, se, after, **kw), pts, dg, mi, se, after, frm, val)
+
+    def test_the_calendar_year(self):
+        # the Calendar tab: signs, retrogressions, gandanta, combustion (both rules), conjunctions, eclipses, samvatsaras
+        import random
+        rnd = random.Random(6)
+        variants = [{}, {"combustion_classical": True}, {"nodes": "true", "ayanamsa": "LAHIRI"}, {"ayanamsa": "TROPICAL"}, {"ayanamsa": "PUSHYA_PAKSHA"}]
+        for i, b in enumerate(TestEngine.births()[:3] + random_births(2, 61)):
+            body = {"birth": b, "settings": variants[i % len(variants)], "year": rnd.choice([1800, 1947, 2024, 2025, 2400, rnd.randrange(1800, 2401)])}
+            self.assertEqual(*both("POST", "/api/timeline", body), body)
+        for bad in (1799, 2401, "x", None):
+            (es, _), (ps, _) = both("POST", "/api/timeline", {"birth": TestEngine.births()[0], "year": bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_muhurta(self):
+        # the Muhurta tab: a day's panchang and muhurtas under each lunar month naming, and the finder for every event over
+        # a month, for a person too (tarabala, chandrabala), at places across the globe
+        import random
+        rnd = random.Random(8)
+        self.assertEqual(*both("GET", "/api/muhurta/events"))
+        events = [e["id"] for e in both("GET", "/api/muhurta/events")[0][1]]
+        places = TestEngine.births()[:4] + random_births(3, 81)
+        for i, b in enumerate(places):
+            day = dict(b, year=rnd.choice([1990, 2024, 2025, 2026]), month=rnd.randint(1, 12), day=rnd.randint(1, 28))
+            body = {"birth": day, "lunar": ["purnimanta", "amanta", "saura"][i % 3], "settings": rnd.choice([{}, {"ayanamsa": "LAHIRI"}, {"sunrise_definition": 2}])}
+            self.assertEqual(*both("POST", "/api/muhurta/day", body), body)
+        for i, ev in enumerate(events):
+            b = places[i % len(places)]
+            body = {"birth": dict(b, year=rnd.choice([2024, 2025, 2026]), month=rnd.randint(1, 12)), "event": ev,
+                    "natal": places[(i + 1) % len(places)] if i % 2 else None}
+            self.assertEqual(*both("POST", "/api/muhurta/find", body), body)
+        for bad in ({"event": "nope"}, {"event": 5}, {}):
+            (es, _), (ps, _) = both("POST", "/api/muhurta/find", {"birth": places[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        self.assertEqual(*both("POST", "/api/muhurta/find", {"birth": places[0], "event": "nope"}))   # the detail too
+
+    def test_the_users_special_points(self):
+        # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
+        # houses from a graha's moment in each house system
+        import random
+        rnd = random.Random(4)
+        polar = {"year": 1950, "month": 6, "day": 21, "hour_local": 12.0, "tz_east_hours": 1.0, "longitude_east": 18.0, "latitude": 69.6, "place": "Tromso"}
+        for i, b in enumerate(TestEngine.births()[:4] + random_births(3, 5) + [polar]):
+            for _ in range(4):
+                s = {"special_point_on": rnd.random() < .7, "special_point_symbol": rnd.choice(["SP", "Ju9", "X"]), "special_point_offset": rnd.uniform(0, 359),
+                     "special_point_after": rnd.random() < .5, "special_point_kind": rnd.choice(["planet", "sign", "midpoint"]),
+                     "special_point_planet": rnd.randrange(10), "special_point_planet2": rnd.randrange(10), "special_point_sign": rnd.randrange(12),
+                     "special_lagna_on": rnd.random() < .7, "special_lagna_planet": rnd.randrange(1, 10), "special_lagna_speed": rnd.randrange(1, 25),
+                     "special_lagna_nodes_reverse": rnd.random() < .5, "sunrise_definition": rnd.randrange(4)}
+                if rnd.random() < .4:
+                    s.update(bhava_ref=rnd.randrange(1, 10), house_type_graha=rnd.randrange(3, 11))
+                d = rnd.choice([1, 9, 10, 3])
+                self.assertEqual(*both("POST", "/api/key_info", {"birth": b, "settings": s, "division": d}, crash_ok=True), (i, s, d))
+                spec = rnd.choice([{"kind": "bhava", "d": 1}, {"kind": "varga", "d": d}, {"kind": "bhava", "d": 9}])
+                body = {"birth": b, "settings": s, "spec": spec, "view": rnd.choice(["standard", "special_lagna"])}
+                self.assertEqual(*both("POST", "/api/panel", body, crash_ok=True), body)
+
+
 def _local_hours(ts: int) -> dict:
     """A UTC-like count of local seconds as the zone form sends it: date and decimal hours (whole minutes)."""
     import datetime as dt

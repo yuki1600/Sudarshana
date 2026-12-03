@@ -20,10 +20,12 @@ mod files;
 pub mod keyinfo;
 mod longevity;
 mod modes;
+mod muhurta;
 pub mod panel;
 mod places;
 mod sky;
 mod strengths;
+pub mod timeline;
 
 pub use files::sample_charts;
 
@@ -85,6 +87,10 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/dasa/sum_of_longitudes", handler: dasa::sum_of_longitudes },
     Route { method: "POST", path: "/api/modes/progression", handler: modes::progression },
     Route { method: "POST", path: "/api/longevity", handler: longevity::longevity },
+    Route { method: "POST", path: "/api/timeline", handler: timeline::timeline },
+    Route { method: "GET", path: "/api/muhurta/events", handler: muhurta::events },
+    Route { method: "POST", path: "/api/muhurta/day", handler: muhurta::muhurta_day },
+    Route { method: "POST", path: "/api/muhurta/find", handler: muhurta::muhurta_find },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {
@@ -187,7 +193,6 @@ pub(crate) fn body(req: &Request) -> Result<Value> {
 }
 
 /// What `_found` does for a route: a ValueError (a search or a date out of range) is the form's to show, 422.
-#[allow(dead_code)]
 pub(crate) fn found<T>(r: Result<T>) -> Result<T> {
     r.map_err(|e| match e {
         Error::Value(m) => Error::Invalid(m),

@@ -193,6 +193,9 @@ places database and the IANA zones, and these routes: `/api/sky`, `/api/settings
 `/api/countries`, `/api/states`, `/api/places`, `/api/zone`, `/api/timezone`, `/api/step`, `/api/strengths`,
 `/api/bars`, `/api/aspect_table`, `/api/yogas`, `/api/yogas/list`, `/api/dasas`, `/api/dasa` and its commands, `/api/dasa/best`, `/api/modes/progression`, `/api/longevity`, each of them for a mode's moved chart too (`adjust`) (engine/README.md keeps
 the list). Each is identical to the Python, not merely close.
+Then (2026-12-03) the searches: time_search whole (`search.rs`), the eclipses and a civil day's panchanga, and on them the Calendar
+tab (`/api/timeline`, 0.07 s for the Python's 0.30) and the Muhurta tab (`/api/muhurta/day`, `/api/muhurta/find`, 0.1 s for 0.6), the
+user's special lagna and point in Key Info and the chart panes, and a bhava chart's houses from a graha's moment.
 Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 
 The zones: the server's zoneinfo and the engine both read one copy of the IANA files, `webos/data/zoneinfo` (refreshed
@@ -203,10 +206,10 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 |---|---|---|---|
 | 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords and the panchanga) **but for** eclipses and the Surya Siddhanta model |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
-| 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used |
+| 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used. **Begun:** daily_panchanga (the Muhurta tab's day) |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. The progressions and the Longevity tab done too (`/api/modes/progression`, `/api/longevity`) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
-| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain |
+| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Begun:** time_search whole, the eclipses, the Calendar and Muhurta tabs |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya |
 | 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only |
 
