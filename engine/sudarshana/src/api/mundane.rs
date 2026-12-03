@@ -464,3 +464,17 @@ pub fn lifecycle(req: &Request) -> Result<Value> {
         Ok(json!({"title": format!("Natal Chart (cycle {})", n + 1), "birth": crate::birth::to_json(&moved), "start": when(&moved)?.isoformat()}))
     })())
 }
+
+/// POST /api/chart/move_lagna (MoveLagnaReq): "Change birthtime to move lagna to the next / previous sign", the moment
+/// a minute past the lagna's sign change (charts.move_lagna).
+pub fn move_lagna(req: &Request) -> Result<Value> {
+    let b = body(req)?;
+    let forward = b.get("forward").and_then(coerce::boolean).ok_or_else(|| Error::Invalid("forward: a boolean".into()))?;
+    let c = ctx::from_body(&b)?;
+    found_or_overflow((|| {
+        let (since, until) = S::varga_window(c.birth.jd_ut(), 0, 1.0, &c.cfg, Some(&c.birth))?;
+        let jd = c.birth.jd_ut() + if forward { until + 1.0 / 1440.0 } else { -since - 1.0 / 1440.0 };
+        let moved = local(&c.birth, jd);
+        Ok(json!({"birth": crate::birth::to_json(&moved), "start": when(&moved)?.isoformat()}))
+    })())
+}

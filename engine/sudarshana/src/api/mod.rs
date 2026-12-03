@@ -103,6 +103,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/modes/prasna", handler: mundane::prasna },
     Route { method: "POST", path: "/api/modes/nisheka", handler: mundane::nisheka },
     Route { method: "POST", path: "/api/modes/lifecycle", handler: mundane::lifecycle },
+    Route { method: "POST", path: "/api/chart/move_lagna", handler: mundane::move_lagna },
     Route { method: "POST", path: "/api/modes/tajaka", handler: tajaka::tajaka },
     Route { method: "POST", path: "/api/modes/tithi_pravesha", handler: tajaka::tithi_pravesha },
     Route { method: "POST", path: "/api/modes/tithi_pravesha/months", handler: tajaka::tithi_pravesha_months },

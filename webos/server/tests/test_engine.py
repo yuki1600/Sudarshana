@@ -1174,6 +1174,16 @@ class TestSearches(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/transit/ahead", {"birth": births[0], "natal": births[1], **bad})
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_moving_the_lagna(self):
+        # "Change birthtime to move lagna to the next / previous sign", at a polar place too
+        import random
+        rnd = random.Random(19)
+        polar = {"year": 1950, "month": 6, "day": 21, "hour_local": 12.0, "tz_east_hours": 1.0, "longitude_east": 18.0, "latitude": 69.6, "place": "Tromso"}
+        for b in TestEngine.births()[:6] + random_births(4, 91) + [polar]:
+            for fwd in (True, False):
+                body = {"birth": b, "forward": fwd, "settings": rnd.choice([{}, {"ayanamsa": "LAHIRI"}, {"house_type": 4}])}
+                self.assertEqual(*both("POST", "/api/chart/move_lagna", body), body)
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system
