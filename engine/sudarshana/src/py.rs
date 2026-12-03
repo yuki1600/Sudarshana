@@ -99,9 +99,19 @@ pub fn repr_str(s: &str) -> String {
     out
 }
 
-/// Python's `str.strip()`: whitespace as Python counts it (Unicode's, and the four separators \x1c-\x1f).
+/// Python's `str.isspace()` of one character: Unicode's whitespace, and the four separators \x1c-\x1f.
+pub fn is_space(c: char) -> bool {
+    c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
+}
+
+/// Python's `str.strip()`: whitespace as Python counts it.
 pub fn strip(s: &str) -> &str {
-    s.trim_matches(|c: char| c.is_whitespace() || ('\x1c'..='\x1f').contains(&c))
+    s.trim_matches(is_space)
+}
+
+/// Python's `str.split()`: the words between runs of whitespace as Python counts it.
+pub fn split(s: &str) -> impl Iterator<Item = &str> {
+    s.split(is_space).filter(|w| !w.is_empty())
 }
 
 /// Python's `float(text)`: surrounding whitespace, underscores between digits, inf and nan allowed.
@@ -123,6 +133,62 @@ pub fn parse_float(text: &str) -> Option<f64> {
         return None;
     }
     clean.parse().ok()
+}
+
+/// Python's `str.splitlines()`: lines split at \n, \r, \r\n, \v, \f, \x1c-\x1e, \x85, \u2028 and \u2029, the
+/// breaks dropped, no empty last line for a final break.
+pub fn splitlines(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut chars = s.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        let brk = matches!(c, '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}');
+        if !brk {
+            continue;
+        }
+        out.push(&s[start..i]);
+        let mut next = i + c.len_utf8();
+        if c == '\r' {
+            if let Some(&(j, '\n')) = chars.peek() {
+                chars.next();
+                next = j + 1;
+            }
+        }
+        start = next;
+    }
+    if start < s.len() {
+        out.push(&s[start..]);
+    }
+    out
+}
+
+/// Python's `int(text)` of ASCII text, in base 10: surrounding whitespace, a sign, digits with single underscores between
+/// them. `Some(None)` for a number past an i64 (an int Python has, which no option takes); None where Python raises.
+pub fn parse_int(text: &str) -> Option<Option<i64>> {
+    let t = strip(text);
+    let (neg, body) = match t.as_bytes().first() {
+        Some(b'+') => (false, &t[1..]),
+        Some(b'-') => (true, &t[1..]),
+        _ => (false, t),
+    };
+    let b = body.as_bytes();
+    if b.is_empty() || !b[0].is_ascii_digit() || !b[b.len() - 1].is_ascii_digit() {
+        return None;
+    }
+    let mut digits = String::new();
+    for (i, &c) in b.iter().enumerate() {
+        match c {
+            b'0'..=b'9' => digits.push(c as char),
+            b'_' if b[i - 1] != b'_' => {}
+            _ => return None,
+        }
+    }
+    let n: i128 = match digits.parse::<i128>() {
+        Ok(n) => n,
+        Err(_) => return Some(None),
+    };
+    let n = if neg { -n } else { n };
+    Some(i64::try_from(n).ok())
 }
 
 /// Python's `int(x)` of a float: towards zero; None where Python raises (nan, infinity).

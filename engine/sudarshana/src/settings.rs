@@ -81,6 +81,16 @@ pub fn set_defaults(given: &Map<String, Value>) -> Result<()> {
     Ok(())
 }
 
+/// An option's choices (None for one without: a switch, a number or a text) and its default in force, by its key.
+pub fn option_of(key: &str) -> Option<(Option<Vec<Value>>, Value)> {
+    let o = options().iter().find(|o| o.key == key)?;
+    let choices = match &o.ty {
+        Type::Choice(c) => Some(c.clone()),
+        _ => None,
+    };
+    Some((choices, default_of(o)))
+}
+
 fn default_of(o: &Opt) -> Value {
     let d = DEFAULTS.read().unwrap_or_else(|e| e.into_inner());
     d.as_ref().and_then(|m| m.get(&o.key)).cloned().unwrap_or_else(|| o.default.clone())

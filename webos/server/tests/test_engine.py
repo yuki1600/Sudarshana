@@ -1493,6 +1493,34 @@ class TestChartViews(unittest.TestCase):
             self.assertEqual((es, ps), (status, status), path)
         self.assertIsNone(engine.ENGINE.handle("GET", "/api/rodden/+1", "", b""))
 
+    def test_preferences_ini(self):
+        # export with any settings, and the exported text read back; lines written in other ways (signs, underscores,
+        # spaces, nan, duplicate keys, other line breaks, a per-dasa value)
+        import random
+        rnd = random.Random(24)
+        for i in range(12):
+            s = dict(rnd.choice(self.VARIANTS), aspect_full=rnd.choice([60, 100]), year_length=rnd.choice([365.25, 360.0, 365.2425]),
+                     special_point_symbol=rnd.choice(["SP", "X"]), nodes=rnd.choice(["mean", "true"]), pushkara_patel=rnd.random() < .5)
+            (es, eb), (ps, pb) = both("POST", "/api/ini/export", {"settings": s})
+            self.assertEqual((es, eb), (ps, pb), s)
+            self.assertEqual(*both("POST", "/api/ini/parse", {"content": eb["content"]}), s)
+        self.assertEqual(*both("POST", "/api/ini/export", {}))
+        lines = ["UserSelectedAyanamsa=1", " D9Preference = 2 ", "HoraPreference=+3", "D3Preference=1_0", "D10Preference=0_3", "YearLength=0 365.5",
+                 "YearDefinition=1 3", "YearDefinition=0 7", "YearLength=0 360.5\x1f2", "AspectValueMax=60.5", "AspectValueMax=nan", "TrueNodes=1", "PushkaraBhagaJP=0",
+                 "CustomStarCode=,alTau", "SpecialPointPlanetIndex=3", "SpecialPointPlanetIndex1=5", "Unknown=1", "noequals", "MunthaPreference=9",
+                 "SunriseDefinition=99999999999999999999", "DeltaFromUserSelectedAyanamsa=0.5", "UserSelectedAyanamsa=0017", "HouseTypeWanted=4"]
+        for _ in range(30):
+            text = rnd.choice(["\n", "\r\n", "\r", "\x0c", " "]).join(rnd.sample(lines, rnd.randrange(1, len(lines))))
+            self.assertEqual(*both("POST", "/api/ini/parse", {"content": text}), text)
+        for text in ("YearLength=0 nan", "YearLength=0 nan\nYearLength=0 365.5", "AspectValueMax=inf"):
+            (es, eb), (ps, pb) = both("POST", "/api/ini/parse", {"content": text}, crash_ok=True)
+            self.assertEqual(es, ps, text)
+            if ps != 500:
+                self.assertEqual(eb, pb, text)
+        for bad in ({}, {"content": 3}):
+            (es, _), (ps, _) = both("POST", "/api/ini/parse", bad)
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_remedies_and_reference_pages(self):
         for path in ("/api/remedies/topics", "/api/calculations/topics", "/api/colors"):
             self.assertEqual(*both("GET", path), path)

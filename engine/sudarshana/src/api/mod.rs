@@ -26,6 +26,7 @@ mod festivals;
 mod finance;
 mod files;
 mod houses;
+mod ini;
 mod insights;
 mod jamakkol;
 pub mod keyinfo;
@@ -117,6 +118,8 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/colors", handler: remedies::colors },
     Route { method: "GET", path: "/api/rodden", handler: rodden::listing },
     Route { method: "GET", path: "/api/rodden/{}", handler: rodden::chart },
+    Route { method: "POST", path: "/api/ini/parse", handler: ini::parse },
+    Route { method: "POST", path: "/api/ini/export", handler: ini::export },
     Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
     Route { method: "GET", path: "/api/countries", handler: places::countries },
     Route { method: "GET", path: "/api/states", handler: places::states },
