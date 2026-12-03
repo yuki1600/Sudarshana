@@ -98,14 +98,16 @@ pub fn user_points(c: &Ctx) -> Result<Vec<(String, f64)>> {
     };
     let nine = c.nine();
     if s.bool("special_point_on") {
-        // the Python builds every kind's argument, the sahama's too, whose day or night birth is day_lords'
-        crate::ephemeris::day_lords(&mut swisseph::lock(), &c.birth, &c.cfg, true, 0, 1)?;
+        // the Python builds every kind's argument, the sahama's too (a day or night birth by day_lords)
+        let is_day = crate::ephemeris::day_lords(&mut swisseph::lock(), &c.birth, &c.cfg, true, 0, 1)?["is_day"].as_bool().unwrap_or(true);
+        let saham = *crate::sahams::saham_longitudes(&nine[..8], is_day).get(s.int("special_point_saham") as usize)
+            .ok_or_else(|| Error::Internal("IndexError: list index out of range".into()))?;
         let (p1, p2) = (s.int("special_point_planet") as usize, s.int("special_point_planet2") as usize);
         let from = match s.str("special_point_kind") {
             "planet" => PointFrom::Planet(p1),
             "sign" => PointFrom::Sign(s.int("special_point_sign")),
             "midpoint" => PointFrom::Midpoint(p1, p2),
-            _ => return Err(Error::NotPorted("a special point from a sahama (sahams_library)")),
+            _ => PointFrom::Saham(saham),
         };
         let x = S::special_point(&nine, s.float("special_point_offset"), 0.0, 0.0, s.bool("special_point_after"), from);
         put(s.str("special_point_symbol").to_string(), crate::py::rem(x, 360.0));

@@ -19,7 +19,8 @@ const RASI_MULT: [i64; 12] = [7, 10, 8, 4, 10, 5, 7, 8, 9, 5, 11, 12];
 const GRAHA_MULT: [i64; 7] = [5, 5, 8, 5, 10, 7, 5];
 const EKADHIPATYA_PAIRS: [(usize, usize); 5] = [(0, 7), (1, 6), (2, 5), (8, 11), (9, 10)];
 
-fn table(parasara: &[bool; 6]) -> [[[u8; 12]; 8]; 8] {
+/// The bindus of each owner's rows (BINDUS), the six disputed Parasara cells as `parasara` sets them.
+pub fn table(parasara: &[bool; 6]) -> [[[u8; 12]; 8]; 8] {
     let mut t = [[[0u8; 12]; 8]; 8];
     for o in 0..8 {
         for c in 0..8 {

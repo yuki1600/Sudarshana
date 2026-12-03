@@ -21,12 +21,15 @@ mod files;
 pub mod keyinfo;
 mod longevity;
 mod modes;
+mod mundane;
 mod muhurta;
 mod panchanga;
 pub mod panel;
 mod places;
 mod sky;
 mod strengths;
+mod tajaka;
+mod transit;
 pub mod timeline;
 
 pub use files::sample_charts;
@@ -88,6 +91,21 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/dasa/transit_correlation", handler: dasa::transit_correlation },
     Route { method: "POST", path: "/api/dasa/sum_of_longitudes", handler: dasa::sum_of_longitudes },
     Route { method: "POST", path: "/api/modes/progression", handler: modes::progression },
+    Route { method: "POST", path: "/api/modes/mundane", handler: mundane::mundane },
+    Route { method: "POST", path: "/api/modes/angular_return", handler: mundane::angular_return },
+    Route { method: "POST", path: "/api/modes/special_search", handler: mundane::special_search },
+    Route { method: "GET", path: "/api/sahams", handler: mundane::sahams_list },
+    Route { method: "POST", path: "/api/modes/transit", handler: mundane::transit },
+    Route { method: "POST", path: "/api/modes/prasna", handler: mundane::prasna },
+    Route { method: "POST", path: "/api/modes/nisheka", handler: mundane::nisheka },
+    Route { method: "POST", path: "/api/modes/lifecycle", handler: mundane::lifecycle },
+    Route { method: "POST", path: "/api/modes/tajaka", handler: tajaka::tajaka },
+    Route { method: "POST", path: "/api/modes/tithi_pravesha", handler: tajaka::tithi_pravesha },
+    Route { method: "POST", path: "/api/modes/tithi_pravesha/months", handler: tajaka::tithi_pravesha_months },
+    Route { method: "POST", path: "/api/modes/pravesha", handler: tajaka::pravesha },
+    Route { method: "POST", path: "/api/transit", handler: transit::transit },
+    Route { method: "POST", path: "/api/transit/calendar", handler: transit::transit_calendar },
+    Route { method: "POST", path: "/api/transit/correlation", handler: transit::correlation },
     Route { method: "POST", path: "/api/longevity", handler: longevity::longevity },
     Route { method: "POST", path: "/api/timeline", handler: timeline::timeline },
     Route { method: "GET", path: "/api/muhurta/events", handler: muhurta::events },

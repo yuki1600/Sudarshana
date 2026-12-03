@@ -249,7 +249,7 @@ fn search(name: &str, a: &Value) -> Result<Value, String> {
             let go = if name == "event_period" { S::event_period } else { S::half_cycle_period };
             pair(go(f(a, 0), i(a, 1) as usize, f(a, 2), opt_usize(a, 3), mode(4)?, b(a, 5), &cfg, birth.as_ref()))?
         }
-        "varga_window" => pair(S::varga_window(f(a, 0), i(a, 1) as usize, i(a, 2), &cfg_at(3), birth_at(4).as_ref()))?,
+        "varga_window" => pair(S::varga_window(f(a, 0), i(a, 1) as usize, f(a, 2), &cfg_at(3), birth_at(4).as_ref()))?,
         "sign_window" => pair(S::sign_window(f(a, 0), i(a, 1) as usize, a[2].as_i64(), b(a, 3), &cfg_at(4), birth_at(5).as_ref()))?,
         "ecliptic_rise_set" => {
             let birth = birth_at(2).ok_or("birth")?;

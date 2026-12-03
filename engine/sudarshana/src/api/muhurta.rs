@@ -196,7 +196,7 @@ fn eras(g_year: i64, g_month: i64, m: i64) -> (i64, i64, i64) {
 /// calendars.lunar_month: the lunar month of the day that begins at `sunrise_jd` (`tithi`: 0..29 then). A month holding
 /// no Sankranti is Adhika and takes the name of the next; one holding two is named by the first and the second is
 /// Kshaya, lost from the year.
-fn lunar_month(sunrise_jd: f64, tithi: i64, cfg: &Config, g_year: i64, g_month: i64) -> Result<Map<String, Value>> {
+pub(crate) fn lunar_month(sunrise_jd: f64, tithi: i64, cfg: &Config, g_year: i64, g_month: i64) -> Result<Map<String, Value>> {
     let sun = S::body_longitude(1, cfg, None)?;
     let start = S::lunar_month(sunrise_jd, true, 2, cfg)?;
     let end = S::lunar_month(sunrise_jd, false, 2, cfg)?;

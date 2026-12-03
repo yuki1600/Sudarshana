@@ -195,8 +195,10 @@ places database and the IANA zones, and these routes: `/api/sky`, `/api/settings
 the list). Each is identical to the Python, not merely close.
 Then (2026-12-03) the searches: time_search whole (`search.rs`), the eclipses and a civil day's panchanga, and on them the Calendar
 tab (`/api/timeline`, 0.07 s for the Python's 0.30), the Muhurta tab (`/api/muhurta/day`, `/api/muhurta/find`, 0.1 s for 0.6), the
-Panchanga tab and its texts (`/api/panchanga`, `/api/panchanga/text`), the festivals (`/api/festivals`, 0.5 s for 1.5), the user's
-special lagna and point in Key Info and the chart panes, and a bhava chart's houses from a graha's moment.
+Panchanga tab and its texts (`/api/panchanga`, `/api/panchanga/text`), the festivals (`/api/festivals`, 0.5 s for 1.5), every mode
+that finds a chart (`/api/modes/*`: the Mundane form, returns, the Special Search, Tajaka, the Pravesha charts, Prasna, Nisheka,
+Lifecycle), the Transits tab's views, calendar and correlation, the user's special lagna and point in Key Info and the chart
+panes, and a bhava chart's houses from a graha's moment.
 Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
 
 The zones: the server's zoneinfo and the engine both read one copy of the IANA files, `webos/data/zoneinfo` (refreshed
@@ -210,7 +212,7 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used. **Done** but for tithi_pravesha: the Panchanga and Muhurta tabs, the festivals |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. The progressions and the Longevity tab done too (`/api/modes/progression`, `/api/longevity`) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
-| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Begun:** time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals |
+| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Done** but for the Transits tab's domains and Finance's events: time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals, the modes, the Transits tab |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya |
 | 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only |
 

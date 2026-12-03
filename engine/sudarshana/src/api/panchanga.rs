@@ -255,7 +255,7 @@ fn dp_line(birth: &Birth, y: i32, m: i32, d: i32, cfg: &Config) -> Result<String
         }
         let b = Birth { hour_local: (j - midnight) * 24.0, ..noon.clone() };
         let sign = crate::lagnas::sign_of(build_chart(&mut swisseph::lock(), &b, cfg, "PORPHYRY", true)?.lagna_lon);
-        j += S::varga_window(j, 0, 1, cfg, Some(&b))?.1 + 1.0 / 1440.0;
+        j += S::varga_window(j, 0, 1.0, cfg, Some(&b))?.1 + 1.0 / 1440.0;
         rises.extend([SIGNS[sign.rem_euclid(12) as usize].to_string(), at(if end < j { end } else { j })]);
     }
     rises.resize(rises.len().max(24), String::new());

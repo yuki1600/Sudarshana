@@ -48,6 +48,8 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `GET /api/muhurta/events`, `POST /api/muhurta/day`, `POST /api/muhurta/find` (the Muhurta tab: a day's panchang and muhurtas, the month's search for an event) | 2026-12-03 |
 | `POST /api/panchanga`, `POST /api/panchanga/text` (the Panchanga tab and its Copy menu: the monthly panchanga, the DP format, the ephemeris at 5:30 am, the movements) | 2026-12-03 |
 | `GET /api/festivals/calendars`, `POST /api/festivals` (every regional calendar's observances of a year at a place; the year kept for the next calendar, as the Python keeps it) | 2026-12-03 |
+| `POST /api/modes/mundane`, `/angular_return`, `/special_search`, `/transit`, `/prasna`, `/nisheka`, `/lifecycle`, `/tajaka`, `/tithi_pravesha` (and `/months`), `/pravesha`, `GET /api/sahams` (every mode that finds or marks a chart) | 2026-12-03 |
+| `POST /api/transit`, `/api/transit/calendar`, `/api/transit/correlation` (the Transits tab's views, the Transit Calendar, Longitude Correlation) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
@@ -57,8 +59,8 @@ sign-strength rules, the ashtakavarga, Shadbala and Bhava Bala, vimsopaka and va
 engine, Tajaka's balas, the dasas and their year clocks, longevity (`ayurdaya.rs`), the places database and the IANA zones as Python's zoneinfo reads them (`zones.rs`),
 Python's datetime arithmetic where an answer carries a date (`pydt.rs`), the time searches (`search.rs`, core_logic/time_search: a
 longitude, difference, sum or midpoint reaching a value, sign and nakshatra entries, stations, the event spans, rising by the
-ecliptic, houses from a graha's moment, the user's special lagna and point, the calendar charts), the eclipses, and a civil day's
-panchanga (`panchanga.rs`, core_logic/daily_panchanga).
+ecliptic, houses from a graha's moment, the user's special lagna and point, the calendar charts), the eclipses, a civil day's
+panchanga (`panchanga.rs`, core_logic/daily_panchanga) and the 36 sahamas (`sahams.rs`).
 
 A search reads many moments, so the positions are split (`ephemeris::Frame`): a moment's ayanamsa once for every body read then,
 and its rate a day only when a speed is wanted. A star's ayanamsa (True Lahiri, Pushya Paksha) costs a star's position each

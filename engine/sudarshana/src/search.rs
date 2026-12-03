@@ -426,12 +426,12 @@ pub fn half_cycle_period(jd: f64, a: usize, target: f64, b: Option<usize>, mode:
     Ok((start, longitude_event(start + 0.0035, a, nxt, b, mode, false, cfg, birth, None)?))
 }
 
-/// (days since `p` entered its 30 / `multiplier` degree part, days until it leaves it): the later of the last moments
+/// (days since `p` entered its 30 / `multiplier` degree part (a whole number of parts a sign, or 2.25 for the nakshatras), days until it leaves it): the later of the last moments
 /// at either end of the part, the earlier of the next (so a retrograde body is followed); Ketu as Rahu.
-pub fn varga_window(jd: f64, p: usize, multiplier: i64, cfg: &Config, birth: Option<&Birth>) -> Result<(f64, f64)> {
+pub fn varga_window(jd: f64, p: usize, multiplier: f64, cfg: &Config, birth: Option<&Birth>) -> Result<(f64, f64)> {
     let p = if p == 9 { 8 } else { p };
-    let span = 30.0 / multiplier as f64;
-    let lo = (body_longitude(p, cfg, birth)?.at(jd)? * multiplier as f64 * 0.03333333333333333).trunc() * span;
+    let span = 30.0 / multiplier;
+    let lo = (body_longitude(p, cfg, birth)?.at(jd)? * multiplier * 0.03333333333333333).trunc() * span;
     let ev = |lon: f64, back: bool| longitude_event(jd, p, py::rem(lon, 360.0), None, Mode::Diff, back, cfg, birth, None);
     let (e1, e2) = (ev(lo, true)?, ev(lo + span, true)?);
     let entry = if e2 > e1 { e2 } else { e1 };

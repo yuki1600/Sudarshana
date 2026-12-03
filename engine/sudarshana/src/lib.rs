@@ -28,6 +28,7 @@ pub mod places;
 pub mod progression;
 pub mod py;
 pub mod pydt;
+pub mod sahams;
 pub mod search;
 pub mod settings;
 pub mod shadbala;

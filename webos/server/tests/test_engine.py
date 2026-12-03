@@ -1013,6 +1013,104 @@ class TestSearches(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/festivals", {"birth": dict(places[0], year=y)})
             self.assertEqual(es, ps, y)
 
+    def test_the_modes_searches(self):
+        # the Mundane form's every chart (the calendar charts, eclipses, a body's change of part, conjunctions, stations,
+        # a swearing-in) with their errors, the angular return, the Special Search (a natal point, sahama or sign, in
+        # vargas too), and the Transit, Prasna, Nisheka and Lifecycle modes
+        import random
+        rnd = random.Random(12)
+        self.assertEqual(*both("GET", "/api/sahams"))
+        kinds = ["solar_year", "solar_month", "lunar_year", "lunar_month", "lunar_day", "fortnight", "ardra", "eclipse", "planet_transit", "conjunction",
+                 "stationary", "swearing_in"]
+        divs = ["Rasi", "Nakshatra", "Navamsa", "D-2", "D-3", "D-10", "D-60", "D-144"]
+        births = TestEngine.births()[:4] + random_births(2, 3)
+        for i, b in enumerate(births):
+            for kind in kinds[i % 2::2]:
+                body = {"birth": b, "kind": kind, "backward": rnd.random() < .5, "in_mode": rnd.random() < .3, "body": rnd.randrange(10),
+                        "other": rnd.randrange(10), "angle": rnd.choice([0.0, 180.0, 90.0, rnd.uniform(0, 359)]), "division": rnd.choice(divs),
+                        "eclipse": rnd.choice(["lunar", "solar", "local"]), "at_max": rnd.random() < .5, "years": rnd.choice([0.0, 1.0, 2.5]),
+                        "days": rnd.choice([0.0, 10.0])}
+                if rnd.random() < .3:
+                    body["settings"] = rnd.choice([{"lunar_month_kind": 0, "lunar_tropical": True}, {"solar_tropical": True, "solar_year_sign": 3},
+                                                   {"nodes": "true"}, {"lunar_month_kind": 2, "lunar_year_sign": 5}])
+                self.assertEqual(*both("POST", "/api/modes/mundane", body), body)
+        for i, b in enumerate(births):
+            when = {"year": b["year"] + rnd.randrange(1, 70), "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": rnd.uniform(0, 23.9),
+                    "tz_east_hours": rnd.choice([0, 5.5, -5])}
+            reqs = [("/api/modes/angular_return", {"birth": b, "when": when, "a": rnd.randint(1, 9), "b": rnd.randint(1, 9), "backward": rnd.random() < .5}),
+                    ("/api/modes/transit", {"birth": b, "when": when}),
+                    ("/api/modes/nisheka", {"birth": b, "settings": rnd.choice([{}, {"ayanamsa": "LAHIRI"}])}),
+                    ("/api/modes/lifecycle", {"birth": b, "n": rnd.choice([1, -1]), "settings": rnd.choice([{}, {"lifecycle_kind": "TITHI"}, {"lifecycle_years": 60.0}])})]
+            for _ in range(3):
+                tgt = rnd.choice(["planet", "saham", "sign"])
+                reqs.append(("/api/modes/special_search", {"birth": b, "when": when, "body": rnd.randrange(10), "offset": rnd.choice([0.0, 90.0, rnd.uniform(0, 359)]),
+                                                           "ahead": rnd.random() < .5, "target": tgt, "value": rnd.randint(0, {"planet": 9, "saham": 35, "sign": 11}[tgt]),
+                                                           "backward": rnd.random() < .5, "division": rnd.choice([1, 1, 9, 10, 60])}))
+            for kind in ("108", "249", "nadi"):
+                reqs.append(("/api/modes/prasna", {"birth": b, "kind": kind, "n": rnd.randint(0, {"108": 109, "249": 250, "nadi": 1801}[kind]),
+                                                   "replace": rnd.random() < .5, "years": rnd.choice([0.0, 1.0]), "days": rnd.choice([0.0, 30.0])}))
+            for route, body in reqs:
+                self.assertEqual(*both("POST", route, body), body)
+        for bad in ({"target": "sign", "value": 12}, {"division": 13}, {"body": 10}):
+            body = {"birth": births[0], "when": {"year": 2001, "month": 2, "day": 3, "hour_local": 1, "tz_east_hours": 0}, **bad}
+            (es, _), (ps, _) = both("POST", "/api/modes/special_search", body)
+            self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_the_tajaka_and_pravesha_charts(self):
+        # the Tajaka chart of a year narrowed to its finer periods (each Muntha method, Tajaka year and the sunrise chart;
+        # Muntha method 2 past whole years is the Python's crash, the same 500 from both), the Tithi Pravesha year, months
+        # and days, and the Tithi, Nakshatra and Yoga Pravesha of each period, before or after a moment
+        import random
+        rnd = random.Random(13)
+        births = TestEngine.births()[:5] + random_births(2, 31)
+        for i, b in enumerate(births):
+            for _ in range(3):
+                s = rnd.choice([{}, {"muntha_method": 0}, {"muntha_method": 2}, {"tajaka_tropical": True}, {"tajaka_true_year": False},
+                                {"tajaka_tropical": True, "tajaka_true_year": False}, {"d9": 1}])
+                body = {"birth": b, "settings": s, "year": b["year"] + rnd.randrange(0, 90), "sunrise": rnd.random() < .3}
+                if rnd.random() < .6:
+                    body["month"] = rnd.randint(1, 12)
+                    if rnd.random() < .5:
+                        body.update(d25=rnd.randint(1, 12), h5=rnd.choice([0, rnd.randint(1, 12)]))
+                (es, eb), (ps, pb) = both("POST", "/api/modes/tajaka", body, crash_ok=True)
+                self.assertEqual(es, ps, body)
+                if ps != 500:
+                    self.assertEqual(eb, pb, body)
+            s = rnd.choice([{}, {"tp_solar_month": False}, {"ayanamsa": "LAHIRI"}])
+            y = b["year"] + rnd.randrange(0, 60)
+            when = {"year": y, "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": rnd.uniform(0, 23.9), "tz_east_hours": rnd.choice([0, 5.5])}
+            reqs = [("/api/modes/tithi_pravesha", {"birth": b, "settings": s, "year": y, "month": rnd.choice([0, 0, 1, 5, 13]), "day": rnd.choice([0, 0, 1, 15, 30])}),
+                    ("/api/modes/tithi_pravesha/months", {"birth": b, "settings": s, "year": y})]
+            reqs += [("/api/modes/pravesha", {"birth": b, "when": when, "kind": kind, "period": rnd.choice(["annual", "monthly", "fortnightly", "daily"]),
+                                              "before": rnd.random() < .5}) for kind in ("tithi", "nakshatra", "yoga")]
+            for route, body in reqs:
+                self.assertEqual(*both("POST", route, body), body)
+        self.assertEqual(*both("POST", "/api/modes/tajaka", {"birth": births[0], "year": births[0]["year"] - 1}))   # 422, its detail
+        self.assertEqual(*both("POST", "/api/modes/tithi_pravesha", {"birth": births[0], "year": 9001}))
+
+    def test_the_transits_tab(self):
+        # the Basic Transit Results views (each reference and varga), the Transit Calendar (steps, items, offsets; the
+        # murthis kept from row to row) and Longitude Correlation (Parasara's rule and the three by orb)
+        import random
+        from core_logic import varga_charts as V
+        rnd = random.Random(14)
+        births = TestEngine.births()[:5] + random_births(2, 41)
+        for i, nb in enumerate(births):
+            tb = dict(births[(i + 3) % len(births)], year=rnd.choice([2024, 2026, 1990]))
+            s = rnd.choice([{}, {"arudha_exceptions_bhava": False}, {"d9": 1, "d10": 2}, {"ayanamsa": "LAHIRI"}, {"av_definition": 0, "av_parasara_0": False}])
+            reqs = [("/api/transit", {"birth": tb, "natal": nb, "settings": s, "reference": rnd.randrange(3), "natal_varga": rnd.choice(V.DIVISIONS),
+                                      "transit_varga": rnd.choice([1, 1, 9, 10])}),
+                    ("/api/transit/calendar", {"birth": tb, "natal": nb, "settings": s, "step": rnd.choice([1.0, 0.5, 7.0, 30.0]), "count": rnd.randint(1, 20),
+                                               "items": rnd.sample(["moon", "lagna", "tara", "murthi", "av", "kakshya"], rnd.randint(1, 6)),
+                                               "natal_varga": rnd.choice([1, 9]), "transit_varga": rnd.choice([1, 9, 10]), "offset": rnd.choice([0, 3, 100])})]
+            reqs += [("/api/transit/correlation", {"birth": tb, "natal": nb, "settings": s, "threshold": rnd.choice([80.0, 50.0, 95.0]), "rule": rule,
+                                                   "orb": rnd.choice([1.0, 4.0, 10.0]), "division": rnd.choice([1, 9, 10, 60])}) for rule in (0, 1, 2, 3)]
+            for route, body in reqs:
+                self.assertEqual(*both("POST", route, body), body)
+        for bad in ({"step": 0}, {"count": 101}, {"items": ["x"]}, {"offset": 4001}):
+            (es, _), (ps, _) = both("POST", "/api/transit/calendar", {"birth": births[0], "natal": births[1], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system
@@ -1022,8 +1120,9 @@ class TestSearches(unittest.TestCase):
         for i, b in enumerate(TestEngine.births()[:4] + random_births(3, 5) + [polar]):
             for _ in range(4):
                 s = {"special_point_on": rnd.random() < .7, "special_point_symbol": rnd.choice(["SP", "Ju9", "X"]), "special_point_offset": rnd.uniform(0, 359),
-                     "special_point_after": rnd.random() < .5, "special_point_kind": rnd.choice(["planet", "sign", "midpoint"]),
+                     "special_point_after": rnd.random() < .5, "special_point_kind": rnd.choice(["planet", "sign", "midpoint", "saham"]),
                      "special_point_planet": rnd.randrange(10), "special_point_planet2": rnd.randrange(10), "special_point_sign": rnd.randrange(12),
+                     "special_point_saham": rnd.randrange(36),
                      "special_lagna_on": rnd.random() < .7, "special_lagna_planet": rnd.randrange(1, 10), "special_lagna_speed": rnd.randrange(1, 25),
                      "special_lagna_nodes_reverse": rnd.random() < .5, "sunrise_definition": rnd.randrange(4)}
                 if rnd.random() < .4:

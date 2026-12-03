@@ -50,7 +50,7 @@ pub(crate) fn moment_on(b: &Value, birth: &Birth) -> Result<Birth> {
 }
 
 /// modes._when: the moment a chart's form shows.
-fn when(b: &Birth) -> Result<DateTime> {
+pub(crate) fn when(b: &Birth) -> Result<DateTime> {
     pydt::when(i64::from(b.year), i64::from(b.month), i64::from(b.day), b.hour_local)
 }
 
