@@ -58,6 +58,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/astrocartography` (the sign and bhava bands and the grahas' lines over the world map; a graha's bands in the quadrant systems traced by latitude) | 2026-12-03 |
 | `POST /api/report` (Copy basic and complete calculations: Core Info, the Key Info list, the charts as text, the karakas, the ashtakavarga, the strengths, the avasthas, six dasas with their antardasas) | 2026-12-03 |
 | `POST /api/matching`, `GET /api/matching/matrix`, `POST /api/matching/detail`, `POST /api/matching/compare` (the Horoscope Matching Score, the pada table, the Ashta Kuta with the ancillary kutas, Dasa Kuta and Kuja dosha: `compat.rs`; two charts compared by area, their grid, cross aspects, the factors by area of life and the marriage dasas) | 2026-12-03 |
+| `GET /api/rodden`, `GET /api/rodden/{id}` (the Rodden library from databases/rodden.db: the list Open chart shows, kept once made, and each chart as a .vs file's text) | 2026-12-03 |
 | `GET /api/lore/nakshatra/{n}`, `/graha/{ab}`, `/rashi/{n}`, `/bhava/{n}`, `POST /api/lore/bhava_reading`, `GET /api/remedies/topics`, `POST /api/remedies/chart`, `GET /api/calculations/topics`, `GET /api/colors` (the lore pop-ups from data/lore and a bhava read for the chart with BPHS 11's tests; the remedies, BPHS 85-96's birth conditions; the reference pages) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,

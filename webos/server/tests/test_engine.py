@@ -1482,6 +1482,17 @@ class TestChartViews(unittest.TestCase):
             self.assertEqual((es, ps), (422, 422), bad)
         self.assertEqual(*both("POST", "/api/astrocartography", {"birth": {**b, "adjust": {"muntha": 33.0}}}))     # a Tajaka chart's Muntha moves nothing
 
+    def test_rodden_library(self):
+        # the list (the Python's sent gzipped) and charts by id; one that isn't there, an id past SQLite's integers
+        (es, eb), (ps, pb) = both("GET", "/api/rodden")
+        self.assertEqual((es, eb), (ps, pb))
+        for row in eb[:: max(1, len(eb) // 25)]:
+            self.assertEqual(*both("GET", "/api/rodden/%d" % row[0]), row[0])
+        for path, status in (("/api/rodden/999999999", 404), ("/api/rodden/9223372036854775808", 422)):
+            (es, _), (ps, _) = both("GET", path)
+            self.assertEqual((es, ps), (status, status), path)
+        self.assertIsNone(engine.ENGINE.handle("GET", "/api/rodden/+1", "", b""))
+
     def test_remedies_and_reference_pages(self):
         for path in ("/api/remedies/topics", "/api/calculations/topics", "/api/colors"):
             self.assertEqual(*both("GET", path), path)

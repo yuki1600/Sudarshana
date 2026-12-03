@@ -42,6 +42,7 @@ mod places;
 mod reading;
 mod remedies;
 mod report;
+mod rodden;
 mod sky;
 mod strengths;
 mod tables;
@@ -114,6 +115,8 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/remedies/chart", handler: remedies::chart_flags },
     Route { method: "GET", path: "/api/calculations/topics", handler: remedies::calculation_topics },
     Route { method: "GET", path: "/api/colors", handler: remedies::colors },
+    Route { method: "GET", path: "/api/rodden", handler: rodden::listing },
+    Route { method: "GET", path: "/api/rodden/{}", handler: rodden::chart },
     Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
     Route { method: "GET", path: "/api/countries", handler: places::countries },
     Route { method: "GET", path: "/api/states", handler: places::states },

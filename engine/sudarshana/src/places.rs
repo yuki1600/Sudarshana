@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::{paths, py, pydt, zones};
 
 /// An SQLite URI for a file path: '/' separators, everything but unreserved characters percent-encoded.
-fn uri(path: &Path) -> String {
+pub(crate) fn uri(path: &Path) -> String {
     let p = path.to_string_lossy().replace('\\', "/");
     let mut out = String::from(if p.starts_with('/') { "file://" } else { "file:///" });
     for b in p.bytes() {
@@ -44,7 +44,7 @@ fn sql_err(e: rusqlite::Error) -> Error {
 }
 
 /// A column's value as Python's sqlite3 gives it, then as JSON.
-fn json_of(v: Sql) -> Value {
+pub(crate) fn json_of(v: Sql) -> Value {
     match v {
         Sql::Null => Value::Null,
         Sql::Integer(i) => json!(i),
