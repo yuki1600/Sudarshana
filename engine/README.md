@@ -92,8 +92,10 @@ The Python stays the reference until the Rust matches it; nothing is rewritten i
 
 1. **Port the calculation** into `sudarshana/src/`, statement by statement, citing the same verses. Use `py::rem`,
    `py::floordiv` and `f64::powf` where the Python has `%`, `//` and `**`, `py::sum` where it has `sum()` of floats
-   (CPython's is a compensated sum: a plain `+=` loop differs in the last bit), `py::round` for `round(x, n)` and
-   `pydt` for its datetimes: they keep Python's results to the last bit.
+   (CPython's is a compensated sum: a plain `+=` loop differs in the last bit), `py::round` for `round(x, n)`,
+   `py::sin` and `py::cos` for `math.sin` and `math.cos` (optimized Rust on a Mac merges a sine and a cosine of one angle
+   into a call that rounds differently about 1 time in 100) and `pydt` for its datetimes: they keep Python's results to
+   the last bit.
    What isn't ported returns `Error::NotPorted`.
 2. **Prove it equal.** Expose it in `python/src/lib.rs` and compare it with the Python over many charts and settings in
    `webos/server/tests/test_engine.py`: the ephemeris matches to the last bit (2,730 cases of every ayanamsa, both

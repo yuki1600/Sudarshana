@@ -152,6 +152,18 @@ pub fn read_text(bytes: &[u8]) -> String {
     out.replace("\r\n", "\n").replace('\r', "\n")
 }
 
+/// Python's `math.sin`: the C library's, on its own. Optimized Rust on Apple's platforms turns a sine and a cosine of the
+/// same angle into one `__sincos_stret`, which differs from the separate calls in the last bit about 1 time in 100; the
+/// argument passed through `black_box` keeps the calls apart.
+pub fn sin(x: f64) -> f64 {
+    std::hint::black_box(x).sin()
+}
+
+/// Python's `math.cos`, kept apart from a sine of the same angle (see [`sin`]).
+pub fn cos(x: f64) -> f64 {
+    std::hint::black_box(x).cos()
+}
+
 /// `int(x // b)` for the sign and nakshatra indices.
 pub fn index(x: f64, b: f64) -> i64 {
     floordiv(x, b) as i64

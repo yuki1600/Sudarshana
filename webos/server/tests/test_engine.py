@@ -1444,6 +1444,26 @@ class TestChartViews(unittest.TestCase):
                         "name": rnd.choice(["", "Ramana Maharshi"]), "title": rnd.choice(["Natal Chart", "Rasi"]), "place": rnd.choice(["", "Tiruchuli, India"])}
                 self.assertEqual(*both("POST", "/api/report", body), body)
 
+    def test_astrocartography(self):
+        # the signs and lines; the bhava bands of the Lagna and of a graha in the equal and quadrant systems, the cusp in
+        # the middle or not; the charts it refuses
+        import random
+        rnd = random.Random(22)
+        for i, b in enumerate(self.births(4, 181)):
+            for of, system in ((None, None), ("Lagna", None), ("Lagna", rnd.choice([0, 1, 2, 4, 7])), (rnd.choice(["Sun", "Moon", "Saturn", "Ketu"]), None),
+                               (rnd.choice(["Mars", "Jupiter"]), rnd.choice([0, 2])), (rnd.choice(["Venus", "Mercury", "Rahu"]), rnd.choice([3, 4, 6, 9, 10]))):
+                s = {"house_cusp_in_middle": rnd.random() < .5, "ayanamsa": rnd.choice(["LAHIRI", "PUSHYA_PAKSHA", "TROPICAL"])}
+                body = {"birth": b, "settings": s, "bhava_of": of, "bhava_system": system}
+                (es, eb), (ps, pb) = both("POST", "/api/astrocartography", body, crash_ok=True)
+                self.assertEqual(es, ps, body)
+                if ps != 500:
+                    self.assertEqual(eb, pb, body)
+        b = TestEngine.births()[0]
+        for bad in ({"settings": {"topocentric": True}}, {"birth": {**b, "adjust": {"arc": 3.0}}}, {"bhava_of": "Uranus"}, {"bhava_system": 11}):
+            (es, _), (ps, _) = both("POST", "/api/astrocartography", {"birth": b, **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        self.assertEqual(*both("POST", "/api/astrocartography", {"birth": {**b, "adjust": {"muntha": 33.0}}}))     # a Tajaka chart's Muntha moves nothing
+
     def test_remedies_and_reference_pages(self):
         for path in ("/api/remedies/topics", "/api/calculations/topics", "/api/colors"):
             self.assertEqual(*both("GET", path), path)

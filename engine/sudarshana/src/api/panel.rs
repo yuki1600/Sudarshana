@@ -140,12 +140,16 @@ pub fn house_type(c: &Ctx, reference: usize) -> i64 {
     if reference != 0 { c.s.int("house_type_graha") } else { c.s.int("house_type") }
 }
 
-const SYSTEMS: [&str; 8] = ["PORPHYRY", "PLACIDUS", "KOCH", "REGIOMONTANUS", "CAMPANUS", "AXIAL_ROTATION", "POLICH_PAGE", "ALCABITUS"];
+pub const SYSTEMS: [&str; 8] = ["PORPHYRY", "PLACIDUS", "KOCH", "REGIOMONTANUS", "CAMPANUS", "AXIAL_ROTATION", "POLICH_PAGE", "ALCABITUS"];
 
 /// houses.py `_bhavas`: (start, middle, end) of the houses in the chosen system, from the lagna or Sun .. Ketu.
 pub fn bhavas(c: &Ctx, reference: usize) -> Result<Vec<Span>> {
+    bhavas_in(c, reference, house_type(c, reference))
+}
+
+/// [`bhavas`] in house system `t` (a Houses tab system) whatever the setting.
+pub fn bhavas_in(c: &Ctx, reference: usize, t: i64) -> Result<Vec<Span>> {
     let point = if reference == 0 { c.ch.lagna_lon } else { c.lon(REFS[reference]) };
-    let t = house_type(c, reference);
     let middle = c.s.bool("house_cusp_in_middle");
     if t < 3 {
         if c.s.bool("bhava_nodes_reversed") && (reference == 8 || reference == 9) {
@@ -157,7 +161,7 @@ pub fn bhavas(c: &Ctx, reference: usize) -> Result<Vec<Span>> {
         let cusps: Vec<f64> = (0..12).map(|i| point + 30.0 * i as f64).collect();
         return Ok(bhava_spans(point, t, &cusps, middle));
     }
-    let system = SYSTEMS[(t - 3) as usize];
+    let system = *SYSTEMS.get((t - 3) as usize).ok_or_else(|| Error::Internal(format!("KeyError: {t}")))?;
     let hc = if reference != 0 {
         // the houses of the moment the lagna reaches the reference's longitude
         crate::search::cusps_by_reference(&c.birth, point, system, &c.cfg)?

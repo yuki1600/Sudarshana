@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 
 mod aspect_table;
 mod ask;
+mod astrocarto;
 pub mod av;
 mod basics;
 mod chakras;
@@ -142,6 +143,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/chart/move_lagna", handler: mundane::move_lagna },
     Route { method: "POST", path: "/api/chart/ask", handler: ask::chart_ask },
     Route { method: "POST", path: "/api/report", handler: report::report },
+    Route { method: "POST", path: "/api/astrocartography", handler: astrocarto::astrocartography },
     Route { method: "POST", path: "/api/modes/tajaka", handler: tajaka::tajaka },
     Route { method: "POST", path: "/api/modes/tithi_pravesha", handler: tajaka::tithi_pravesha },
     Route { method: "POST", path: "/api/modes/tithi_pravesha/months", handler: tajaka::tithi_pravesha_months },
