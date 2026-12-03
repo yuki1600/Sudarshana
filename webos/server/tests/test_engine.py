@@ -972,6 +972,47 @@ class TestSearches(unittest.TestCase):
             self.assertEqual((es, ps), (422, 422), bad)
         self.assertEqual(*both("POST", "/api/muhurta/find", {"birth": places[0], "event": "nope"}))   # the detail too
 
+    def test_panchanga(self):
+        # the Panchanga tab (days from an offset) and its Copy menu: the monthly panchanga, its DP format with the rising
+        # signs, the ephemeris at 5:30 am, and the movements (sign and nakshatra entries, the aspects of Jyotish)
+        import random
+        rnd = random.Random(9)
+        places = TestEngine.births()[:4] + random_births(3, 91)
+        variants = [{}, {"ayanamsa": "LAHIRI", "nodes": "true"}, {"sunrise_definition": 2}, {"ayanamsa": "TROPICAL"}]
+        for i, b in enumerate(places):
+            body = {"birth": b, "settings": variants[i % len(variants)], "offset": rnd.randrange(-4000, 4000), "days": rnd.randint(1, 31)}
+            self.assertEqual(*both("POST", "/api/panchanga", body), body)
+        for i, kind in enumerate(["panchanga", "dp", "ephemeris", "movements"] * 2):
+            body = {"birth": places[i % len(places)], "settings": variants[i % len(variants)], "kind": kind, "year": rnd.choice([1900, 1980, 2025]),
+                    "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "days": rnd.choice([1, 7, 31])}
+            self.assertEqual(*both("POST", "/api/panchanga/text", body), body)
+        for bad in ({"kind": "x", "year": 2025, "month": 1}, {"kind": "dp", "year": 2025, "month": 13}, {"kind": "dp", "month": 1},
+                    {"kind": "dp", "year": 2025, "month": 1, "days": 367}):
+            (es, _), (ps, _) = both("POST", "/api/panchanga/text", {"birth": places[0], **bad})
+            self.assertEqual((es, ps), (422, 422), bad)
+        (es, _), (ps, _) = both("POST", "/api/panchanga", {"birth": places[0], "days": 32})
+        self.assertEqual((es, ps), (422, 422))
+
+    def test_festivals(self):
+        # every regional calendar's observances of a year at places across the globe (the far north's moonrises too), the
+        # other calendars' dates of each, and each day's tithi and month
+        import random
+        rnd = random.Random(10)
+        self.assertEqual(*both("GET", "/api/festivals/calendars"))
+        cals = [c["id"] for c in both("GET", "/api/festivals/calendars")[0][1]]
+        polar = {"year": 2024, "month": 6, "day": 21, "hour_local": 12.0, "tz_east_hours": 1.0, "longitude_east": 18.0, "latitude": 69.6, "place": "Tromso"}
+        places = TestEngine.births()[:3] + random_births(2, 101) + [polar]
+        for i, b in enumerate(places):
+            body = {"birth": dict(b, year=rnd.choice([1900, 1990, 2025, 2031])), "calendar": cals[i % len(cals)],
+                    "settings": rnd.choice([{}, {"ayanamsa": "LAHIRI"}, {"ayanamsa": "PUSHYA_PAKSHA", "sunrise_definition": 1}])}
+            self.assertEqual(*both("POST", "/api/festivals", body), body)
+        for cal in cals:     # each calendar of one place-year (the engine keeps the year, as the Python does)
+            self.assertEqual(*both("POST", "/api/festivals", {"birth": places[0], "calendar": cal}), cal)
+        self.assertEqual(*both("POST", "/api/festivals", {"birth": places[0], "calendar": "nope"}))   # 422, its detail
+        for y in (1, 9999):
+            (es, _), (ps, _) = both("POST", "/api/festivals", {"birth": dict(places[0], year=y)})
+            self.assertEqual(es, ps, y)
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system

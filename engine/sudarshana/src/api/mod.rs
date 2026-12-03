@@ -16,11 +16,13 @@ pub mod av;
 mod chart;
 mod dasa;
 pub mod ctx;
+mod festivals;
 mod files;
 pub mod keyinfo;
 mod longevity;
 mod modes;
 mod muhurta;
+mod panchanga;
 pub mod panel;
 mod places;
 mod sky;
@@ -91,6 +93,10 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/muhurta/events", handler: muhurta::events },
     Route { method: "POST", path: "/api/muhurta/day", handler: muhurta::muhurta_day },
     Route { method: "POST", path: "/api/muhurta/find", handler: muhurta::muhurta_find },
+    Route { method: "POST", path: "/api/panchanga", handler: panchanga::panchanga },
+    Route { method: "POST", path: "/api/panchanga/text", handler: panchanga::panchanga_text },
+    Route { method: "GET", path: "/api/festivals/calendars", handler: festivals::calendars },
+    Route { method: "POST", path: "/api/festivals", handler: festivals::festivals },
 ];
 
 fn matches(pattern: &str, path: &str) -> bool {

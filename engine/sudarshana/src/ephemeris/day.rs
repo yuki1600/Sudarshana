@@ -104,7 +104,7 @@ const YOGA_LORDS: [i64; 9] = [7, 4, 9, 6, 1, 2, 3, 8, 5];
 const SIGN_LORDS: [i64; 12] = [3, 6, 4, 2, 1, 4, 6, 3, 5, 7, 7, 5];
 
 /// The karana (0 Bava .. 6 Vishti, 7 Sakuna, 8 Chatushpada, 9 Naga, 10 Kimstughna) of the k-th half tithi.
-fn karana_index(k: i64) -> i64 {
+pub fn karana_index(k: i64) -> i64 {
     if k == 0 {
         return 10;
     }

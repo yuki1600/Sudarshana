@@ -46,6 +46,8 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds) | 2026-12-02 |
 | `POST /api/timeline` (the Calendar tab's year: signs, retrogressions, gandanta, combustion, conjunctions, eclipses, samvatsaras) | 2026-12-03 |
 | `GET /api/muhurta/events`, `POST /api/muhurta/day`, `POST /api/muhurta/find` (the Muhurta tab: a day's panchang and muhurtas, the month's search for an event) | 2026-12-03 |
+| `POST /api/panchanga`, `POST /api/panchanga/text` (the Panchanga tab and its Copy menu: the monthly panchanga, the DP format, the ephemeris at 5:30 am, the movements) | 2026-12-03 |
+| `GET /api/festivals/calendars`, `POST /api/festivals` (every regional calendar's observances of a year at a place; the year kept for the next calendar, as the Python keeps it) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
 sunrise, sunset and the transits, the day or night of a moment, the special lagnas, the shadow points and kalavelas,
