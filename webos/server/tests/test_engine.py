@@ -1136,6 +1136,25 @@ class TestSearches(unittest.TestCase):
         (es, _), (ps, _) = both("POST", "/api/pinda-transits", {"birth": TestEngine.births()[0], "star": 27, "sign": 0})
         self.assertEqual((es, ps), (422, 422))
 
+    def test_finance_events(self):
+        # the Finance tab's overlays over windows that overlap (kept 60-day blocks taken, new ones searched side by side,
+        # a period found in two searches taken once): sign entries, conjunctions and oppositions (the outer planets' too),
+        # retrogression and combustion (both rules), the chosen tithis, eclipses, before 1970 too, and the span's limits
+        import random
+        rnd = random.Random(17)
+        day = 86400000
+        for i, b in enumerate(TestEngine.births()[:3] + random_births(1, 71)):
+            base = rnd.choice([1700000000000, 1600000000000, -300000000000, 1735000000000]) + i * 7 * day
+            s = rnd.choice([{}, {"combustion_classical": True}, {"ayanamsa": "LAHIRI", "nodes": "true"}])
+            for a, z in ((base, base + 90 * day), (base + 20 * day, base + 140 * day), (base - 200 * day, base + 30 * day), (base + 7 * day, base + 8 * day)):
+                body = {"birth": b, "settings": s, "start_ms": a, "end_ms": z, "tithis": rnd.choice([[15, 30], [8, 23], [1, 15]]),
+                        "kinds": rnd.choice([None, ["ingress", "station"], ["conjunction"], ["phase", "eclipse", "combustion"], []])}
+                self.assertEqual(*both("POST", "/api/finance/events", body), body)
+        for bad in ({"start_ms": 10, "end_ms": 5}, {"start_ms": 0, "end_ms": 4 * 365 * day}):
+            self.assertEqual(*both("POST", "/api/finance/events", {"birth": TestEngine.births()[0], **bad}))
+        (es, _), (ps, _) = both("POST", "/api/finance/events", {"birth": TestEngine.births()[0], "start_ms": 0, "end_ms": day, "tithis": [15]})
+        self.assertEqual((es, ps), (422, 422))
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system

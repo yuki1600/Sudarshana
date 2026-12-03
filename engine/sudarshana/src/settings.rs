@@ -189,6 +189,12 @@ impl Settings {
         Ok(s)
     }
 
+    /// The settings as one string, every option with its value (the given or the default) and the per-dasa options: a
+    /// key for what a request's results are kept under, as the Python keys them by the settings' model_dump_json.
+    pub fn canonical(&self) -> String {
+        serde_json::json!([self.values, self.per_dasa]).to_string()
+    }
+
     /// A setting with some options changed, as the Python's `SettingsIn(ayanamsa=..., ...)`.
     pub fn with(mut self, changes: &[(&str, Value)]) -> Result<Settings> {
         for (k, v) in changes {

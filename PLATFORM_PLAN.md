@@ -212,7 +212,7 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used. **Done** but for tithi_pravesha: the Panchanga and Muhurta tabs, the festivals |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. The progressions and the Longevity tab done too (`/api/modes/progression`, `/api/longevity`) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
-| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Done** but for the Transits tab's domains and Finance's events: time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals, the modes, the Transits tab |
+| 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Done** but for the Transits tab's domains: time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals, the modes, the Transits tab, Finance's events, Laghu Parasari, the pinda transits |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya |
 | 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only |
 

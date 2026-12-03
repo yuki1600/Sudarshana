@@ -17,6 +17,7 @@ mod chart;
 mod dasa;
 pub mod ctx;
 mod festivals;
+mod finance;
 mod files;
 pub mod keyinfo;
 mod laghu;
@@ -110,6 +111,7 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/transit/correlation", handler: transit::correlation },
     Route { method: "POST", path: "/api/laghu_parasari", handler: laghu::laghu_parasari },
     Route { method: "POST", path: "/api/pinda-transits", handler: pinda::pinda_transits },
+    Route { method: "POST", path: "/api/finance/events", handler: finance::finance_events },
     Route { method: "POST", path: "/api/longevity", handler: longevity::longevity },
     Route { method: "POST", path: "/api/timeline", handler: timeline::timeline },
     Route { method: "GET", path: "/api/muhurta/events", handler: muhurta::events },
