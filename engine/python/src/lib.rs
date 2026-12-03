@@ -58,6 +58,14 @@ fn sample_charts() -> Vec<(String, String)> {
     sudarshana::api::sample_charts()
 }
 
+/// Pin the engine's clock to a moment (unix seconds), or None for the computer's: the parity checks of answers that
+/// depend on "now".
+#[pyfunction]
+#[pyo3(signature = (at=None))]
+fn pin_clock(at: Option<i64>) {
+    sudarshana::pydt::pin_clock(at);
+}
+
 /// The routes the engine serves: [(method, path)].
 #[pyfunction]
 fn routes() -> Vec<(&'static str, &'static str)> {
@@ -336,6 +344,7 @@ fn sudarshana_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(version, m)?)?;
     m.add_function(wrap_pyfunction!(swisseph_version, m)?)?;
     m.add_function(wrap_pyfunction!(routes, m)?)?;
+    m.add_function(wrap_pyfunction!(pin_clock, m)?)?;
     m.add_function(wrap_pyfunction!(sample_charts, m)?)?;
     m.add_function(wrap_pyfunction!(serves, m)?)?;
     m.add_function(wrap_pyfunction!(handle, m)?)?;

@@ -3253,6 +3253,7 @@ dependencies = [
  "serde",
  "serde_json",
  "swisseph",
+ "traditions",
 ]
 
 [[package]]
@@ -3916,6 +3917,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
+]
+
+[[package]]
+name = "traditions"
+version = "0.2.0"
+dependencies = [
+ "serde_json",
+ "xalen-chinese",
+ "xalen-ephem",
+ "xalen-houses",
+ "xalen-iching",
+ "xalen-lalkitab",
+ "xalen-numerology",
+ "xalen-time",
+ "xalen-western",
+ "xalen-world",
 ]
 
 [[package]]
@@ -4652,6 +4669,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "xalen-chinese"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1702d994ba4748b22261d96a09a2a0845ce6fcb537971fea9565c5f8770b06be"
+dependencies = [
+ "serde",
+ "xalen-time",
+]
+
+[[package]]
 name = "xalen-coords"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4691,6 +4718,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "xalen-iching"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c23c668ee14891cca530b1c1e01bbb75dbf00d59f69775d85cbd6de6c367784"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "xalen-lalkitab"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2fd02dc7c3b9bbcfb87af9c09674690cd8f0d1f6a934f3305c3f0a0e6b86c42e"
+dependencies = [
+ "serde",
+ "xalen-coords",
+]
+
+[[package]]
+name = "xalen-numerology"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc7840271e590d28c5866f139656a33e4ea0b3a820532fb01243334302db1271"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "xalen-star-anchors"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4715,6 +4770,27 @@ checksum = "7582fa1ab50f5c7dee62853f3576e2f2e564f1ddd5c5c3cdc77c740754efe507"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "xalen-western"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cdced4a53c654ac436eb755a73211ce0a06c4ca916ef1156690c137e244000b5"
+dependencies = [
+ "serde",
+ "xalen-coords",
+ "xalen-time",
+]
+
+[[package]]
+name = "xalen-world"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "10c5a092c47e29aba91816d807bde93bd1f532a14b40fb45b4b65066f854619a"
+dependencies = [
+ "serde",
+ "xalen-chinese",
 ]
 
 [[package]]

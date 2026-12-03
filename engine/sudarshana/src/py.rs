@@ -191,6 +191,19 @@ pub fn parse_int(text: &str) -> Option<Option<i64>> {
     Some(i64::try_from(n).ok())
 }
 
+/// Python's `bool()` of a JSON value: null, false, 0, "" and empty lists and objects are false.
+pub fn truthy(v: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
+}
+
 /// Python's `int(x)` of a float: towards zero; None where Python raises (nan, infinity).
 pub fn trunc(x: f64) -> Option<i64> {
     (x.is_finite() && x.abs() < 9.2e18).then(|| x.trunc() as i64)

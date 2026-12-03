@@ -73,6 +73,21 @@ class TestEngine(unittest.TestCase):
         self.assertTrue(all(0 <= p["lon"] < 360 and isinstance(p["retrograde"], bool) for p in r.json().values()))
         self.assertIn("content-security-policy", r.headers)   # the site's headers on the engine's answers too
 
+    def test_big_answers_are_gzipped_once(self):
+        # a database's megabytes: gzipped for a client that takes it and kept (the same bytes the second time), plain for
+        # one that doesn't; a small answer is the gzip middleware's as before
+        c = client()
+        a = c.get("/api/mundane/data/disasters", headers={"accept-encoding": "gzip"})
+        self.assertEqual((a.status_code, a.headers.get("content-encoding"), a.headers.get("vary")), (200, "gzip", "Accept-Encoding"))
+        self.assertIn("content-security-policy", a.headers)
+        n = len(engine._GZIPPED)
+        b = c.get("/api/mundane/data/disasters", headers={"accept-encoding": "gzip"})
+        self.assertEqual((b.json(), len(engine._GZIPPED)), (a.json(), n))
+        plain = c.get("/api/mundane/data/disasters", headers={"accept-encoding": "identity"})
+        self.assertIsNone(plain.headers.get("content-encoding"))
+        self.assertEqual(plain.json(), a.json())
+        self.assertNotEqual(c.get("/api/settings/schema", headers={"accept-encoding": "gzip"}).headers.get("vary"), None)
+
     def test_sign_in_gate_still_applies(self):
         with mock.patch.object(auth, "REQUIRED", True):
             self.assertEqual(client().get("/api/settings/schema").status_code, 401)
@@ -1520,6 +1535,66 @@ class TestChartViews(unittest.TestCase):
         for bad in ({}, {"content": 3}):
             (es, _), (ps, _) = both("POST", "/api/ini/parse", bad)
             self.assertEqual((es, ps), (422, 422), bad)
+
+    def test_mundane_databases(self):
+        # each set as the Research tab is sent it (the Python's gzipped), one that isn't there, the Overview's cards
+        from server import mundane_data
+        for name in (*mundane_data.SETS, "nope"):
+            (es, eb), (ps, pb) = both("GET", "/api/mundane/data/%s" % name)
+            self.assertEqual((es, eb), (ps, pb), name)
+        self.assertEqual(*both("GET", "/api/mundane/summary"))
+        # patterns: the events' factors and the control sample drawn with Python's random.Random; selections of every
+        # size, repeated and unknown ids, a span under a year (widened), past the cap, other settings; bodies pydantic refuses
+        import random
+        ids = sorted(mundane_data._index())
+        rnd = random.Random(31)
+        cases = [rnd.sample(ids, n) for n in (1, 2, 30, 400)] + [[ids[0]] * 3 + ["nope"], rnd.sample(ids, 5003), []]
+        same_day = [i for i in ids if i.startswith("sp-")][:2]
+        for k, sel in enumerate(cases + [same_day]):
+            body = {"ids": sel, "settings": dict(self.VARIANTS[k % len(self.VARIANTS)], topocentric=k % 2 == 1)}
+            (es, eb), (ps, pb) = both("POST", "/api/mundane/patterns", body)
+            self.assertEqual((es, eb), (ps, pb), len(sel))
+        for bad in ({}, {"ids": "x"}, {"ids": [1]}, {"ids": ["x"] * 20001}, {"ids": [], "settings": 3}):
+            (es, _), (ps, _) = both("POST", "/api/mundane/patterns", bad)
+            self.assertEqual((es, ps), (422, 422), str(bad)[:40])
+
+    def test_traditions(self):
+        # every sub tab, both clocks pinned to one moment (the progressions, returns, ages, time lords and numerology's
+        # year run to "now"); every house system, either sex, names, both numerologies; a system it lacks, a year before
+        # the common era; bodies pydantic refuses
+        import random
+        from datetime import datetime
+        from server import traditions
+        rnd = random.Random(29)
+        births = self.births(6, 211) + [dict(self.POLAR, year=-500, month=3, day=2)]
+        for at in (1796000000, 1514764800 + 86400 * 400 + 3723):
+            class Pinned(datetime):
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime.fromtimestamp(at, tz)
+            engine.ENGINE.pin_clock(at)
+            try:
+                with mock.patch.object(traditions, "datetime", Pinned):
+                    traditions._part.cache_clear()
+                    for i, b in enumerate(births):
+                        for part in traditions.PARTS:
+                            body = {"birth": b, "settings": self.VARIANTS[i % len(self.VARIANTS)], "part": part,
+                                    "house_system": rnd.choice(traditions.HOUSE_SYSTEMS), "male": rnd.random() < .5,
+                                    "person": rnd.choice(["", "Rama", "Sita Devi", "Ñandú Ō"]), "chaldean": rnd.random() < .5}
+                            (es, eb), (ps, pb) = both("POST", "/api/traditions", body, crash_ok=True)
+                            self.assertEqual(es, ps, (part, b))
+                            if ps != 500:
+                                self.assertEqual(eb, pb, (part, b))
+            finally:
+                engine.ENGINE.pin_clock(None)
+                traditions._part.cache_clear()
+        b = births[0]
+        for body, status in (({"birth": b, "part": "western", "house_system": "nope"}, 422), ({"birth": b, "part": "tarot"}, 422),
+                             ({"birth": b, "part": "numerology", "person": "x" * 121}, 422), ({"birth": b, "part": "iching", "male": "maybe"}, 422),
+                             ({"part": "iching"}, 422)):
+            (es, eb), (ps, pb) = both("POST", "/api/traditions", body)
+            self.assertEqual((es, ps), (status, status), body)
+        self.assertEqual(*both("POST", "/api/traditions", {"birth": b, "part": "western", "house_system": "nope"}))
 
     def test_remedies_and_reference_pages(self):
         for path in ("/api/remedies/topics", "/api/calculations/topics", "/api/colors"):

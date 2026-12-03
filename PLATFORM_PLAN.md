@@ -205,7 +205,12 @@ Then (step 8, 2026-12-03) the chart's own pages: the Report (`/api/report`, the 
 Key Info mode and Strengths list (`/api/table`), a chart pane's menu (`/api/chart/ask`), Jamakkol, the Chakras wheels, the
 Vimsottari seeds, Starlight's Planets tab (`/api/graha_insights`) and its bhava readings, horoscope matching whole (`compat.rs`, `/api/matching/compare`),
 the Astrocartography tab, and the files the desktop app needs offline: the lore pop-ups, the remedies, the Calculations tab, the colours.
-Not yet: the Surya Siddhanta model (the engine declines it; the Python answers).
+Then (2026-12-03) the last of the routes: the Rodden library, preferences `.ini` files, the Mundane tab's Research
+databases with their patterns and control samples (Python's `random.Random`, seeded as Python seeds it), and the
+Traditions tab (the Chinese lunar date, and the `traditions` crate now linked into the engine). Every `/api` route is the
+engine's but Finance's prices and symbol search, which need the network (online-only), and the sign-in (each platform's own).
+Not yet: the Surya Siddhanta model (the engine declines it; the Python answers), a mode's moved bodies in two places,
+and inputs no form sends (digits of other scripts, numbers past 64 bits): each `Error::NotPorted`.
 
 The zones: the server's zoneinfo and the engine both read one copy of the IANA files, `webos/data/zoneinfo` (refreshed
 from the tzdata package by `webos/tools/zoneinfo.py`), so a birth's zone is the same on the web, on macOS and on
@@ -213,14 +218,14 @@ Windows (which has no system copy), whatever the computer's own tz files say.
 
 | Order | Subsystem | Python lines (approx.) | Why this order |
 |---|---|---|---|
-| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords and the panchanga) **but for** eclipses and the Surya Siddhanta model |
+| 1 | ephemeris, time, Delta-T, ayanamsa | 1,600 | Everything depends on it. **Done** (with the day lords, the panchanga and the eclipses) **but for** the Surya Siddhanta model |
 | 2 | natal_chart, varga_charts, house_systems, special lagnas, upagrahas | 2,600 | The chart itself |
 | 3 | panchanga, daily_panchanga, tithi_pravesha | 1,400 | Small, widely used. **Done** but for tithi_pravesha: the Panchanga and Muhurta tabs, the festivals |
 | 4 | dasa_systems, dashas, conditional_dasas | 2,600 | Large, heavy on dates. **Done** for the Dasas tab: the 49 dasas, a derived chart's dasa fitted to its span, the commands, the best dasa. The progressions and the Longevity tab done too (`/api/modes/progression`, `/api/longevity`) |
 | 5 | shadbala, ashtakavarga, sign_strength, avasthas, kakshyas | 2,900 | Numerical loops: big speed gain |
 | 6 | time_search, transits, muhurta | 1,300+ | Searches: the biggest speed gain. **Done** (2026-12-03): time_search whole, the eclipses, the Calendar, Muhurta and Panchanga tabs, the festivals, the modes, the Transits tab with its domains, Finance's events, Laghu Parasari, the pinda transits |
 | 7 | yoga_engine, compatibility, tajika, KP, ayurdaya | 4,000 | Rule tables. **Done:** the yoga engine, Tajaka's balas, ayurdaya, KP, horoscope matching (the score, the Ashta Kuta, two charts compared) |
-| 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only |
+| 8 | the rest, and the calculating parts of `server/` | the remainder | Leaves Python as routes only. **Done** (2026-12-03): every route but Finance's prices (online-only) |
 
 The routes that only read files (chart files, samples, places, lore, remedies, festivals, the lists) are ported as
 the desktop app needs them; they protect nothing, but an offline app can't do without them.

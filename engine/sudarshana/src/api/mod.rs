@@ -36,6 +36,7 @@ mod lore;
 mod modes;
 mod mundane;
 mod muhurta;
+mod mundane_data;
 mod panchanga;
 mod pinda;
 pub mod panel;
@@ -50,6 +51,7 @@ mod tables;
 mod tajaka;
 mod transit;
 pub mod timeline;
+mod traditions;
 mod windows;
 
 pub use files::sample_charts;
@@ -120,6 +122,9 @@ const ROUTES: &[Route] = &[
     Route { method: "GET", path: "/api/rodden/{}", handler: rodden::chart },
     Route { method: "POST", path: "/api/ini/parse", handler: ini::parse },
     Route { method: "POST", path: "/api/ini/export", handler: ini::export },
+    Route { method: "GET", path: "/api/mundane/summary", handler: mundane_data::summary },
+    Route { method: "POST", path: "/api/mundane/patterns", handler: mundane_data::patterns },
+    Route { method: "POST", path: "/api/traditions", handler: traditions::traditions },
     Route { method: "POST", path: "/api/ashtakavarga", handler: av::ashtakavarga },
     Route { method: "GET", path: "/api/countries", handler: places::countries },
     Route { method: "GET", path: "/api/states", handler: places::states },
@@ -188,18 +193,32 @@ fn matches(pattern: &str, path: &str) -> bool {
     }
 }
 
+/// A route whose answer the engine keeps whole as its JSON text: one made once and megabytes long, which a JSON value
+/// would hold several times over and serialise again for every request.
+struct TextRoute {
+    method: &'static str,
+    path: &'static str,
+    handler: fn(&Request) -> Result<String>,
+}
+
+const TEXT_ROUTES: &[TextRoute] = &[TextRoute { method: "GET", path: "/api/mundane/data/{}", handler: mundane_data::data }];
+
 fn find(method: &str, path: &str) -> Option<&'static Route> {
     ROUTES.iter().find(|r| r.method == method && matches(r.path, path))
 }
 
+fn find_text(method: &str, path: &str) -> Option<&'static TextRoute> {
+    TEXT_ROUTES.iter().find(|r| r.method == method && matches(r.path, path))
+}
+
 /// Whether the engine serves this route at all (it may still decline a request to it).
 pub fn serves(method: &str, path: &str) -> bool {
-    find(method, path).is_some()
+    find(method, path).is_some() || find_text(method, path).is_some()
 }
 
 /// The routes the engine serves, (method, path).
 pub fn routes() -> Vec<(&'static str, &'static str)> {
-    ROUTES.iter().map(|r| (r.method, r.path)).collect()
+    ROUTES.iter().map(|r| (r.method, r.path)).chain(TEXT_ROUTES.iter().map(|r| (r.method, r.path))).collect()
 }
 
 fn detail(status: u16, message: &str) -> Response {
@@ -210,9 +229,16 @@ fn detail(status: u16, message: &str) -> Response {
 /// give them: 422 for a wrong request or a Swiss Ephemeris error, 503 for missing data, 500 for anything else; a
 /// panic is caught and answered 500, never taking the server or the app down.
 pub fn handle(req: &Request) -> Option<Response> {
-    let route = find(req.method, req.path)?;
-    match catch_unwind(AssertUnwindSafe(|| (route.handler)(req))) {
-        Ok(Ok(v)) => Some(Response { status: 200, body: serde_json::to_string(&v).unwrap_or_else(|_| "null".into()) }),
+    if let Some(route) = find(req.method, req.path) {
+        return answer(|| (route.handler)(req).map(|v| serde_json::to_string(&v).unwrap_or_else(|_| "null".into())));
+    }
+    let route = find_text(req.method, req.path)?;
+    answer(|| (route.handler)(req))
+}
+
+fn answer(make: impl FnOnce() -> Result<String>) -> Option<Response> {
+    match catch_unwind(AssertUnwindSafe(make)) {
+        Ok(Ok(body)) => Some(Response { status: 200, body }),
         Ok(Err(Error::NotPorted(_))) => None,
         Ok(Err(Error::Invalid(m))) => Some(detail(422, &m)),
         Ok(Err(e @ Error::Swe(_))) => Some(detail(422, &e.to_string())),

@@ -12,3 +12,5 @@ jpl-kernel = { path = "../jpl_kernel" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 serde = { version = "1", features = ["derive"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+# the Traditions tab's techniques (XALEN Ephemeris), which POST /api/traditions answers with
+traditions = { path = "../traditions" }

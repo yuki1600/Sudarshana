@@ -60,6 +60,8 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/matching`, `GET /api/matching/matrix`, `POST /api/matching/detail`, `POST /api/matching/compare` (the Horoscope Matching Score, the pada table, the Ashta Kuta with the ancillary kutas, Dasa Kuta and Kuja dosha: `compat.rs`; two charts compared by area, their grid, cross aspects, the factors by area of life and the marriage dasas) | 2026-12-03 |
 | `GET /api/rodden`, `GET /api/rodden/{id}` (the Rodden library from databases/rodden.db: the list Open chart shows, kept once made, and each chart as a .vs file's text) | 2026-12-03 |
 | `POST /api/ini/parse`, `POST /api/ini/export` (preferences .ini files: the options one sets, read as Python's `int()` and `float()` read them; the default ini with the current options written over it) | 2026-12-03 |
+| `GET /api/mundane/data/{name}`, `GET /api/mundane/summary`, `POST /api/mundane/patterns` (the Mundane tab's Research databases from data/mundane, cleaned as the Python cleans them and kept as their JSON text; the Overview's cards; the chosen events' factors and the control sample, drawn with Python's `random.Random` as the Python seeds it: `pyrandom.rs`) | 2026-12-03 |
+| `POST /api/traditions` (the Traditions tab: Western, Chinese with the lunar date (`chinese_calendar.rs`), world, I Ching, numerology and Lal Kitab, the `traditions` crate's techniques on the app's own positions; "now" by the clock each time, where the Python keeps an answer for its request) | 2026-12-03 |
 | `GET /api/lore/nakshatra/{n}`, `/graha/{ab}`, `/rashi/{n}`, `/bhava/{n}`, `POST /api/lore/bhava_reading`, `GET /api/remedies/topics`, `POST /api/remedies/chart`, `GET /api/calculations/topics`, `GET /api/colors` (the lore pop-ups from data/lore and a bhava read for the chart with BPHS 11's tests; the remedies, BPHS 85-96's birth conditions; the reference pages) | 2026-12-03 |
 
 Ported and proved identical: the grahas' positions and the 22 ayanamsas, Delta-T, the 11 bhava systems and the lagna,
@@ -98,13 +100,15 @@ The Python stays the reference until the Rust matches it; nothing is rewritten i
    (CPython's is a compensated sum: a plain `+=` loop differs in the last bit), `py::round` for `round(x, n)`,
    `py::sin` and `py::cos` for `math.sin` and `math.cos` (optimized Rust on a Mac merges a sine and a cosine of one angle
    into a call that rounds differently about 1 time in 100) and `pydt` for its datetimes: they keep Python's results to
-   the last bit.
+   the last bit; `pyrandom` for `random.Random`, seeded as Python seeds it.
    What isn't ported returns `Error::NotPorted`.
 2. **Prove it equal.** Expose it in `python/src/lib.rs` and compare it with the Python over many charts and settings in
    `webos/server/tests/test_engine.py`: the ephemeris matches to the last bit (2,730 cases of every ayanamsa, both
    engines, Swiss Ephemeris 2.02, topocentric, refraction, over five millennia).
 3. **Take over the route** in `sudarshana/src/api/mod.rs` once everything it calls is ported. The web server then
    answers it with the engine (and `SUDARSHANA_ENGINE=off` sends it back to the Python), and the desktop app has it.
+   An answer made once and megabytes long goes in `TEXT_ROUTES`, kept as its JSON text; the web server gzips an answer
+   over 1 MB once and keeps it (`server/engine.py`), as the Python routes kept theirs.
 4. **Retire the Python** for that route once it has run in the web app without a difference: one place to change.
 
 Settings come from `webos/data/settings_schema.json`, which the Python writes from `server/settings.py`

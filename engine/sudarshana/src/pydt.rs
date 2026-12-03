@@ -332,11 +332,33 @@ mod local {
     }
 }
 
+/// The clock pinned to a moment (unix seconds), or None to read the computer's: the parity checks pin the engine's and
+/// the Python's to one moment, so that answers that depend on "now" can be compared.
+static PINNED: std::sync::Mutex<Option<i64>> = std::sync::Mutex::new(None);
+
+pub fn pin_clock(at: Option<i64>) {
+    *PINNED.lock().unwrap_or_else(|e| e.into_inner()) = at;
+}
+
+/// Now as unix seconds and the microseconds past them.
+fn unix_now() -> Result<(i64, i64)> {
+    if let Some(at) = *PINNED.lock().unwrap_or_else(|e| e.into_inner()) {
+        return Ok((at, 0));
+    }
+    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| Error::Internal(e.to_string()))?;
+    Ok((d.as_secs() as i64, i64::from(d.subsec_micros())))
+}
+
 /// datetime.now(): this computer's wall clock, naive, to the microsecond (floored, as CPython takes it).
 pub fn now_local() -> Result<DateTime> {
-    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| Error::Internal(e.to_string()))?;
-    let secs = d.as_secs() as i64;
+    let (secs, micros) = unix_now()?;
     let [y, m, day, h, mi, s] = local::fields(secs).ok_or_else(|| Error::Internal("localtime failed".into()))?;
     // a leap second (60) is clamped as CPython clamps it
-    DateTime::new(y, m, day, h, mi, s.min(59), i64::from(d.subsec_micros()))
+    DateTime::new(y, m, day, h, mi, s.min(59), micros)
+}
+
+/// datetime.now(timezone.utc)'s fields: the clock in UT, to the microsecond.
+pub fn now_utc() -> Result<DateTime> {
+    let (secs, micros) = unix_now()?;
+    DateTime::date(1970, 1, 1)?.plus(i128::from(secs) * 1_000_000 + i128::from(micros))
 }
