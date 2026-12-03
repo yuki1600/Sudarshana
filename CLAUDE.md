@@ -45,8 +45,8 @@ The web app is `webos/`: `core_logic/` (Python calculation engines), `server/` (
   rebuilds the module when anything in `engine/` or `data/settings_schema.json` changes.
 - After changing `server/settings.py` OPTIONS, run `python -m server.settings`: it writes `data/settings_schema.json`,
   which the engine embeds (`server/tests/test_engine.py` fails until it is current).
-- Porting: the Python stays the reference; port statement by statement, with `py::rem`, `py::floordiv` and `powf` where
-  the Python has `%`, `//`, `**`, prove it identical in `test_engine.py`, then add the route to `engine/sudarshana/src/api`.
+- Porting: the Python stays the reference; port statement by statement, with `py::rem`, `py::floordiv`, `powf` and
+  `py::sin`/`py::cos` where the Python has `%`, `//`, `**` and `math.sin`/`math.cos`, prove it identical in `test_engine.py`, then add the route to `engine/sudarshana/src/api`.
   engine/README.md has the steps. A route's change after it is ported is made in the engine, not the Python.
 - The desktop app (`desktop/`, Tauri) serves the same `web/dist` and answers `/api` with the same engine; its own code is
   only the window, the local profile (`/api/auth/*` from files) and the installers. `cd desktop && npm run dev` builds and
