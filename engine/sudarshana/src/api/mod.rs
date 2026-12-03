@@ -19,11 +19,13 @@ pub mod ctx;
 mod festivals;
 mod files;
 pub mod keyinfo;
+mod laghu;
 mod longevity;
 mod modes;
 mod mundane;
 mod muhurta;
 mod panchanga;
+mod pinda;
 pub mod panel;
 mod places;
 mod sky;
@@ -106,6 +108,8 @@ const ROUTES: &[Route] = &[
     Route { method: "POST", path: "/api/transit", handler: transit::transit },
     Route { method: "POST", path: "/api/transit/calendar", handler: transit::transit_calendar },
     Route { method: "POST", path: "/api/transit/correlation", handler: transit::correlation },
+    Route { method: "POST", path: "/api/laghu_parasari", handler: laghu::laghu_parasari },
+    Route { method: "POST", path: "/api/pinda-transits", handler: pinda::pinda_transits },
     Route { method: "POST", path: "/api/longevity", handler: longevity::longevity },
     Route { method: "POST", path: "/api/timeline", handler: timeline::timeline },
     Route { method: "GET", path: "/api/muhurta/events", handler: muhurta::events },

@@ -1111,6 +1111,31 @@ class TestSearches(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/transit/calendar", {"birth": births[0], "natal": births[1], **bad})
             self.assertEqual((es, ps), (422, 422), bad)
 
+    def test_laghu_parasari(self):
+        # every mode (1 to 5 bodies), the lagna added or not, the divisions counted by sign or by longitude, and a derived
+        # chart's ages fitted to its span (one cycle or all)
+        import random
+        rnd = random.Random(15)
+        for i, b in enumerate(TestEngine.births()[:3] + random_births(1, 51)):
+            for mode in range(6):
+                if (i + mode) % 2:
+                    continue
+                body = {"birth": b, "mode": mode, "added": rnd.choice([None, "Lagna", "Hora Lagna", "Indu Lagna", "Sree Lagna"]),
+                        "division": rnd.choice([1, 9, 10, 3, 60]), "count_signs": rnd.random() < .6, "one_cycle": rnd.random() < .5,
+                        "span_days": rnd.choice([None, None, 365.2564, 30.0])}
+                self.assertEqual(*both("POST", "/api/laghu_parasari", body), body)
+
+    def test_pinda_transits(self):
+        # Jupiter's and Saturn's last visits to a star and a sign since birth, each pass with its Vimsottari MD-AD-PD
+        import random
+        rnd = random.Random(16)
+        for b in TestEngine.births()[:3] + random_births(2, 61):
+            body = {"birth": b, "star": rnd.randrange(27), "sign": rnd.randrange(12),
+                    "settings": rnd.choice([{}, {"year_definition": 1}, {"ayanamsa": "LAHIRI"}, {"dasa_ad_method": 2}])}
+            self.assertEqual(*both("POST", "/api/pinda-transits", body), body)
+        (es, _), (ps, _) = both("POST", "/api/pinda-transits", {"birth": TestEngine.births()[0], "star": 27, "sign": 0})
+        self.assertEqual((es, ps), (422, 422))
+
     def test_the_users_special_points(self):
         # Settings > Special points in Key Info and the chart panes (a special lagna near a pole too), and a bhava chart's
         # houses from a graha's moment in each house system
