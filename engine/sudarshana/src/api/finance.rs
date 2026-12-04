@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value};
 
 use super::{body, ctx, found, Request};
 use crate::coerce;
-use crate::ephemeris::{body_place, julian_day_ut, next_eclipse, Birth, Config};
+use crate::ephemeris::{julian_day_ut, next_eclipse, Birth, Config};
 use crate::error::{Error, Result};
 use crate::natal::is_combust;
 use crate::panchanga::TITHI_NAMES;
@@ -74,9 +74,10 @@ fn ingress(birth: &Birth, body: &str, j: f64, to: i64) -> Map<String, Value> {
                ("detail", json!(format!("{body} enters {}", SIGN_NAMES[to.rem_euclid(12) as usize])))])
 }
 
-/// A body's longitude as planet_positions(jd, cfg, include_outer=True) gives it, without a place (Uranus .. Pluto).
+/// A body's longitude as planet_positions(jd, cfg, include_outer=True) gives it, without a place (Uranus .. Pluto),
+/// and without the ayanamsa's rate (only the speeds need it).
 fn outer_lon(name: &'static str, cfg: &Config, jd: f64) -> Result<f64> {
-    Ok(body_place(&mut swisseph::lock(), jd, cfg, None, name)?.lon)
+    S::longitude_func(name, cfg, None)?.at(jd)
 }
 
 /// Every sign entry of the grahas but the Moon, forward and retrograde, then of Uranus, Neptune and Pluto.

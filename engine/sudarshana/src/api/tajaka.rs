@@ -9,7 +9,7 @@ use super::mundane::chart;
 use super::{body, ctx, Request};
 use crate::coerce;
 use crate::dasa::Clock;
-use crate::ephemeris::{body_place, day_night_span, planet_positions, Birth, Config};
+use crate::ephemeris::{day_night_span, planet_positions, Birth, Config};
 use crate::error::{Error, Result};
 use crate::jchart::JChart;
 use crate::py;
@@ -130,7 +130,7 @@ fn sun_moon(jd: f64, cfg: &Config) -> Result<(f64, f64)> {
 }
 
 fn sun_sign(jd: f64, cfg: &Config) -> Result<i64> {
-    Ok(py::floordiv(body_place(&mut swisseph::lock(), jd, cfg, None, "Sun")?.lon, 30.0) as i64)
+    Ok(py::floordiv(crate::search::longitude_func("Sun", cfg, None)?.at(jd)?, 30.0) as i64) // no rate: only the speeds need it
 }
 
 /// The Moon - Sun angle reaching `target` after `jd`.

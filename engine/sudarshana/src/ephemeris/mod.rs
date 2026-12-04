@@ -300,7 +300,47 @@ fn set_swe_sid_mode(s: &mut Swe, mode: i32, cfg: &Config) {
 fn plane_shift(s: &mut Swe, jd_ut: f64, cfg: &Config, star: &str, target: f64) -> Result<f64> {
     s.set_sid_mode(SSY_PLANE, 0.0, 0.0);
     let flags = (calc_flags(cfg, jd_ut) & !swe::FLG_TOPOCTR) | swe::FLG_SIDEREAL;
-    with_delta_t(s, jd_ut, cfg, |s| Ok(target - s.fixstar_ut(star, jd_ut, flags)?.0[0]))
+    Ok(target - star_lon(s, star, jd_ut, flags, cfg)?)
+}
+
+/// A star's longitude, swe_fixstar_ut's, at `jd_ut` with `flags` (Delta-T as `cfg` has it). Kept: a star's ayanamsa costs
+/// a star's position at every moment a page reads, and its searches read many moments again (the bodies scanned over one
+/// stretch of time, a period's start and its parent's): over half of them on the Transits and Report pages. The position
+/// is the star's, the moment's, the flags' and Delta-T's alone (the topocentric flag is never among them, and the one
+/// sidereal mode with SEFLG_SIDEREAL is the invariable plane's, set just before).
+fn star_lon(s: &mut Swe, star: &str, jd_ut: f64, flags: i32, cfg: &Config) -> Result<f64> {
+    type Moments = std::collections::HashMap<(u64, i32, bool), f64>;
+    // each star's moments, the newer and the older half
+    static KEPT: std::sync::OnceLock<std::sync::Mutex<Vec<(String, Moments, Moments)>>> = std::sync::OnceLock::new();
+    let key = (jd_ut.to_bits(), flags, cfg.swisseph_202);
+    let kept = KEPT.get_or_init(Default::default);
+    {
+        let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, new, old)) = k.iter_mut().find(|(n, _, _)| n == star) {
+            if let Some(&x) = new.get(&key) {
+                return Ok(x);
+            }
+            if let Some(x) = old.remove(&key) {
+                new.insert(key, x);
+                return Ok(x);
+            }
+        }
+    }
+    let x = with_delta_t(s, jd_ut, cfg, |s| Ok(s.fixstar_ut(star, jd_ut, flags)?.0[0]))?;
+    let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+    let i = match k.iter().position(|(n, _, _)| n == star) {
+        Some(i) => i,
+        None => {
+            k.push((star.to_string(), Moments::new(), Moments::new()));
+            k.len() - 1
+        }
+    };
+    let (_, new, old) = &mut k[i];
+    if new.len() >= 100_000 {
+        *old = std::mem::take(new);
+    }
+    new.insert(key, x);
+    Ok(x)
 }
 
 /// The ayanamsa in degrees at `jd_ut` for the configured choice, the user's correction included (config.py
@@ -329,7 +369,7 @@ pub fn ayanamsa_value(s: &mut Swe, jd_ut: f64, cfg: &Config, longitude_east: Opt
             if !spec.computed() {
                 flags |= swe::FLG_NONUT;
             }
-            let trop = with_delta_t(s, jd_ut, cfg, |s| Ok(s.fixstar_ut(star, jd_ut, flags)?.0[0]))?;
+            let trop = star_lon(s, star, jd_ut, flags, cfg)?;
             py::norm360(trop - target)
         }
     };

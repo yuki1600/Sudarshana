@@ -13,7 +13,7 @@ pub mod transit;
 
 use serde_json::Value;
 
-use crate::ephemeris::{body_positions, jd_to_calendar, Birth, Config};
+use crate::ephemeris::{jd_to_calendar, Birth, Config};
 use crate::error::Result;
 use crate::jchart::JChart;
 use crate::pydt::{self, DateTime};
@@ -73,15 +73,15 @@ pub enum Clock {
     Scaled(Box<Clock>, f64),
 }
 
+/// The Sun's longitude as planet_positions gives it, without the ayanamsa's rate (only the speeds need it, and under a
+/// star's ayanamsa it is two more of the star's positions): the year clock's searches read nothing else.
 fn sun(cfg: &Config, jd: f64) -> Result<f64> {
-    let mut sw = swisseph::lock();
-    Ok(body_positions(&mut sw, jd, cfg, &["Sun"])?[0].1.lon)
+    crate::search::longitude_func("Sun", cfg, None)?.at(jd)
 }
 
 fn elongation(cfg: &Config, jd: f64) -> Result<f64> {
-    let mut sw = swisseph::lock();
-    let p = body_positions(&mut sw, jd, cfg, &["Sun", "Moon"])?;
-    Ok(crate::py::norm360(p[1].1.lon - p[0].1.lon))
+    let (sun, moon) = crate::search::longitude_func("Sun", cfg, None)?.with(&crate::search::longitude_func("Moon", cfg, None)?, jd)?;
+    Ok(crate::py::norm360(moon - sun))
 }
 
 impl Clock {

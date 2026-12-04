@@ -606,7 +606,7 @@ fn tropical(cfg: &Config) -> Config {
 }
 
 fn lon_now(name: &'static str, jd: f64, cfg: &Config) -> Result<f64> {
-    Ok(body_place(&mut swisseph::lock(), jd, cfg, None, name)?.lon)
+    longitude_func(name, cfg, None)?.at(jd) // without the ayanamsa's rate, which only the speeds need
 }
 
 /// Solar New Year: the Sun's entry into `sign` (SolarYrSign), in tropical signs with `tropical` (SolarYrTrop), before

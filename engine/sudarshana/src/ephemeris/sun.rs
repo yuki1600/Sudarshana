@@ -144,6 +144,34 @@ fn sss_sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTim
 /// is when): 0 centre of the disc on the true horizon (the Surya Siddhanta's, 2.60-63), 1 its tip, 2 the tip on the
 /// apparent horizon, 3 the centre on the apparent horizon. The transits too: local noon and midnight after local midnight.
 pub fn sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
+    // kept: a request asks for one day's sunrise many times (the day's lords and span, the strengths, the dasas' chart,
+    // the insights), and the chart's next request again. It reads the date, the place and its air, and the settings
+    // (Delta-T included: with_delta_t sets it from them and puts it back), never the clock time or the place's name.
+    type Kept = (std::collections::HashMap<String, SunTimes>, std::collections::HashMap<String, SunTimes>);
+    static KEPT: std::sync::OnceLock<std::sync::Mutex<Kept>> = std::sync::OnceLock::new();
+    let id = format!("{:?}", (Birth { hour_local: 0.0, place: String::new(), ..birth.clone() }, cfg));
+    let kept = KEPT.get_or_init(Default::default);
+    {
+        let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(t) = k.0.get(&id).copied() {
+            return Ok(t);
+        }
+        if let Some(t) = k.1.remove(&id) {
+            k.0.insert(id, t); // asked again: into the newer half
+            return Ok(t);
+        }
+    }
+    let t = sunrise_sunset_of(s, birth, cfg)?;
+    let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+    if k.0.len() >= 4096 {
+        // the older half goes; the newer becomes the older
+        k.1 = std::mem::take(&mut k.0);
+    }
+    k.0.insert(id, t);
+    Ok(t)
+}
+
+fn sunrise_sunset_of(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
     if cfg.siddhanta == 1 {
         return sss_sunrise_sunset(s, birth, cfg);
     }

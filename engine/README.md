@@ -113,7 +113,11 @@ The Python stays the reference until the Rust matches it; nothing is rewritten i
    over 1 MB once and keeps it (`server/engine.py`), as the Python routes kept theirs. Where the Python keeps a slow
    part between requests (an `lru_cache`), the engine keeps it too, keyed by everything it reads (the chart, the
    settings with their defaults, any state the request changed), or a page is slower on its second visit than the
-   Python's: `dasa.rs` `natal_dasa`, `festivals.rs`, `finance.rs`.
+   Python's: `dasa.rs` `natal_dasa`, `festivals.rs`, `finance.rs`. Below the routes, what a request computes many
+   times over is kept too, keyed by all it reads: a day's sunrise (`sun.rs` `sunrise_sunset`: the date, the place and
+   its air, the settings) and a star's position for the star ayanamsas (`ephemeris/mod.rs` `star_lon`: the star, the
+   moment, the flags, Delta-T's choice). A search that reads only longitudes takes them without the ayanamsa's rate
+   (`search::longitude_func`), which only the speeds need.
 4. **Retire the Python** for that route once it has run in the web app without a difference: one place to change.
 
 Settings come from `webos/data/settings_schema.json`, which the Python writes from `server/settings.py`
