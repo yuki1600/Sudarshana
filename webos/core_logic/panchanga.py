@@ -467,7 +467,7 @@ def compute_muhurta_timings(
         "abhijit_muhurta": {
             "start": format_hour_decimal(abhijit_start_h),
             "end": format_hour_decimal(abhijit_end_h),
-            "is_applicable": (weekday_idx != 2) # Abhijit is tainted on Wednesday
+            "is_applicable": (weekday_idx != 3) # Abhijit is tainted on Wednesday (0 = Sunday)
         },
         "brahma_muhurta": {
             "start": format_hour_decimal(brahma_start_h),

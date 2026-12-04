@@ -8,6 +8,7 @@ from __future__ import annotations
 import functools
 import os
 import sqlite3
+import threading
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError   # data/zoneinfo (server/__init__.py), as the engine reads
 
@@ -79,20 +80,28 @@ def zone_at(place: dict, year: int, month: int, day: int, hour: float) -> tuple[
     return float(place["tz_standard"]), False
 
 
-@functools.lru_cache(maxsize=1)
+_THREAD = threading.local()
+
+
 def _connect() -> sqlite3.Connection | None:
-    path = _db_path()
-    if not path:
-        return None
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
-    con.row_factory = sqlite3.Row
+    """This thread's connection: the server answers on many threads, and one connection shared by
+    them failed ("bad parameter or other API misuse") when two lookups ran at once."""
+    con = getattr(_THREAD, "con", None)
+    if con is None:
+        path = _db_path()
+        if not path:
+            return None
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        con.row_factory = sqlite3.Row
+        _THREAD.con = con
     return con
 
 
 @functools.lru_cache(maxsize=1)
-def _elevation_sql(con: sqlite3.Connection) -> str:
+def _elevation_sql(path: str) -> str:
     """A places.db built before the elevation column still searches: its places have no altitude."""
-    return "p.elevation" if any(c["name"] == "elevation" for c in con.execute("PRAGMA table_info(places)")) else "NULL"
+    con = _connect()
+    return "p.elevation" if con and any(c["name"] == "elevation" for c in con.execute("PRAGMA table_info(places)")) else "NULL"
 
 
 def countries() -> list[dict[str, str]]:
@@ -165,7 +174,7 @@ def _search_geonames(prefix: str, limit: int, country: str | None, state: str | 
 
     rows = con.execute(
         f"""
-        SELECT p.name, p.lat, p.lon, p.country_iso2, p.timezone, p.population, {_elevation_sql(con)} AS elevation,
+        SELECT p.name, p.lat, p.lon, p.country_iso2, p.timezone, p.population, {_elevation_sql(_DB)} AS elevation,
                p.admin1_code, COALESCE(a.name, '') AS admin1_name,
                {prefer_sql} AS prefer,
                CASE

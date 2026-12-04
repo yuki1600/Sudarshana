@@ -47,7 +47,6 @@ These are unit tested, but not checked against an independent source:
       `server/tests/test_festivals.py` pins 2025. Known gaps: Holika Dahan and Raksha Bandhan do not shift for Bhadra (2023's Holika comes a day early);
       Drik's Smarta Ekadasi sometimes takes the Dashami-touched first day (Prabodhini 2025: Drik 1 Nov, here 2 Nov, Drik's Gauna day); Drik's Janmashtami 2025 is 16 Aug, the Nishitha rule here gives 15 Aug;
       a star twice in a solar month takes the second (one Sri Vaishnava source); Kshaya months are not detected; the zone is the one of the date shown, for the whole year.
-      `panchanga.compute_muhurta_timings` marks Abhijit inapplicable on `weekday_idx == 2` (Tuesday, with 0 = Sunday) though its comment says Wednesday.
 - [ ] **Textbook code never verified:** `laghu_parasari`, the Prasna Marga sphutas in `miscellany`, `tajika.detect_16_tajika_yogas`.
 - [ ] **Wheels:** Kota Swami is taken as the lord of the natal Moon's sign. The labels of the wheels' other bodies (`Pr`, `Dh` ..) are this app's.
 - [ ] **Derived charts:** the dasas of Tithi Pravesha charts other than the annual one take the next chart as their span and the
