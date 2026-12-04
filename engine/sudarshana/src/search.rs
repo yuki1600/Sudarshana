@@ -510,17 +510,29 @@ pub fn reaches_longitude(jd: f64, p: usize, target: f64, backward: bool, relativ
 /// Body radii, km (Sun .. Saturn).
 const RADIUS_KM: [f64; 8] = [0.0, 695500.0, 1737.4, 3397.0, 2439.7, 71492.0, 6051.8, 60268.0];
 
-/// Apparent semi-diameter (deg): radius x 6.68e-9 AU/km / distance x 57.3; 0 for SunriseDefinition 0 and 3, + 0.5667 deg
-/// of refraction for 2.
-/// A distance of 0 (the Surya Siddhanta model gives none) is the Python's ZeroDivisionError.
-pub fn semi_diameter(p: usize, dist_au: f64, sunrise_definition: i64) -> Result<f64> {
+/// Apparent semi-diameter (deg) of body `p` at `jd` (`place`, its position there): radius x 6.68e-9 AU/km / distance
+/// x 57.3; 0 for SunriseDefinition 0 and 3, + 0.5667 deg of refraction for 2.
+/// The Surya Siddhanta model gives no distance (the Python's ZeroDivisionError, until this engine's change): its own
+/// discs by the true daily motion, or with `cfg.sss_discs` 1 the drik ephemeris' distance at the moment (Settings >
+/// Discs in the Sri Surya Siddhanta model).
+pub fn semi_diameter(p: usize, place: &Place, jd: f64, sunrise_definition: i64, cfg: &Config) -> Result<f64> {
     if sunrise_definition == 0 || sunrise_definition == 3 || p >= RADIUS_KM.len() {
         return Ok(0.0);
     }
-    if dist_au == 0.0 {
-        return Err(Error::Internal("ZeroDivisionError: float division by zero".into()));
-    }
-    let sd = RADIUS_KM[p] * 6.684578082767149e-09 / dist_au * 57.29577951308232;
+    let sd = if cfg.siddhanta == 1 && cfg.sss_discs == 0 {
+        crate::surya_siddhanta::semi_diameter(p, place.speed)
+    } else {
+        let dist_au = if cfg.siddhanta == 1 {
+            let drik = Config { siddhanta: 0, topocentric: false, ..cfg.clone() };
+            body_place(&mut swisseph::lock(), jd, &drik, None, NAMES[p])?.dist
+        } else {
+            place.dist
+        };
+        if dist_au == 0.0 {
+            return Err(Error::Internal("ZeroDivisionError: float division by zero".into()));
+        }
+        RADIUS_KM[p] * 6.684578082767149e-09 / dist_au * 57.29577951308232
+    };
     Ok(if sunrise_definition == 2 {
         sd + 0.5666666666666667
     } else {
@@ -528,14 +540,14 @@ pub fn semi_diameter(p: usize, dist_au: f64, sunrise_definition: i64) -> Result<
     })
 }
 
-/// (rise, set) of body `p` by the ecliptic: the lagna at lon(p) - sd, then at lon(p) + 180 + sd; sd from the body's
-/// distance at `jd`.
+/// (rise, set) of body `p` by the ecliptic: the lagna at lon(p) - sd, then at lon(p) + 180 + sd; sd ([`semi_diameter`])
+/// from the body at `jd`.
 pub fn ecliptic_rise_set(jd: f64, p: usize, birth: &Birth, sunrise_definition: i64, backward: bool, cfg: &Config) -> Result<(f64, f64)> {
     if p == 0 {
         return Err(Error::Internal("KeyError: 'Lagna'".into()));
     }
-    let dist = body_place(&mut swisseph::lock(), jd, cfg, None, NAMES[p])?.dist;
-    let sd = semi_diameter(p, dist, sunrise_definition)?;
+    let place = body_place(&mut swisseph::lock(), jd, cfg, None, NAMES[p])?;
+    let sd = semi_diameter(p, &place, jd, sunrise_definition, cfg)?;
     let rise = longitude_event(jd, 0, -sd, Some(p), Mode::Diff, backward, cfg, Some(birth), None)?;
     let set = longitude_event(jd, 0, sd + 180.0, Some(p), Mode::Diff, backward, cfg, Some(birth), None)?;
     Ok((rise, set))

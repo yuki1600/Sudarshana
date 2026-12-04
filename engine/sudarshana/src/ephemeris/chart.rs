@@ -153,7 +153,7 @@ pub fn config_json(c: &Config) -> Value {
         "mandi_in_saturn_portion": c.mandi_in_saturn_portion, "gulika_in_saturn_portion": c.gulika_in_saturn_portion,
         "upagraha_day_definition": c.upagraha_day_definition, "vyatipata_method": c.vyatipata_method,
         "continuous_special_lagnas": c.continuous_special_lagnas, "ephe_path": null, "swisseph_202": c.swisseph_202,
-        "siddhanta": c.siddhanta, "ephemeris": if c.ephemeris == Engine::Xalen { "xalen" } else { "swiss" },
+        "siddhanta": c.siddhanta, "sss_discs": c.sss_discs, "ephemeris": if c.ephemeris == Engine::Xalen { "xalen" } else { "swiss" },
     })
 }
 

@@ -755,6 +755,23 @@
     "kind": "choice"
    },
    {
+    "key": "sss_discs",
+    "label": "Discs in the Sri Surya Siddhanta model",
+    "default": 0,
+    "choices": [
+     {
+      "value": 0,
+      "label": "The Surya Siddhanta's own: Sun 6500 and Moon 480 yojanas by their true motion, the grahas 30 to 60 yojanas"
+     },
+     {
+      "value": 1,
+      "label": "From the modern ephemeris's distances, as in Drik Siddhanta"
+     }
+    ],
+    "help": "The model gives no distances, so the size of a disc comes from here. Used when a body rises by the tip of its disc: moonrise and moonset, and the user's special lagna. Sunrise keeps its own depression.",
+    "kind": "choice"
+   },
+   {
     "key": "continuous_special_lagnas",
     "label": "Use the alternative special lagna definition giving continuity",
     "default": false,

@@ -123,6 +123,7 @@ pub(crate) fn config_of(v: &Value) -> Config {
         continuous_special_lagnas: b("continuous_special_lagnas", d.continuous_special_lagnas),
         swisseph_202: b("swisseph_202", d.swisseph_202),
         siddhanta: i("siddhanta", d.siddhanta),
+        sss_discs: i("sss_discs", d.sss_discs),
         ephemeris: if v["ephemeris"].as_str() == Some("xalen") { Engine::Xalen } else { Engine::Swiss },
     }
 }

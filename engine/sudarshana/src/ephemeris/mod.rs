@@ -60,6 +60,9 @@ pub struct Config {
     pub swisseph_202: bool,
     /// 0 drik, 1 Sri Surya Siddhanta
     pub siddhanta: i64,
+    /// The size of a disc in the Surya Siddhanta model, which gives no distances: 0 the SS's own (SS 4.1-3, 7.13),
+    /// 1 from the drik ephemeris' distance (search::semi_diameter)
+    pub sss_discs: i64,
     pub ephemeris: Engine,
 }
 
@@ -87,6 +90,7 @@ impl Default for Config {
             continuous_special_lagnas: false,
             swisseph_202: false,
             siddhanta: 0,
+            sss_discs: 0,
             ephemeris: Engine::Swiss,
         }
     }

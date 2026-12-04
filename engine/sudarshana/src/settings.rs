@@ -261,6 +261,7 @@ impl Settings {
             continuous_special_lagnas: self.bool("continuous_special_lagnas"),
             swisseph_202: self.bool("swisseph_202"),
             siddhanta: self.int("siddhanta"),
+            sss_discs: self.int("sss_discs"),
             ephemeris: if self.str("ephemeris") == "xalen" { Engine::Xalen } else { Engine::Swiss },
         }
     }

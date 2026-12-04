@@ -213,6 +213,10 @@ class EphemerisConfig:
     # planetary model (INI Siddhanta): 0 drik (Swiss Ephemeris), 1 Sri Surya Siddhanta (surya_siddhanta: planets, lagna,
     # houses and sunrise from the SSS; the chosen ayanamsa is kept)
     siddhanta: int = 0
+    # the size of a disc in the SSS model, which gives no distances (Settings > Discs in the Sri Surya Siddhanta model):
+    # 0 the SS's own (SS 4.1-3, 7.13), 1 from the drik ephemeris' distance. Read by the engine only (search.rs
+    # semi_diameter: rising by the tip of the disc, added after the port); the Python's ecliptic_rise_set divides by 0
+    sss_discs: int = 0
     # the engine of the drik model: "swiss" (the Swiss Ephemeris on JPL's DE442 file) or "xalen" (the XALEN Ephemeris
     # engine on JPL's DE442 kernel; jpl.py)
     ephemeris: str = "swiss"

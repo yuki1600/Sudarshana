@@ -26,8 +26,10 @@ def _engine_fixes():
       and without the lords' signs, so method 2 crashed past whole years: the start, and the natal chart's varga tables
       (the table the lagna's signs come from, as the reference program reads them).
     - A nakshatra dasa progression to a moment outside the dasa was a StopIteration (500): the form's error (422).
-    - The Sun's arc of the progressions raised an arc past its mean motion for ever (a Sun already moved): the nearest turn."""
-    from core_logic import dasa_systems as J, miscellany as MS, tajika as T
+    - The Sun's arc of the progressions raised an arc past its mean motion for ever (a Sun already moved): the nearest turn.
+    - Rising by the tip of the disc (moonrise, the user's special lagna) divided by the distance, which the Surya Siddhanta
+      model doesn't give (a ZeroDivisionError, 500): the model's own discs by the true motion, or the drik distance."""
+    from core_logic import dasa_systems as J, miscellany as MS, tajika as T, time_search as TS, surya_siddhanta as SSM
     from server import modes, settings as ST
     seen = {}
     real_muntha, real_period, real_jchart, real_fit, real_arc = T.muntha_position, T.tajaka_period, ST.jchart, modes.fit_dasa, J.nakshatra_progression_arc
@@ -68,7 +70,26 @@ def _engine_fixes():
             arc -= 360.0
         return arc
 
-    return [mock.patch.object(T, "muntha_position", muntha), mock.patch.object(T, "tajaka_period", period), mock.patch.object(ST, "jchart", jchart),
+    def rise_set(jd, p, birth, sunrise_definition=0, backward=False, cfg=None):
+        cfg = cfg or E.EphemerisConfig()
+        place = E.planet_positions(jd, cfg)[TS.NAMES[p]]
+        if cfg.siddhanta == 1 and sunrise_definition in (1, 2) and p < len(TS.RADIUS_KM):
+            if cfg.sss_discs == 0:
+                d = (0.0, 6500.0, 480.0, 30.0, 45.0, 52.5, 60.0, 37.5)[p]
+                if p in (1, 2):
+                    d = d * place["speed"] / (SSM._REVOLUTIONS[p] * 360.0 / 1577917828.0)
+                if p == 1:
+                    d = d * 324000.0 / 4331500.0
+                sd = d / 1800.0
+                sd = sd + 0.5666666666666667 if sunrise_definition == 2 else sd
+            else:
+                drik = dataclasses.replace(cfg, siddhanta=0, topocentric=False)
+                sd = TS.semi_diameter(p, E.planet_positions(jd, drik)[TS.NAMES[p]]["dist"], sunrise_definition)
+        else:
+            sd = TS.semi_diameter(p, place["dist"], sunrise_definition)
+        return (TS.longitude_event(jd, 0, -sd, p, "diff", backward, cfg, birth), TS.longitude_event(jd, 0, sd + 180.0, p, "diff", backward, cfg, birth))
+
+    return [mock.patch.object(TS, "ecliptic_rise_set", rise_set), mock.patch.object(T, "muntha_position", muntha), mock.patch.object(T, "tajaka_period", period), mock.patch.object(ST, "jchart", jchart),
             mock.patch.object(modes, "fit_dasa", fit_dasa), mock.patch.object(J, "nakshatra_progression_arc", nakshatra_arc),
             mock.patch.object(MS, "progression_sun_arc", sun_arc)]
 
@@ -1017,6 +1038,23 @@ class TestSearches(unittest.TestCase):
             self.same("ts.longitude_event", lambda: S.longitude_event(jd, a, target, b, mode, back, cfg, birth, stop),
                       jd, a, target, b, mode, back, dataclasses.asdict(cfg), dataclasses.asdict(birth), stop)
 
+    def test_rising_by_the_disc_in_the_surya_siddhanta_model(self):
+        # the model gives no distances: its own discs by the true motion (the Sun on the Moon's orbit, the grahas' mean
+        # discs), or the drik distance; the Moon's rising and the user's special lagna from the Sun to Saturn
+        import random
+        from core_logic import time_search as S
+        rnd = random.Random(41)
+        for k in range(8):
+            birth = self.BIRTHS[k % 3]
+            cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1, ayanamsa=rnd.choice(["SSS", "LAHIRI"]), sss_discs=k % 2)
+            c, bj = dataclasses.asdict(cfg), dataclasses.asdict(birth)
+            jd, p, sd, back = birth.jd_ut + rnd.uniform(-3, 3), rnd.choice([2, 2, 1, 3, 4, 5, 6, 7]), 1 + k // 2 % 2, rnd.random() < .5
+            self.same("ts.ecliptic_rise_set", lambda: S.ecliptic_rise_set(jd, p, birth, sd, back, cfg), jd, p, bj, sd, back, c)
+            self.same("ts.special_lagna", lambda: S.special_lagna(birth, p, 5, True, sd, cfg), bj, p, 5, True, sd, c)
+            self.assertEqual(len(call("ts.ecliptic_rise_set", jd, p, bj, sd, back, c)), 2)     # found, not both refusing
+        moon = E.planet_positions(self.BIRTHS[0].jd_ut, dataclasses.replace(E.EphemerisConfig(), siddhanta=1))["Moon"]["speed"]
+        self.assertTrue(12.0 < moon < 15.5)
+
     def test_every_search(self):
         import random
         from core_logic import time_search as S
@@ -1644,12 +1682,13 @@ class TestChartViews(unittest.TestCase):
     def test_surya_siddhanta_pages(self):
         # every kind of page in the Surya Siddhanta model (its own positions, lagna, houses and sunrise, found by the time
         # search on its lagna and Sun) and with its ayanamsa under the modern model; a place past the polar circle, where the
-        # model has no sunrise (both refuse, with the same status); the Moon's rising with the tip of the disc, which needs
-        # a distance the model doesn't give (both crash)
+        # model has no sunrise (both refuse, with the same status); the Moon's rising with the tip of the disc, the model's
+        # own discs or the drik distance (_engine_fixes)
         import random
         rnd = random.Random(37)
         for i, b in enumerate(TestEngine.births()[:2] + [self.POLAR]):
-            for s in ({"siddhanta": 1}, {"siddhanta": 1, "ayanamsa": "SSS", "sunrise_definition": 2}, {"ayanamsa": "SSS", "house_type": 4}):
+            for s in ({"siddhanta": 1}, {"siddhanta": 1, "ayanamsa": "SSS", "sunrise_definition": 2}, {"ayanamsa": "SSS", "house_type": 4},
+                      {"siddhanta": 1, "sunrise_definition": 1, "sss_discs": 1}):
                 y = b["year"] + rnd.randrange(1, 40)
                 when = {"year": y, "month": rnd.randint(1, 12), "day": rnd.randint(1, 28), "hour_local": 10.0, "tz_east_hours": b["tz_east_hours"]}
                 reqs = [("/api/chart", {"birth": b, "settings": s}),

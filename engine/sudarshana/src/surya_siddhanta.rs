@@ -407,6 +407,26 @@ fn day_arc(latitude: f64, days: f64, desantara: f64, arc: f64) -> Result<f64> {
     Err(Error::Internal("the Surya Siddhanta's day does not settle".into()))
 }
 
+/// The discs, yojanas (index = body 1..7): the Sun's and the Moon's (SS 4.1), the grahas' on the Moon's orbit (SS 7.13:
+/// Mars 30, then a quarter of 30 more each, Saturn, Mercury, Jupiter; Venus 60)
+const DISC_YOJANAS: [f64; 8] = [0.0, 6500.0, 480.0, 30.0, 45.0, 52.5, 60.0, 37.5];
+
+/// A body's apparent semi-diameter (degrees) in this model, which gives no distances: its disc (`DISC_YOJANAS`), the
+/// Sun's and the Moon's by their true daily motion over the mean (SS 4.2), the Sun's carried to the Moon's orbit, 324,000
+/// yojanas, from its own, 4,331,500 (SS 4.3, 12.85-86); a minute of arc on the Moon's orbit is 15 yojanas (SS 4.3, 7.14).
+/// The grahas' are their mean discs: SS 7.14's correction by the fourth hypotenuse is left out (Burgess takes the verse
+/// for an intrusion). `true_speed`: degrees a day.
+pub fn semi_diameter(body: usize, true_speed: f64) -> f64 {
+    let mut d = DISC_YOJANAS[body];
+    if body == 1 || body == 2 {
+        d = d * true_speed / (REVOLUTIONS[body] * 360.0 / 1577917828.0);
+    }
+    if body == 1 {
+        d = d * 324000.0 / 4331500.0;
+    }
+    d / 1800.0
+}
+
 /// The SSS ayanamsa: the precession (SS 3.9-10) at the place's local true time, + `delta`.
 pub fn ayanamsa(jd_ut: f64, longitude_east: f64, delta: f64) -> Result<f64> {
     let days = jd_ut - KALI_OFFSET + longitude_east * (1.0 / 360.0);
@@ -644,6 +664,17 @@ fn apsis_turn(revolutions: u64, y: f64) -> Result<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discs_at_their_mean_motion() {
+        // SS 4.1-3: the Moon's 480 yojanas are 32' across, the Sun's 6500 on the Moon's orbit 32' 24.8" (Burgess's
+        // note); SS 7.13: Mars 2', Venus 4'
+        let mean = |b: usize| REVOLUTIONS[b] * 360.0 / 1577917828.0;
+        assert!((semi_diameter(2, mean(2)) * 60.0 - 16.0).abs() < 1e-12);
+        assert!((semi_diameter(1, mean(1)) * 120.0 - (32.0 + 24.8 / 60.0)).abs() < 1e-3);
+        assert!((semi_diameter(2, mean(2) * 1.1) * 60.0 - 17.6).abs() < 1e-12);
+        assert_eq!((semi_diameter(3, 0.5) * 60.0, semi_diameter(6, -0.5) * 60.0), (1.0, 2.0));
+    }
 
     #[test]
     fn exact_apsis_as_python_fractions() {

@@ -73,6 +73,11 @@ for _p, _signs in OUTER_EXALTATION.items():
 g = "Sunrise and special lagnas"
 _ch(g, "sunrise_definition", "Sunrise is when", 0, ["The center of Sun's disk is truly on the eastern horizon", "The tip of Sun's disk is truly on the eastern horizon",
                                                     "The tip of Sun's disk appears to be on the eastern horizon", "The center of Sun's disk appears to be on the eastern horizon"])
+_ch(g, "sss_discs", "Discs in the Sri Surya Siddhanta model", 0,
+    ["The Surya Siddhanta's own: Sun 6500 and Moon 480 yojanas by their true motion, the grahas 30 to 60 yojanas",
+     "From the modern ephemeris's distances, as in Drik Siddhanta"],
+    help="The model gives no distances, so the size of a disc comes from here. Used when a body rises by the tip of its disc: "
+         "moonrise and moonset, and the user's special lagna. Sunrise keeps its own depression.")
 _add(g, "continuous_special_lagnas", "Use the alternative special lagna definition giving continuity", False)
 
 g = "Upagrahas"
@@ -290,7 +295,7 @@ def config(s) -> E.EphemerisConfig:
         ayanamsa=s.ayanamsa, ayanamsa_offset_deg=s.ayanamsa_offset_deg, custom_star=star, custom_star_longitude=s.custom_star_longitude,
         custom_star_fixed_plane=s.custom_star_fixed_plane, nodes=s.nodes, topocentric=s.topocentric, true_positions=s.true_positions,
         apparent_refraction=s.apparent_refraction, no_aberration=s.no_aberration, no_gravitational_deflection=s.no_gravitational_deflection,
-        no_nutation=s.no_nutation, sunrise_definition=s.sunrise_definition,
+        no_nutation=s.no_nutation, sunrise_definition=s.sunrise_definition, sss_discs=s.sss_discs,
         upagraha_rise=(s.kaala_rise,) * 4 + (s.mandi_rise, s.gulika_rise), mandi_in_saturn_portion=s.mandi_in_saturn_portion,
         gulika_in_saturn_portion=s.gulika_in_saturn_portion, upagraha_day_definition=s.upagraha_day_definition, vyatipata_method=s.vyatipata_method,
         continuous_special_lagnas=s.continuous_special_lagnas, swisseph_202=s.swisseph_202, siddhanta=s.siddhanta, ephemeris=s.ephemeris)
