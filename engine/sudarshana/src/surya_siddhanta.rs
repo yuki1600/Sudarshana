@@ -360,16 +360,61 @@ fn horizon_point(latitude: f64, sun_now: f64, sun_rise: f64, ayanamsa: f64, minu
     let target = rising_minutes(latitude, sun_rise, ayanamsa, equatorial)? + minutes;
     let mut guess = norm360(minutes * 0.25 + sun_rise);
     let mut r = rising_minutes(latitude, guess, ayanamsa, equatorial)?;
-    let mut n = 0;
-    while angdist(r * 0.25, target * 0.25) > 2.0833333333333335e-4 {
+    let (mut n, mut best, mut stale) = (0, f64::INFINITY, 0);
+    loop {
+        let off = angdist(r * 0.25, target * 0.25);
+        if off <= 2.0833333333333335e-4 {
+            break;
+        }
+        if off < best {
+            (best, stale) = (off, 0);
+        } else {
+            stale += 1;
+        }
+        if stale > 64 || n > MAX_STEPS {
+            // near the polar circle a sign can rise twice as slowly as the step assumes, and the guesses swing between
+            // points for ever: when 64 steps come no nearer, the point by bisection (an engine change after the port:
+            // the Python never returns)
+            guess = horizon_bisection(latitude, ayanamsa, target, equatorial)?;
+            break;
+        }
         guess = norm360((target - r) * 0.25 + guess);
         r = rising_minutes(latitude, guess, ayanamsa, equatorial)?;
         n += 1;
-        if n > MAX_STEPS {
-            return Err(Error::Internal("the Surya Siddhanta's lagna does not settle".into()));
-        }
     }
     Ok(norm360(guess) + sun_now - sun_rise)
+}
+
+/// The longitude whose rising (culmination) time is `target` minutes, for [`horizon_point`] where its steps don't settle:
+/// the rising times grow with the longitude through the circle (below the polar circle), so the degree where they pass
+/// `target` (minutes folded to +-720 about it), then bisection to `horizon_point`'s tolerance.
+fn horizon_bisection(latitude: f64, ayanamsa: f64, target: f64, equatorial: bool) -> Result<f64> {
+    let off = |lon: f64| -> Result<f64> { Ok(py::rem(rising_minutes(latitude, lon, ayanamsa, equatorial)? - target + 720.0, 1440.0) - 720.0) };
+    let mut lo = 0.0;
+    let mut f_lo = off(lo)?;
+    for k in 1..=360 {
+        let hi = k as f64;
+        let f_hi = off(hi)?;
+        if f_lo <= 0.0 && f_hi > 0.0 && f_hi - f_lo < 720.0 {
+            let (mut a, mut b) = (lo, hi);
+            for _ in 0..200 {
+                let mid = (a + b) * 0.5;
+                let f = off(mid)?;
+                if f.abs() * 0.25 <= 2.0833333333333335e-4 {
+                    return Ok(mid);
+                }
+                if f <= 0.0 {
+                    a = mid;
+                } else {
+                    b = mid;
+                }
+            }
+            return Ok((a + b) * 0.5);
+        }
+        lo = hi;
+        f_lo = f_hi;
+    }
+    Err(Error::Internal("the Surya Siddhanta's lagna does not settle".into()))
 }
 
 /// The Sun's true longitude at `days` (local true time) and the precession (one step of `day_arc`).
@@ -451,22 +496,18 @@ pub struct Chart {
     pub sidereal_time: f64,
 }
 
+/// The latitude the model reckons at, at most: its rising times (SS 3.42-45) and day length (SS 2.60-63) have no answer
+/// past its polar circle, 66 deg (90 less its 24 deg obliquity), and in the last half degree before it a sign rises in
+/// seconds. A convention of the app (docs/SOURCES.md section 1.2), as the modern model's polar days are.
+pub const POLAR_LIMIT: f64 = 65.5;
+
 /// The chart at `jd_ut` for the place. `ayanamsa_value`: the chosen ayanamsa, or None for the SSS ayanamsa (precession
 /// + `delta`); `ayanamsa_first`: what the equation of time reads in place of the chosen ayanamsa (config.py
-/// `_ayanamsa_first`).
+/// `_ayanamsa_first`). A place past [`POLAR_LIMIT`] is reckoned at it (an engine change after the port: the Python's
+/// math domain error).
 pub fn chart(jd_ut: f64, longitude_east: f64, latitude: f64, ayanamsa_value: Option<f64>, delta: f64, ayanamsa_first: Option<f64>) -> Result<Chart> {
-    let desantara = longitude_east - UJJAIN;
-    let days = jd_ut - KALI_OFFSET + longitude_east * (1.0 / 360.0);
-    let mut ayan = match ayanamsa_value {
-        None => precession(days)? + delta,
-        Some(a) => a,
-    };
-    let t = true_days(days, desantara, ayanamsa_first.unwrap_or(ayan))?;
-    let prec = precession(t)?;
-    if ayanamsa_value.is_none() {
-        ayan = prec + delta;
-    }
-    let shift = prec - ayan;
+    let latitude = latitude.clamp(-POLAR_LIMIT, POLAR_LIMIT);
+    let Moment { desantara, days, t, prec, ayan, shift } = moment(jd_ut, longitude_east, ayanamsa_value, delta, ayanamsa_first)?;
     let local_jd = jd_ut + longitude_east * (1.0 / 360.0) + (t - days);
     let n = trunc(t)?;
     let mut rise = sunrise_hours(n + 0.5, desantara, latitude)?;
@@ -502,6 +543,38 @@ pub fn chart(jd_ut: f64, longitude_east: f64, latitude: f64, ayanamsa_value: Opt
     let first = [norm360(asc), h2, h3, h4, h5, h6];
     let cusps = [first[0], h2, h3, h4, h5, h6, norm360(first[0] + 180.0), norm360(h2 + 180.0), norm360(h3 + 180.0), norm360(mc),
                  norm360(h5 + 180.0), norm360(h6 + 180.0)];
+    let positions = bodies(t, desantara, shift)?;
+    Ok(Chart { lagna: norm360(asc), mc: norm360(mc), cusps, positions, ayanamsa: ayan, sidereal_time: 6.5 })
+}
+
+/// A moment in the model: the place's longitude east of Ujjain, the days since the Kali epoch in local mean and true
+/// time, the precession, the ayanamsa and the shift from the model's own (what [`chart`] and [`positions`] share).
+struct Moment {
+    desantara: f64,
+    days: f64,
+    t: f64,
+    prec: f64,
+    ayan: f64,
+    shift: f64,
+}
+
+fn moment(jd_ut: f64, longitude_east: f64, ayanamsa_value: Option<f64>, delta: f64, ayanamsa_first: Option<f64>) -> Result<Moment> {
+    let desantara = longitude_east - UJJAIN;
+    let days = jd_ut - KALI_OFFSET + longitude_east * (1.0 / 360.0);
+    let mut ayan = match ayanamsa_value {
+        None => precession(days)? + delta,
+        Some(a) => a,
+    };
+    let t = true_days(days, desantara, ayanamsa_first.unwrap_or(ayan))?;
+    let prec = precession(t)?;
+    if ayanamsa_value.is_none() {
+        ayan = prec + delta;
+    }
+    Ok(Moment { desantara, days, t, prec, ayan, shift: prec - ayan })
+}
+
+/// Each body's longitude and retrogression (Sun .. Ketu) at true time `t`.
+fn bodies(t: f64, desantara: f64, shift: f64) -> Result<[(&'static str, f64, bool); 9]> {
     const BODIES: [(&str, usize); 9] = [("Sun", 1), ("Moon", 2), ("Mars", 3), ("Mercury", 4), ("Jupiter", 5), ("Venus", 6), ("Saturn", 7),
                                         ("Rahu", 8), ("Ketu", 9)];
     let mut positions = [("", 0.0, false); 9];
@@ -510,7 +583,14 @@ pub fn chart(jd_ut: f64, longitude_east: f64, latitude: f64, ayanamsa_value: Opt
         let lon = p.true_lon + if body == 8 { 180.0 } else { 0.0 } + shift;
         positions[i] = (name, norm360(lon), p.retrograde);
     }
-    Ok(Chart { lagna: norm360(asc), mc: norm360(mc), cusps, positions, ayanamsa: ayan, sidereal_time: 6.5 })
+    Ok(positions)
+}
+
+/// [`chart`]'s bodies alone, the same to the bit: the lagna, the houses and the sunrises they are timed from are left
+/// out, so a search over the grahas' longitudes doesn't make them at every step.
+pub fn positions(jd_ut: f64, longitude_east: f64, ayanamsa_value: Option<f64>, delta: f64, ayanamsa_first: Option<f64>) -> Result<[(&'static str, f64, bool); 9]> {
+    let m = moment(jd_ut, longitude_east, ayanamsa_value, delta, ayanamsa_first)?;
+    bodies(m.t, m.desantara, m.shift)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

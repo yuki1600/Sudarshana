@@ -169,8 +169,10 @@ pub fn year(birth: &Birth, cfg: &Config, y: i32, classical: bool) -> Result<Valu
     let sky = &yr.sky;
     let days = &yr.days;
 
+    // the Surya Siddhanta model has no Uranus, Neptune or Pluto (an engine change after the port: the Python's KeyError, 500)
+    let bodies: Vec<&str> = BODIES.iter().copied().filter(|b| cfg.siddhanta != 1 || !["Uranus", "Neptune", "Pluto"].contains(b)).collect();
     let (mut signs, mut retro, mut gandanta, mut combustion) = (Map::new(), Map::new(), Map::new(), Map::new());
-    for b in std::iter::once("Moon").chain(BODIES) {
+    for b in std::iter::once("Moon").chain(bodies.iter().copied()) {
         let lon = |j: f64| sky.lon(j, b);
         let sign = |j: f64| -> Result<i64> { Ok(py::floordiv(lon(j)?, 30.0) as i64) };
         // a sign is a run of the same sign index; retrograde: the sign was entered moving backwards (the nodes too)
@@ -228,8 +230,8 @@ pub fn year(birth: &Birth, cfg: &Config, y: i32, classical: bool) -> Result<Valu
     }
 
     let mut conj: Vec<(String, Value)> = Vec::new();
-    for (i, &a) in BODIES.iter().enumerate() {
-        for &b in &BODIES[i + 1..] {
+    for (i, &a) in bodies.iter().enumerate() {
+        for &b in &bodies[i + 1..] {
             if (a == "Rahu" && b == "Ketu") || (a == "Ketu" && b == "Rahu") {
                 continue;
             }

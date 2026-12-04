@@ -768,7 +768,7 @@
       "label": "From the modern ephemeris's distances, as in Drik Siddhanta"
      }
     ],
-    "help": "The model gives no distances, so the size of a disc comes from here. Used when a body rises by the tip of its disc: moonrise and moonset, and the user's special lagna. Sunrise keeps its own depression.",
+    "help": "The model gives no distances, so the size of a disc comes from here. Used for the user's special lagna, whose graha rises by the tip of its disc when sunrise does. Sunrise keeps its own depression.",
     "kind": "choice"
    },
    {

@@ -149,7 +149,7 @@ fn slots(start: f64, stop: f64, names: &[&'static str]) -> Vec<(&'static str, f6
 }
 
 /// [(sign, from, to)] of the rising sign through [start, stop]: a 5-minute scan, each change narrowed by bisection.
-fn lagna_table(place: &Birth, cfg: &Config, start: f64, stop: f64) -> Result<Vec<(i64, f64, f64)>> {
+pub(super) fn lagna_table(place: &Birth, cfg: &Config, start: f64, stop: f64) -> Result<Vec<(i64, f64, f64)>> {
     let sign = |t: f64| -> Result<i64> { Ok((py::floordiv(lagna_at(&mut swisseph::lock(), t, place, cfg)?, 30.0) as i64).rem_euclid(12)) };
     let mut rows = Vec::new();
     let (mut t, mut cur, mut since) = (start, sign(start)?, start);
@@ -311,13 +311,10 @@ fn day(place: &Birth, cfg: &Config, lunar: &str) -> Result<Value> {
     let name = month.get(lunar).cloned().unwrap_or(Value::Null);
     month.insert("name".into(), name);
     let lagna: Vec<Value> = lagna_table(place, cfg, r.rise, r.stop)?.into_iter().map(|(i, a, b)| span(SIGN_NAMES[i as usize], a, Some(b), None)).collect();
-    // a moonrise or moonset of 0 would be "none" to the Python's truth test; a Julian day never is
-    let moon = |jd: f64| if jd != 0.0 { json!(iso(jd, tz)) } else { Value::Null };
     Ok(json!({
         "date": format!("{:04}-{:02}-{:02}", place.year, place.month, place.day),
         "weekday": WEEKDAYS[r.wd],
         "sunrise": iso(r.rise, tz), "sunset": iso(r.set, tz), "next_sunrise": iso(r.stop, tz),
-        "moonrise": moon(r.d.moonrise), "moonset": moon(r.d.moonset),
         "month": month,
         "tithi": limbs(&r.tithis, &tithi_name, &|_| None),
         "nakshatra": limbs(&r.naks, &|i| P::NAKSHATRA_NAMES[i as usize].to_string(), &|_| None),

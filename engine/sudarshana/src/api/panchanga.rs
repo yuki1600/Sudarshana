@@ -56,8 +56,7 @@ fn panchanga_day(birth: &Birth, y: i32, m: i32, d: i32, cfg: &Config) -> Result<
         fifth.push(format!("Varjya: {}", r.varjya.iter().map(|&v| span(v)).collect::<Vec<_>>().join(", ")));
     }
     fifth.push(format!("Durmuhurta: {}", r.durmuhurta.iter().map(|&v| span(v)).collect::<Vec<_>>().join(", ")));
-    let mut sixth = vec![format!("Sunrise at {}", at(r.sunrise)), format!("Sunset at {}", at(r.sunset)), format!("Moonrise at {}", at(r.moonrise)),
-                         format!("Moonset at {}", at(r.moonset))];
+    let mut sixth = vec![format!("Sunrise at {}", at(r.sunrise)), format!("Sunset at {}", at(r.sunset))];
     sixth.extend(moon);
     let lines = [first, second, ends(&r.karana_ends, r.karana, &karana, " karana"),
                  vec![format!("RahuK: {}", span(r.rahu_kala)), format!("GulikaK: {}", span(r.gulika_kala)), format!("YamaG: {}", span(r.yamaganda))],
@@ -255,7 +254,19 @@ fn dp_line(birth: &Birth, y: i32, m: i32, d: i32, cfg: &Config) -> Result<String
         }
         let b = Birth { hour_local: (j - midnight) * 24.0, ..noon.clone() };
         let sign = crate::lagnas::sign_of(build_chart(&mut swisseph::lock(), &b, cfg, "PORPHYRY", true)?.lagna_lon);
-        j += S::varga_window(j, 0, 1.0, cfg, Some(&b))?.1 + 1.0 / 1440.0;
+        let window = match S::varga_window(j, 0, 1.0, cfg, Some(&b)) {
+            Ok(w) => w,
+            // past the polar circles, where a sign can rise in a moment or not at all: the rest of the day by the Muhurta
+            // tab's scan (an engine change after the port: the Python's "no crossing found", 422)
+            Err(Error::Value(m)) if m == "no crossing found" => {
+                for (s, _, to) in super::muhurta::lagna_table(&noon, cfg, j, end)? {
+                    rises.extend([SIGNS[s as usize].to_string(), at(to)]);
+                }
+                break;
+            }
+            Err(e) => return Err(e),
+        };
+        j += window.1 + 1.0 / 1440.0;
         rises.extend([SIGNS[sign.rem_euclid(12) as usize].to_string(), at(if end < j { end } else { j })]);
     }
     rises.resize(rises.len().max(24), String::new());

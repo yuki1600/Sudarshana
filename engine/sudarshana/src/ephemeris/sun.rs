@@ -79,6 +79,42 @@ pub struct SunTimes {
 /// (the Sun on the horizon, SS 3.46-49), searched back from the end of the civil day, then forward to the lagna at Sun +
 /// 180 + depression (sunset); time_search.longitude_event's search, on the model's lagna and Sun of one chart a moment.
 /// No transits: the model computes sunrise and sunset only.
+/// The SSS lagna's passage of the Sun + `target` that the search `found` should be: an hourly scan from `from`, back
+/// (`direction` -1) or on (1), to the first hour the lagna passes it. Lagna less Sun runs once round in a day, so its
+/// folded difference falls only there; `found` when it lies in that hour, else bisection of the hour. Near the polar circle
+/// a sign rises in seconds and the search's two-hour steps miss the turn: sunrises a day or a month away (from about 62
+/// deg; an engine change after the port).
+fn sss_crossing(f: &mut dyn FnMut(f64, f64) -> Result<f64>, target: f64, found: Option<f64>, from: f64, direction: f64) -> Result<f64> {
+    let (mut prev_t, mut prev_f) = (from, f(from, target)?);
+    for k in 1..=48 {
+        let t = from + direction * k as f64 / 24.0;
+        let ft = f(t, target)?;
+        let (a, b, fa, fb) = if direction > 0.0 { (prev_t, t, prev_f, ft) } else { (t, prev_t, ft, prev_f) };
+        if fb < fa {
+            if let Some(x) = found {
+                if a - 1.0 / 1440.0 <= x && x <= b + 1.0 / 1440.0 {
+                    return Ok(x);
+                }
+            }
+            let (mut a, mut b) = (a, b);
+            for _ in 0..64 {
+                let mid = (a + b) * 0.5;
+                if mid <= a || mid >= b {
+                    break;
+                }
+                if f(mid, target)? >= fa {
+                    a = mid;
+                } else {
+                    b = mid;
+                }
+            }
+            return Ok((a + b) * 0.5);
+        }
+        (prev_t, prev_f) = (t, ft);
+    }
+    found.ok_or_else(|| Error::Value("no crossing found".into()))
+}
+
 fn sss_sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTimes> {
     let dep = match cfg.sunrise_definition {
         0 | 3 => 0.0,
@@ -91,8 +127,15 @@ fn sss_sunrise_sunset(s: &mut Swe, birth: &Birth, cfg: &Config) -> Result<SunTim
         Ok(py::rem(c.lagna - c.positions[0].1 - target, 360.0))
     };
     let step = 1.0 / 12.0;
-    let rise = crate::search::crossing(&mut |t| lagna_less_sun(t, -dep), midnight + 1.0, -step, crate::search::LAGNA_TOL, None, None)?;
-    let set = crate::search::crossing(&mut |t| lagna_less_sun(t, 180.0 + dep), rise, step, crate::search::LAGNA_TOL, None, None)?;
+    let found = |r: Result<f64>| match r {
+        Ok(t) => Ok(Some(t)),
+        Err(Error::Value(_)) => Ok(None),
+        Err(e) => Err(e),
+    };
+    let rise0 = found(crate::search::crossing(&mut |t| lagna_less_sun(t, -dep), midnight + 1.0, -step, crate::search::LAGNA_TOL, None, None))?;
+    let rise = sss_crossing(&mut lagna_less_sun, -dep, rise0, midnight + 1.0, -1.0)?;
+    let set0 = found(crate::search::crossing(&mut |t| lagna_less_sun(t, 180.0 + dep), rise, step, crate::search::LAGNA_TOL, None, None))?;
+    let set = sss_crossing(&mut lagna_less_sun, 180.0 + dep, set0, rise, 1.0)?;
     Ok(SunTimes { sunrise_hours: (rise - midnight) * 24.0, sunset_hours: (set - midnight) * 24.0, sunrise_jd: rise, sunset_jd: set,
                   upper_transit_hours: f64::NAN, lower_transit_hours: f64::NAN, upper_transit_jd: f64::NAN, lower_transit_jd: f64::NAN })
 }

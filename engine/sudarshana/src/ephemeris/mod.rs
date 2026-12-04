@@ -369,14 +369,27 @@ pub fn sss_chart(s: &mut Swe, jd_ut: f64, cfg: &Config, longitude_east: Option<f
     }
 }
 
+/// [`sss_chart`]'s bodies alone (surya_siddhanta::positions): the same longitudes without the lagna and houses.
+fn sss_bodies(s: &mut Swe, jd_ut: f64, cfg: &Config, longitude_east: Option<f64>) -> Result<[(&'static str, f64, bool); 9]> {
+    use crate::surya_siddhanta as ss;
+    let lon = longitude_east.unwrap_or(ss::UJJAIN);
+    if matches!(spec(cfg)?, Spec::Sss) {
+        ss::positions(jd_ut, lon, None, cfg.ayanamsa_offset_deg, None)
+    } else {
+        let ay = ayanamsa_value(s, jd_ut, cfg, None)?;
+        let first = ayanamsa_first(s, jd_ut, cfg)?;
+        ss::positions(jd_ut, lon, Some(ay), 0.0, Some(first))
+    }
+}
+
 /// SSS mode's positions: the model's longitudes (no latitude or distance), the speed by a one-day difference, the
 /// retrogression the model's own (the sighra anomaly's range, SS 2.51-55; never the nodes'). Sun .. Ketu: the model
 /// has no outer planets.
 fn sss_positions(s: &mut Swe, jd_ut: f64, cfg: &Config, birth: Option<&Birth>) -> Result<Positions> {
-    let (lon, lat) = (birth.map(|b| b.longitude_east), birth.map(|b| b.latitude));
-    let now = sss_chart(s, jd_ut, cfg, lon, lat)?.positions;
-    let next = sss_chart(s, jd_ut + 0.5, cfg, lon, lat)?.positions;
-    let before = sss_chart(s, jd_ut - 0.5, cfg, lon, lat)?.positions;
+    let lon = birth.map(|b| b.longitude_east);
+    let now = sss_bodies(s, jd_ut, cfg, lon)?;
+    let next = sss_bodies(s, jd_ut + 0.5, cfg, lon)?;
+    let before = sss_bodies(s, jd_ut - 0.5, cfg, lon)?;
     Ok((0..9)
         .map(|i| {
             let (name, l, retrograde) = now[i];

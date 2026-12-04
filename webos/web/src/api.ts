@@ -270,7 +270,7 @@ export interface PanchangaDay { date: string; lines: string[]; horas: [string, s
 export interface MuhurtaSpan { name: string; start: string; end: string | null; good?: boolean | null }
 export type LunarSystem = "purnimanta" | "amanta" | "saura";
 export interface MuhurtaDay {
-  date: string; weekday: string; sunrise: string; sunset: string; next_sunrise: string; moonrise: string | null; moonset: string | null;
+  date: string; weekday: string; sunrise: string; sunset: string; next_sunrise: string;
   month: { name: string; amanta: string; purnimanta: string; saura: string; adhika: boolean; kshaya: string; paksha: string; vikram: number; shaka: number; gujarati: number };
   tithi: MuhurtaSpan[]; nakshatra: MuhurtaSpan[]; yoga: MuhurtaSpan[]; karana: MuhurtaSpan[]; moon_sign: MuhurtaSpan[];
   avoid: MuhurtaSpan[]; auspicious: MuhurtaSpan[];

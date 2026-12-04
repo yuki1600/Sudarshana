@@ -8,7 +8,8 @@
 //! * Rahu kala, Gulika kala and Yamaganda: an eighth of the daytime by the weekday tables (Kalaprakasika ch. 33);
 //! * varjya ([`tyajya_time`]) of the nakshatra running at the day's start and of the next, kept when it overlaps the
 //!   day, and the durmuhurtas ([`DURMUHURTA_PARTS`]);
-//! * moonrise and moonset by the ecliptic (the Moon's semi-diameter, search::ecliptic_rise_set);
+//! * no moonrise or moonset: no calculation uses them, and the Panchanga text and the Muhurta day show neither (an
+//!   engine change after the port; the Python's civil_day_panchanga still computes them);
 //! * the 24 horas (sunrise to sunrise / 24, lords (weekday - 2 i) mod 7 + 1: BPHS 27.13, Kalaprakasika ch. 33) and the 16
 //!   parts of day and night (eighths of each, BPHS 3.66-69).
 //!
@@ -143,8 +144,6 @@ pub struct CivilDay {
     pub yamaganda: (f64, f64),
     pub varjya: Vec<(f64, f64)>,
     pub durmuhurta: Vec<(f64, f64)>,
-    pub moonrise: f64,
-    pub moonset: f64,
     /// (lord 1 Sun .. 7 Saturn, from, to)
     pub horas: Vec<(i64, f64, f64)>,
     pub day_parts: Vec<(i64, f64, f64)>,
@@ -212,7 +211,6 @@ pub fn civil_day_panchanga(birth: &Birth, year: i32, month: i32, day: i32, cfg: 
     let muhurta = (set - rise) / 15.0;
     let wd = weekday as usize;
     let durmuhurta = DURMUHURTA_PARTS[wd].iter().map(|&k| (rise + (k - 1) as f64 * muhurta, rise + k as f64 * muhurta)).collect();
-    let (moonrise, moonset) = S::ecliptic_rise_set(start, 2, &place, cfg.sunrise_definition, false, cfg)?;
     let next = sunrise_sunset(&mut swisseph::lock(), &shifted_day(&place, 1), cfg)?.sunrise_jd;
     let hora = (next - rise) / 24.0;
     let horas = (0..24).map(|i| ((weekday - 2 * i + 49).rem_euclid(7) + 1, rise + i as f64 * hora, rise + (i + 1) as f64 * hora)).collect();
@@ -228,6 +226,6 @@ pub fn civil_day_panchanga(birth: &Birth, year: i32, month: i32, day: i32, cfg: 
         karana: (py::rem(m0 - s0, 360.0) / 6.0) as i64, karana_ends: karanas,
         moon_sign: (m0 / 30.0) as i64, moon_sign_ends: moon_sign,
         rahu_kala: part(RAHU_KALAM_PARTS[wd]), gulika_kala: part(GULIKA_KALAM_PARTS[wd]), yamaganda: part(YAMA_GHANTAM_PARTS[wd]),
-        varjya, durmuhurta, moonrise, moonset, horas, day_parts,
+        varjya, durmuhurta, horas, day_parts,
     })
 }

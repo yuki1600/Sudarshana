@@ -76,8 +76,8 @@ _ch(g, "sunrise_definition", "Sunrise is when", 0, ["The center of Sun's disk is
 _ch(g, "sss_discs", "Discs in the Sri Surya Siddhanta model", 0,
     ["The Surya Siddhanta's own: Sun 6500 and Moon 480 yojanas by their true motion, the grahas 30 to 60 yojanas",
      "From the modern ephemeris's distances, as in Drik Siddhanta"],
-    help="The model gives no distances, so the size of a disc comes from here. Used when a body rises by the tip of its disc: "
-         "moonrise and moonset, and the user's special lagna. Sunrise keeps its own depression.")
+    help="The model gives no distances, so the size of a disc comes from here. Used for the user's special lagna, whose graha "
+         "rises by the tip of its disc when sunrise does. Sunrise keeps its own depression.")
 _add(g, "continuous_special_lagnas", "Use the alternative special lagna definition giving continuity", False)
 
 g = "Upagrahas"

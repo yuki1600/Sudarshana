@@ -135,7 +135,7 @@ function Strip({ d, month, onMonth, bodies }: { d: TimelineYear; month: number |
           })}
         </div>
       </div>
-      {PICKS.filter((b) => bodies.includes(b)).map((b) => {
+      {PICKS.filter((b) => bodies.includes(b) && d.signs[b]).map((b) => {   // the Surya Siddhanta model has no Uranus, Neptune or Pluto
         // each dot takes the first of the row's three lanes free of bars, sign names and other labels; px spans per lane
         const px = (s: string | null, end: boolean) => (x(s, end) * w) / 100;
         const busy: [number, number][][] = [

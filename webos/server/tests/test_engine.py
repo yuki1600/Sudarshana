@@ -27,10 +27,21 @@ def _engine_fixes():
       (the table the lagna's signs come from, as the reference program reads them).
     - A nakshatra dasa progression to a moment outside the dasa was a StopIteration (500): the form's error (422).
     - The Sun's arc of the progressions raised an arc past its mean motion for ever (a Sun already moved): the nearest turn.
-    - Rising by the tip of the disc (moonrise, the user's special lagna) divided by the distance, which the Surya Siddhanta
-      model doesn't give (a ZeroDivisionError, 500): the model's own discs by the true motion, or the drik distance."""
-    from core_logic import dasa_systems as J, miscellany as MS, tajika as T, time_search as TS, surya_siddhanta as SSM
-    from server import modes, settings as ST
+    - Rising by the tip of the disc (the user's special lagna) divided by the distance, which the Surya Siddhanta model
+      doesn't give (a ZeroDivisionError, 500): the model's own discs by the true motion, or the drik distance.
+    - No moonrise or moonset (no calculation uses them): the civil day's panchanga computes neither, the Muhurta day and
+      the Panchanga text show neither.
+    - The Surya Siddhanta model past its polar circle was a math domain error, and its lagna's steps could swing between
+      points for ever near it (the Python never returned): a place past 65.5 deg is reckoned at 65.5, and when 64 steps
+      come no nearer, the point is found by bisection.
+    - The Calendar in the Surya Siddhanta model asked for Uranus (a KeyError, 500): the model's nine grahas only.
+    - The Surya Siddhanta's sunrise, its lagna's passage of the Sun, was searched in two-hour steps that miss it where a
+      sign rises in seconds (sunrises a day or a month away, from about 62 deg): checked by an hourly scan, and found
+      by bisection of the hour where the search missed."""
+    import re
+    from core_logic import dasa_systems as J, daily_panchanga as JP, miscellany as MS, tajika as T, time_search as TS, surya_siddhanta as SSM
+    from core_logic.ephemeris import config as ECF, sunrise as SUN
+    from server import miscellany as SM, modes, muhurta as MU, settings as ST, timeline as TL
     seen = {}
     real_muntha, real_period, real_jchart, real_fit, real_arc = T.muntha_position, T.tajaka_period, ST.jchart, modes.fit_dasa, J.nakshatra_progression_arc
 
@@ -89,7 +100,124 @@ def _engine_fixes():
             sd = TS.semi_diameter(p, place["dist"], sunrise_definition)
         return (TS.longitude_event(jd, 0, -sd, p, "diff", backward, cfg, birth), TS.longitude_event(jd, 0, sd + 180.0, p, "diff", backward, cfg, birth))
 
-    return [mock.patch.object(TS, "ecliptic_rise_set", rise_set), mock.patch.object(T, "muntha_position", muntha), mock.patch.object(T, "tajaka_period", period), mock.patch.object(ST, "jchart", jchart),
+    class NoMoonrise:
+        """daily_panchanga's time_search, without the moonrise"""
+        def __getattr__(self, name):
+            return getattr(TS, name)
+
+        @staticmethod
+        def ecliptic_rise_set(*a, **kw):
+            return 0.0, 0.0
+    real_day, real_text = MU.day, SM.panchanga_day
+
+    def muhurta_day(*a, **kw):
+        out = real_day(*a, **kw)
+        del out["moonrise"], out["moonset"]
+        return out
+
+    def panchanga_day(*a, **kw):
+        out = real_text(*a, **kw)
+        out["lines"][5] = re.sub(r", Moonrise at [^,]*, Moonset at [^,]*", "", out["lines"][5])
+        return out
+
+    real_ss_chart, real_year = SSM.chart, TL.year
+
+    def ss_chart(jd_ut, longitude_east, latitude, *a, **kw):
+        return real_ss_chart(jd_ut, longitude_east, max(-65.5, min(65.5, latitude)), *a, **kw)
+
+    def bisection(latitude, ayanamsa, target, equatorial):
+        def off(lon):
+            return (SSM._rising_minutes(latitude, lon, ayanamsa, equatorial) - target + 720.0) % 1440.0 - 720.0
+        lo = 0.0
+        f_lo = off(lo)
+        for k in range(1, 361):
+            hi = float(k)
+            f_hi = off(hi)
+            if f_lo <= 0.0 and f_hi > 0.0 and f_hi - f_lo < 720.0:
+                a, b = lo, hi
+                for _ in range(200):
+                    mid = (a + b) * 0.5
+                    f = off(mid)
+                    if abs(f) * 0.25 <= 2.0833333333333335e-4:
+                        return mid
+                    a, b = (mid, b) if f <= 0.0 else (a, mid)
+                return (a + b) * 0.5
+            lo, f_lo = hi, f_hi
+        raise ValueError("the Surya Siddhanta's lagna does not settle")
+
+    def horizon_point(latitude, sun_now, sun_rise, ayanamsa, minutes, equatorial):
+        target = SSM._rising_minutes(latitude, sun_rise, ayanamsa, equatorial) + minutes
+        guess = SSM.norm360(minutes * 0.25 + sun_rise)
+        r = SSM._rising_minutes(latitude, guess, ayanamsa, equatorial)
+        n, best, stale = 0, float("inf"), 0
+        while True:
+            off = SSM._angdist(r * 0.25, target * 0.25)
+            if off <= 2.0833333333333335e-4:
+                break
+            best, stale = (off, 0) if off < best else (best, stale + 1)
+            if stale > 64 or n > 100_000:
+                guess = bisection(latitude, ayanamsa, target, equatorial)
+                break
+            guess = SSM.norm360((target - r) * 0.25 + guess)
+            r = SSM._rising_minutes(latitude, guess, ayanamsa, equatorial)
+            n += 1
+        return SSM.norm360(guess) + sun_now - sun_rise
+
+    def sss_crossing(f, target, found, frm, direction):
+        prev_t, prev_f = frm, f(frm, target)
+        for k in range(1, 49):
+            t = frm + direction * k / 24.0
+            ft = f(t, target)
+            a, b, fa, fb = (prev_t, t, prev_f, ft) if direction > 0.0 else (t, prev_t, ft, prev_f)
+            if fb < fa:
+                if found is not None and a - 1.0 / 1440.0 <= found <= b + 1.0 / 1440.0:
+                    return found
+                for _ in range(64):
+                    mid = (a + b) * 0.5
+                    if mid <= a or mid >= b:
+                        break
+                    a, b = (mid, b) if f(mid, target) >= fa else (a, mid)
+                return (a + b) * 0.5
+            prev_t, prev_f = t, ft
+        if found is None:
+            raise ValueError("no crossing found")
+        return found
+
+    sunrises = {}
+
+    def sss_sunrise_sunset(birth, cfg):
+        # one day's at one place under one setting, kept: the Python's model makes each of the scan's charts slowly
+        key = (dataclasses.astuple(birth), dataclasses.astuple(cfg))
+        if key not in sunrises:
+            sunrises[key] = sss_day(birth, cfg)
+        return dict(sunrises[key])
+
+    def sss_day(birth, cfg):
+        dep = SUN._SSS_DEPRESSION.get(cfg.sunrise_definition, 0.834765345044413)
+        midnight = E.julian_day_ut(birth.year, birth.month, birth.day, 0.0 - birth.tz_east_hours, birth.gregorian)
+
+        def f(t, target):
+            c = ECF._sss_chart(t, cfg, birth.longitude_east, birth.latitude)
+            return (c["lagna"] - c["positions"]["Sun"][0] - target) % 360.0
+
+        def search(*a):
+            try:
+                return TS.longitude_event(*a)
+            except ValueError:
+                return None
+        rise = sss_crossing(f, -dep, search(midnight + 1.0, 0, -dep, 1, "diff", True, cfg, birth), midnight + 1.0, -1.0)
+        sset = sss_crossing(f, 180.0 + dep, search(rise, 0, 180.0 + dep, 1, "diff", False, cfg, birth), rise, 1.0)
+        return {"sunrise_hours": (rise - midnight) * 24.0, "sunset_hours": (sset - midnight) * 24.0, "sunrise_jd": rise, "sunset_jd": sset}
+
+    def calendar_year(birth, cfg, y, *a, **kw):
+        if cfg.siddhanta != 1:
+            return real_year(birth, cfg, y, *a, **kw)
+        with mock.patch.object(TL, "BODIES", [b for b in TL.BODIES if b not in ("Uranus", "Neptune", "Pluto")]):
+            return real_year(birth, cfg, y, *a, **kw)
+
+    return [mock.patch.object(SUN, "_sss_sunrise_sunset", sss_sunrise_sunset), mock.patch.object(SSM, "chart", ss_chart), mock.patch.object(SSM, "_horizon_point", horizon_point), mock.patch.object(TL, "year", calendar_year),
+            mock.patch.object(TS, "ecliptic_rise_set", rise_set), mock.patch.object(JP, "S", NoMoonrise()), mock.patch.object(MU, "day", muhurta_day),
+            mock.patch.object(SM, "panchanga_day", panchanga_day), mock.patch.object(T, "muntha_position", muntha), mock.patch.object(T, "tajaka_period", period), mock.patch.object(ST, "jchart", jchart),
             mock.patch.object(modes, "fit_dasa", fit_dasa), mock.patch.object(J, "nakshatra_progression_arc", nakshatra_arc),
             mock.patch.object(MS, "progression_sun_arc", sun_arc)]
 
@@ -381,8 +509,7 @@ class TestEngine(unittest.TestCase):
     def test_surya_siddhanta_model(self):
         # the Surya Siddhanta model's positions (speeds by a day's difference, its own retrogression) and the SSS
         # ayanamsa, at moments over five millennia, at places from the equator to past the tropics and at Ujjain (no
-        # place), under its own ayanamsa and the chosen ones; past the polar circles both refuse (a square root of a
-        # negative number)
+        # place), under its own ayanamsa and the chosen ones; past the polar circles reckoned at 65.5 deg (_engine_fixes)
         import random
         rnd = random.Random(19)
         kinds = ["SSS", "TRUE_LAHIRI", "LAHIRI", "JAGANNATHA", "CHANDRA_HARI", "TROPICAL", "PUSHYA_PAKSHA", "DEVA_DATTA"]
@@ -399,10 +526,12 @@ class TestEngine(unittest.TestCase):
             self.assertEqual(engine.ENGINE.ayanamsa_value(jd, json.dumps(dataclasses.asdict(sss)), lon), E.ayanamsa_value(jd, sss, lon))
         polar = E.BirthData(2000, 6, 21, 12.0, 1.0, 18.0, 78.0)
         cfg = dataclasses.replace(E.EphemerisConfig(), siddhanta=1)
-        with self.assertRaises(ValueError):
-            E.house_cusps(polar.jd_ut, polar.latitude, polar.longitude_east, "PORPHYRY", cfg)
-        (es, _), (ps, _) = both("POST", "/api/chart", {"birth": dataclasses.asdict(polar), "settings": {"siddhanta": 1}}, crash_ok=True)
-        self.assertEqual(es, ps)
+        want = json.loads(json.dumps(E.house_cusps(polar.jd_ut, polar.latitude, polar.longitude_east, "PORPHYRY", cfg)))
+        got = json.loads(engine.ENGINE.house_cusps(polar.jd_ut, polar.latitude, polar.longitude_east, "PORPHYRY", json.dumps(dataclasses.asdict(cfg))))
+        self.assertEqual(got, want)
+        at_limit = json.loads(engine.ENGINE.house_cusps(polar.jd_ut, 65.5, polar.longitude_east, "PORPHYRY", json.dumps(dataclasses.asdict(cfg))))
+        self.assertEqual(got, at_limit)
+        self.assertEqual(*both("POST", "/api/chart", {"birth": dataclasses.asdict(polar), "settings": {"siddhanta": 1}}))
 
 
 def call(name, *args):
@@ -1682,8 +1811,8 @@ class TestChartViews(unittest.TestCase):
     def test_surya_siddhanta_pages(self):
         # every kind of page in the Surya Siddhanta model (its own positions, lagna, houses and sunrise, found by the time
         # search on its lagna and Sun) and with its ayanamsa under the modern model; a place past the polar circle, where the
-        # model has no sunrise (both refuse, with the same status); the Moon's rising with the tip of the disc, the model's
-        # own discs or the drik distance (_engine_fixes)
+        # model has no sunrise (both refuse, with the same status); the tip of the disc for the user's special lagna, the
+        # model's own discs or the drik distance (_engine_fixes)
         import random
         rnd = random.Random(37)
         for i, b in enumerate(TestEngine.births()[:2] + [self.POLAR]):
@@ -1709,11 +1838,39 @@ class TestChartViews(unittest.TestCase):
                         ("/api/graha_insights", {"birth": b, "settings": s})]
                 if i == 0:
                     reqs.append(("/api/timeline", {"birth": b, "settings": s, "year": y}))
+                if b is self.POLAR and s.get("siddhanta"):     # the Python's model is slow there; test_the_day_pages_answer_everywhere has the rest
+                    reqs = [r for r in reqs if r[0] in ("/api/chart", "/api/strengths", "/api/panchanga", "/api/muhurta/day")]
                 for route, body in reqs:
                     (es, eb), (ps, pb) = both("POST", route, body, crash_ok=True)
                     self.assertEqual(es, ps, (route, s, b.get("place")))
                     if ps == 200:
                         self.assertEqual(eb, pb, (route, s, b.get("place")))
+
+    def test_the_day_pages_answer_everywhere(self):
+        # the Panchanga, Muhurta day, Calendar and festival pages under both models and the sunrise by the centre or the tip
+        # of the disc, from the equator past both polar circles: every one answers, and none has a moonrise
+        places = {"Bangalore": (77.59, 12.97, 5.5), "Tromso": (18.95, 69.65, 1.0), "Svalbard": (15.6, 78.2, 1.0), "McMurdo": (166.7, -77.8, 12.0)}
+        for (name, (lon, lat, tz)), sidd, sd in itertools.product(places.items(), (0, 1), (0, 2)):
+            s = {"siddhanta": sidd, "sunrise_definition": sd}
+            for m in (6, 12):
+                b = {"year": 2025, "month": m, "day": 21, "hour_local": 12.0, "tz_east_hours": tz, "longitude_east": lon, "latitude": lat, "place": name}
+                reqs = [("/api/panchanga", {"birth": b, "settings": s, "days": 2}), ("/api/muhurta/day", {"birth": b, "settings": s}),
+                        ("/api/basics", {"birth": b, "settings": dict(s, special_lagna_on=True)})]
+                reqs += [("/api/panchanga/text", {"birth": b, "settings": s, "kind": k, "year": 2025, "month": m, "day": 20, "days": 2}) for k in ("panchanga", "dp")]
+                if m == 6 and sd == 0:
+                    reqs += [("/api/timeline", {"birth": b, "settings": s, "year": 2025}), ("/api/festivals", {"birth": b, "settings": s})]
+                for route, body in reqs:
+                    status, text = engine.ENGINE.handle("POST", route, "", json.dumps(body).encode())
+                    self.assertEqual(status, 200, (route, name, s, m, text[:200]))
+                    self.assertNotIn(b"oonrise at", text)
+                    if route == "/api/muhurta/day":
+                        day = json.loads(text)
+                        self.assertNotIn("moonrise", day)
+                        if sidd:     # the model's sunrise on the day asked for, its sunset within the day (was days or a month off)
+                            self.assertTrue(day["sunrise"].startswith("2025-%02d-21" % m) and day["sunrise"] < day["sunset"] < day["next_sunrise"], day)
+                    if body.get("kind") == "dp":     # every column, the rising signs too (the header ends with a tab)
+                        lines = json.loads(text)["text"].split("\n")
+                        self.assertEqual([len(ln.split("\t")) for ln in lines[1:]], [len(lines[0].split("\t")) - 1] * 2)
 
     def test_mundane_databases(self):
         # each set as the Research tab is sent it (the Python's gzipped), one that isn't there, the Overview's cards
