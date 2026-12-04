@@ -1132,8 +1132,8 @@ pub fn matching_compare(req: &Request) -> Result<Value> {
     let girl_cross = cross(&bc, &gc, &out["grid"]["boy"]["houses"])?;
     let boy_cross = cross(&gc, &bc, &out["grid"]["girl"]["houses"])?;
     out["cross"] = json!({"girl": girl_cross, "boy": boy_cross});
-    let girl = match_side(&bc, strengths::shadbala(&bc)?, out["grid"]["girl"]["kuja"].clone(), "girl")?;
-    let boy = match_side(&gc, strengths::shadbala(&gc)?, out["grid"]["boy"]["kuja"].clone(), "boy")?;
+    let girl = match_side(&bc, bsb, out["grid"]["girl"]["kuja"].clone(), "girl")?; // the shadbala above, as the Python passes it
+    let boy = match_side(&gc, gsb, out["grid"]["boy"]["kuja"].clone(), "boy")?;
     out["factors"] = match_factors(&girl, &boy)?;
     out["dasas"] = json!({"girl": marriage_dasas(&girl)?, "boy": marriage_dasas(&boy)?});
     Ok(out)

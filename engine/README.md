@@ -43,7 +43,7 @@ Needs Rust ([rustup.rs](https://rustup.rs)) and a C compiler (Xcode's command li
 | `POST /api/dasa/locate`, `/api/dasa/entry_chart`, `/api/dasa/transit_correlation`, `/api/dasa/sum_of_longitudes` (the dasa commands) | 2026-12-02 |
 | `POST /api/modes/progression` (solar, nakshatra dasa, Sudarsana and Bhrigu progressions) | 2026-12-02 |
 | `POST /api/longevity` (the Longevity tab: the three pairs, the spans, the marakas, Rudra and the Shoola dasas, the 8th bhava, the ashtakavarga, the yogas) | 2026-12-03 |
-| `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds) | 2026-12-02 |
+| `GET /api/dasas`, `POST /api/dasa` (the 49 dasas, every level, each year definition and option; a derived chart's dasa fitted to its span, a Tajaka chart's seeds; a natal dasa kept once built, 128 of them as the Python's `_dasa` keeps them, for the Dasas tab's levels, Matching, Longevity and the pinda transits: `natal_dasa`) | 2026-12-02 |
 | `POST /api/timeline` (the Calendar tab's year: signs, retrogressions, gandanta, combustion, conjunctions, eclipses, samvatsaras) | 2026-12-03 |
 | `GET /api/muhurta/events`, `POST /api/muhurta/day`, `POST /api/muhurta/find` (the Muhurta tab: a day's panchang and muhurtas, the month's search for an event) | 2026-12-03 |
 | `POST /api/panchanga`, `POST /api/panchanga/text` (the Panchanga tab and its Copy menu: the monthly panchanga, the DP format, the ephemeris at 5:30 am, the movements) | 2026-12-03 |
@@ -110,7 +110,10 @@ The Python stays the reference until the Rust matches it; nothing is rewritten i
 3. **Take over the route** in `sudarshana/src/api/mod.rs` once everything it calls is ported. The web server then
    answers it with the engine (and `SUDARSHANA_ENGINE=off` sends it back to the Python), and the desktop app has it.
    An answer made once and megabytes long goes in `TEXT_ROUTES`, kept as its JSON text; the web server gzips an answer
-   over 1 MB once and keeps it (`server/engine.py`), as the Python routes kept theirs.
+   over 1 MB once and keeps it (`server/engine.py`), as the Python routes kept theirs. Where the Python keeps a slow
+   part between requests (an `lru_cache`), the engine keeps it too, keyed by everything it reads (the chart, the
+   settings with their defaults, any state the request changed), or a page is slower on its second visit than the
+   Python's: `dasa.rs` `natal_dasa`, `festivals.rs`, `finance.rs`.
 4. **Retire the Python** for that route once it has run in the web app without a difference: one place to change.
 
 Settings come from `webos/data/settings_schema.json`, which the Python writes from `server/settings.py`

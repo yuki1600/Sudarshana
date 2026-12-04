@@ -894,6 +894,28 @@ class TestDasaRoutes(unittest.TestCase):
                 got, want = both("POST", "/api/dasa", body)
                 self.assertEqual(got, want, body)
 
+    def test_kept_dasas(self):
+        # a built dasa is kept for the next request of its chart (dasa.rs natal_dasa): a chart a second later, other
+        # settings, or Ayur Narayana's nodes is another dasa, never the kept one; asked again, the kept one is the same
+        b = TestEngine.births()[0]
+        later = dict(b, hour_local=b["hour_local"] + 1 / 3600)
+        ayur = {"per_dasa": {"narayana_dasa_of_d_1_chart": {"option": 3}}}
+        answers = []
+        for body in ({"birth": b, "key": "vimsottari_dasa", "path": [2]}, {"birth": later, "key": "vimsottari_dasa", "path": [2]},
+                     {"birth": b, "key": "vimsottari_dasa", "path": [2], "settings": {"year_definition": 0}},
+                     {"birth": b, "key": "narayana_dasa_of_d_1_chart", "path": [1]},
+                     {"birth": b, "key": "narayana_dasa_of_d_1_chart", "path": [1], "settings": ayur},
+                     {"birth": b, "key": "vimsottari_dasa", "path": [2]}):
+            got, want = both("POST", "/api/dasa", body)
+            self.assertEqual(got, want, body)
+            answers.append(got)
+        self.assertNotEqual(answers[0], answers[1])
+        self.assertNotEqual(answers[0], answers[2])
+        self.assertEqual(answers[0], answers[5])
+        match = {"bride": b, "groom": TestEngine.births()[1], "bride_name": "", "groom_name": ""}
+        for _ in range(2):
+            self.assertEqual(*both("POST", "/api/matching/compare", match))
+
     def test_options_years_and_typed_strengths(self):
         import random
         from server import dasas
@@ -1265,6 +1287,22 @@ class TestSearches(unittest.TestCase):
             (es, _), (ps, _) = both("POST", "/api/muhurta/find", {"birth": places[0], **bad})
             self.assertEqual((es, ps), (422, 422), bad)
         self.assertEqual(*both("POST", "/api/muhurta/find", {"birth": places[0], "event": "nope"}))   # the detail too
+
+    def test_kept_day_pages(self):
+        # the day pages' answers are kept whole for the same request (api/mod.rs KEPT_ROUTES), keyed by the settings
+        # with their defaults too: a default changed under the same body is another answer, never the kept one
+        from server import settings as SET
+        body = json.dumps({"birth": TestEngine.births()[0], "offset": 0, "days": 3}).encode()
+        ask = lambda: engine.ENGINE.handle("POST", "/api/panchanga", "", body)  # noqa: E731
+        first = ask()
+        self.assertEqual(first, ask())
+        defaults = {o["key"]: o["default"] for o in SET.OPTIONS}
+        try:
+            engine.ENGINE.set_defaults(json.dumps(dict(defaults, ayanamsa="RAMAN" if defaults["ayanamsa"] != "RAMAN" else "LAHIRI")))
+            self.assertNotEqual(first, ask())
+        finally:
+            engine.ENGINE.set_defaults(json.dumps(defaults))
+        self.assertEqual(first, ask())
 
     def test_panchanga(self):
         # the Panchanga tab (days from an offset) and its Copy menu: the monthly panchanga, its DP format with the rising

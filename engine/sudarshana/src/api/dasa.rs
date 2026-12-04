@@ -198,17 +198,15 @@ fn on_dasa<T>(b: &Value, key: &str, f: impl FnOnce(&Built) -> Result<T>) -> Resu
     };
     found((|| -> Result<T> {
         let c = ctx::from_body(b)?;
-        let dc = dasa_chart(&c)?;
         let Some(ev) = event else {
+            let (dc, mds) = natal_dasa(&c, key)?;
             let t = typed(&c.s, key)?;
             let definition = c.s.int("year_definition");
             let clock = Clock::of(&c.birth, &c.cfg, definition, c.s.float("year_length"))?;
             let kw: Map<String, Value> = catalogue::options(key, &c.s);
-            return strength::with_typed(t, || {
-                let mds = catalogue::build(key, &dc, &clock, &kw)?;
-                f(&Built { c, dc, clock, kw, mds, definition, event: None })
-            });
+            return strength::with_typed(t, || f(&Built { c, dc, clock, kw, mds, definition, event: None }));
         };
+        let dc = dasa_chart(&c)?;
         // the derived chart `birth` of the natal chart `natal` (the birth itself when there is none): its dasa fitted
         // to the event's span
         let natal_birth = b.get("natal").filter(|v| !v.is_null()).or_else(|| b.get("birth")).expect("a validated body");
@@ -222,14 +220,46 @@ fn on_dasa<T>(b: &Value, key: &str, f: impl FnOnce(&Built) -> Result<T>) -> Resu
     })())
 }
 
-/// A natal dasa of the request's chart, as the Dasas tab builds it (service._dasa): its chart and its mahadasas.
-pub(crate) fn natal_dasa(c: &ctx::Ctx, key: &str) -> Result<(DasaChart, Vec<crate::dasa::Period>)> {
+/// A dasa built: its chart and its mahadasas.
+type NatalDasa = (DasaChart, Vec<crate::dasa::Period>);
+
+/// A natal dasa of the request's chart, as the Dasas tab builds it (service._dasa): its chart and its mahadasas, kept for
+/// the next request of the same chart, settings and dasa (128 of them, as service._dasa's lru_cache keeps): dating the
+/// periods is the slow part, a Sun search per boundary (about 20 ms a dasa under a star's ayanamsa), so the Dasas tab's
+/// levels, Matching, Longevity and the pinda transits build each dasa once.
+pub(crate) fn natal_dasa(c: &ctx::Ctx, key: &str) -> Result<NatalDasa> {
+    // everything a build reads: the chart (its bodies moved by an `adjust` too), the settings with their defaults, and
+    // the strength tables in force (an Ayur Narayana dasa earlier in the request moves the nodes' rows)
+    let id = format!("{key}\n{:?}\n{:?}\n{:?}\n{:?}\n{:?}\n{:?}\n{:?}", c.birth, c.s, c.cfg, c.ch, c.adjusted, strength::tables(),
+                     c.nakshatra_correction);
+    type Kept = Vec<(String, std::sync::Arc<NatalDasa>)>;
+    static KEPT: std::sync::OnceLock<std::sync::Mutex<Kept>> = std::sync::OnceLock::new();
+    let kept = KEPT.get_or_init(Default::default);
+    let hit = {
+        let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+        k.iter().position(|(x, _)| *x == id).map(|i| {
+            let e = k.remove(i);
+            let d = e.1.clone();
+            k.push(e);
+            d
+        })
+    };
+    if let Some(d) = hit {
+        typed(&c.s, key)?; // the nodes' rows for the rest of the request, as a build sets them
+        return Ok((*d).clone());
+    }
     let dc = dasa_chart(c)?;
     let clock = Clock::of(&c.birth, &c.cfg, c.s.int("year_definition"), c.s.float("year_length"))?;
     let kw: Map<String, Value> = catalogue::options(key, &c.s);
     let t = typed(&c.s, key)?;
     let mds = strength::with_typed(t, || catalogue::build(key, &dc, &clock, &kw))?;
-    Ok((dc, mds))
+    let d = std::sync::Arc::new((dc, mds));
+    let mut k = kept.lock().unwrap_or_else(|e| e.into_inner());
+    k.push((id, d.clone()));
+    if k.len() > 128 {
+        k.remove(0);
+    }
+    Ok((*d).clone())
 }
 
 /// POST /api/dasa: the periods at `path` (indices from the mahadasa down) of dasa `key`, dated by the user's dasa

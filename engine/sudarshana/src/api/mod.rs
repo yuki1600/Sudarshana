@@ -225,12 +225,57 @@ fn detail(status: u16, message: &str) -> Response {
     Response { status, body: json!({ "detail": message }).to_string() }
 }
 
+/// The day pages whose answer is the request's alone (no clock, no file that changes), kept whole for the next same
+/// request, as many as the Python's lru_cache keeps (server/service.py `_timeline`, `_muhurta_day`, `_muhurta_find`,
+/// `_panchanga`): a repeat visit is an answer at once, as it was from the Python.
+const KEPT_ROUTES: &[(&str, usize)] = &[("/api/timeline", 32), ("/api/muhurta/day", 256), ("/api/muhurta/find", 64), ("/api/panchanga", 256)];
+
+/// `make`'s answer, kept by the request's path, body and settings with their defaults (the key the Python's `_key`
+/// gives), when it is a 200.
+fn kept(req: &Request, keep: usize, make: impl FnOnce() -> Option<Response>) -> Option<Response> {
+    let settings = serde_json::from_slice::<Value>(req.body).ok().and_then(|b| crate::settings::Settings::from_request(b.get("settings")).ok());
+    let Some(settings) = settings else { return make() }; // a body that isn't valid is the handler's to answer
+    let id = format!("{}\n{}\n{:?}", req.path, String::from_utf8_lossy(req.body), settings);
+    type Kept = Vec<(String, std::sync::Arc<String>)>;
+    static KEPT: std::sync::OnceLock<std::sync::Mutex<Kept>> = std::sync::OnceLock::new();
+    let all = KEPT.get_or_init(Default::default);
+    let hit = {
+        let mut k = all.lock().unwrap_or_else(|e| e.into_inner());
+        k.iter().position(|(x, _)| *x == id).map(|i| {
+            let e = k.remove(i);
+            let body = e.1.clone();
+            k.push(e);
+            body
+        })
+    };
+    if let Some(body) = hit {
+        return Some(Response { status: 200, body: (*body).clone() });
+    }
+    let r = make()?;
+    if r.status == 200 {
+        let mut k = all.lock().unwrap_or_else(|e| e.into_inner());
+        k.push((id, std::sync::Arc::new(r.body.clone())));
+        // each route keeps its own count: past it, its least recently asked goes
+        let route = format!("{}\n", req.path);
+        if k.iter().filter(|(x, _)| x.starts_with(&route)).count() > keep {
+            if let Some(i) = k.iter().position(|(x, _)| x.starts_with(&route)) {
+                k.remove(i);
+            }
+        }
+    }
+    Some(r)
+}
+
 /// Answer a request, or `None` when the engine doesn't (yet). Errors come back as the Python's exception handlers
 /// give them: 422 for a wrong request or a Swiss Ephemeris error, 503 for missing data, 500 for anything else; a
 /// panic is caught and answered 500, never taking the server or the app down.
 pub fn handle(req: &Request) -> Option<Response> {
     if let Some(route) = find(req.method, req.path) {
-        return answer(|| (route.handler)(req).map(|v| serde_json::to_string(&v).unwrap_or_else(|_| "null".into())));
+        let make = || answer(|| (route.handler)(req).map(|v| serde_json::to_string(&v).unwrap_or_else(|_| "null".into())));
+        return match KEPT_ROUTES.iter().find(|(p, _)| *p == req.path) {
+            Some(&(_, keep)) => kept(req, keep, make),
+            None => make(),
+        };
     }
     let route = find_text(req.method, req.path)?;
     answer(|| (route.handler)(req))
