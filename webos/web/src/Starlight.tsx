@@ -11,7 +11,7 @@ import { Yogas } from "./Strengths";
 import { AvakahadaView } from "./Chakras";
 import { AmsaRulers, Houses, Kp } from "./Views";
 import { AspectTableView } from "./Windows";
-import { openLore } from "./Lore";
+import { openLore, useLoreGraha } from "./Lore";
 import { StarSettings } from "./StarSettings";
 import { SIGNS, SIGN_NAMES } from "./format";
 import { useKept, useSaved, useSettings, useTopVarga } from "./hooks";
@@ -266,11 +266,11 @@ export function Starlight({ b }: { b: Basics }) {
   const varga = useTopVarga();
   const keyRows = useQuery({ queryKey: ["keyInfo", birth, varga], queryFn: () => api.keyInfo(birth, varga), placeholderData: (p) => p });
   const rows = keyRows.data ?? [];
-  const [opened] = useKept<string>("grahaOpen", "");     // kept in step with the Grahas tab (keep in hooks.ts)
+  const opened = useLoreGraha();     // the graha open in the lore panel, tinted in the charts on the Grahas tab
   return (
     <div className="star">
       <div className="star-main">
-        <LeftCharts focus={tab === "planets" && opened ? opened.slice(0, 2) : undefined} />
+        <LeftCharts focus={tab === "planets" && opened ? opened : undefined} />
         <div className="star-right">
           <div className="star-tabbar">
             <OneRowTabs tabs={TABS} pinned={PINNED} more={more} value={tab} onChange={setTab} label="Chart views" />

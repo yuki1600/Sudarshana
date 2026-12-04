@@ -2550,3 +2550,12 @@ td.lg-on .lg-cell-years { opacity: 1; }
   & tr.now:not([data-depth="0"]) .level-tag { background: color-mix(in srgb, var(--lv) 45%, var(--panel)); border-color: var(--lv); color: inherit; }
   & tr.now:not([data-depth="0"]) td:first-child::after { background: var(--here); color: var(--here-ink); }
 }
+
+/* the open charts list: a chart with a cast in use carries its pill beside the name (Transit, Tajaka...), as on the chart's button */
+.menu .menu-cast {
+  margin-left: .5rem;
+  padding: 0 .5rem;
+  font-size: calc(.75rem * var(--list-scale, 1));
+  line-height: 1.5;
+  vertical-align: middle;
+}

@@ -56,6 +56,12 @@ export function openLore(at: LoreAt) {
   keep(LORE, shown && now && same(now.at) === same(at) ? null : { at, back: [] });
 }
 
+/** The graha whose reading the panel holds now (Su to Ke), else "": its row on the Grahas tab stays marked and the charts tint it. */
+export function useLoreGraha(): string {
+  const [st] = useKept<LoreKept>(LORE, null);
+  return st?.at.kind === "graha" ? String(st.at.n) : "";
+}
+
 /** Where a link in a reading goes: inside the panel it opens there (and Back returns); elsewhere it opens the panel. */
 const LoreNav = createContext<(to: LoreAt) => void>(openLore);
 /** The panel's kind drop-down: the kind open now, and a way to read another kind (the one this reading is tied to in the chart). */

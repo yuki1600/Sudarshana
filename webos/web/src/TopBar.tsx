@@ -9,7 +9,7 @@ import { useKept, useSettings } from "./hooks";
 import { useMenu } from "./Menu";
 import { FormButtons, Modal } from "./ChartDialogs";
 import { Control } from "./Settings";
-import { inCloud, useChart } from "./store";
+import { inCloud, useChart, type Mode } from "./store";
 import { saved as savedCharts } from "./deviceCharts";
 
 export const TABS = ["Home", "Dasas", "Strengths", "Transits", "Timeline", "Predictions", "Tajaka", "Tithi Pravesha", "Muhurta", "Longevity", "Chakras", "Matching", "Mundane", "Astrocartography", "Traditions", "Research", "Finance", "Remedies"] as const;   // Calculations hidden for now: add it back here to show its icon
@@ -223,6 +223,9 @@ interface Props {
   theme: Theme; setTheme: (t: Theme) => void;
 }
 
+/** A cast chart's pill: Transit, Tajaka, Tithi Pravesha as the kind and the year, "Tajaka - 2027"; any other cast chart its title. */
+const castLabel = (mode: Mode, birth: Birth | null) => (castKind(mode) && birth ? `${castKind(mode)} - ${birth.year}` : mode.title);
+
 /** The one bar across the top: the pages, open chart tabs, then the actions. */
 export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, onSettings, onAbout, onPrint, onSignOut, theme, setTheme }: Props) {
   const { natal, birth, mode, tab, setTab, backToNatal, undo, undoAll, birthZone, display, setDisplay, charts, setCharts,
@@ -238,7 +241,11 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
     const { openCharts: list, activeChartId: on } = useChart.getState();
     const shown = (list.find((c) => c.id === on) ?? list[0])?.id;
     const dirty = unsaved();
-    return list.map((c, i) => ({ label: c.name || "(untitled)", show: c.name ? <ChartName name={c.name} /> : undefined, checked: c.id === shown, onSave: dirty.includes(c.id) ? () => onSaveAll((id) => id === c.id) : undefined, onClick: () => activateChart(c.id), onRemove: () => {
+    return list.map((c, i) => ({ label: c.name || "(untitled)", show: <>
+      {c.name ? <ChartName name={c.name} /> : "(untitled)"}
+      {/* a chart with a cast in use (Transit, Tajaka...): its pill beside the name, as on the chart's button */}
+      {c.mode && <span className="mode-badge menu-cast">{castLabel(c.mode, c.birth)}</span>}
+    </>, checked: c.id === shown, onSave: dirty.includes(c.id) ? () => onSaveAll((id) => id === c.id) : undefined, onClick: () => activateChart(c.id), onRemove: () => {
       closeChart(c.id); updateChartsMenu(chartItems());
       stay.current = true;   // the list shrinks under the pointer; it stays open till the pointer is back on it
       // the bottom row went, so the pointer is now below the list: light the new last row instead (a page can't move the pointer)
@@ -313,7 +320,7 @@ export function TopBar({ onNew, onOpen, onSave, onSaveAll, onDownload, onEdit, o
             {mode && (
               <span className="mode-badge chart-tab-mode" data-tip={mode.title}>
                 {/* Transit, Tajaka, Tithi Pravesha: the kind and the year, "Tajaka - 2027"; any other cast chart its title */}
-                <span className="chart-tab-label">{castKind(mode) && birth ? `${castKind(mode)} - ${birth.year}` : mode.title}</span>
+                <span className="chart-tab-label">{castLabel(mode, birth)}</span>
                 <button type="button" className="chart-tab-close" onClick={backToNatal} aria-label="Back to natal" data-tip="Back to natal chart"><Icon name="close" /></button>
               </span>
             )}

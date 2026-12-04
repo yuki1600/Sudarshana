@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api, type AvView, type Basics, type Strengths, type DasaPeriod, type GrahaInsight, type KeyRow, type Table } from "./api";
 import { FormButtons, Modal } from "./ChartDialogs";
-import { keep, useKept, useSaved, useSettings, useTopVarga } from "./hooks";
+import { useSaved, useSettings, useTopVarga } from "./hooks";
 import { useMenu, type MenuEntry } from "./Menu";
 import { Loaded, supOrd } from "./ui";
 import { DIVISIONS, DivisionSelect } from "./Windows";
@@ -13,7 +13,7 @@ import { useChart } from "./store";
 import { Meter, Stat } from "./Lab";
 import { VAI, avScore, avWord, toneStyle, vaiCount } from "./tone";
 import { lordsOf } from "./calcMath";
-import { openLore } from "./Lore";
+import { openLore, useLoreGraha } from "./Lore";
 import { tr, useLanguage } from "./language";
 
 /** Grahas used for Highlights (Lagna through Ketu); the table above still lists every body. */
@@ -199,8 +199,12 @@ const MARAKAS: [string[], string[], string][] = [
 const DAGDHA = [[6, 9], [8, 11], [4, 9], [1, 10], [2, 5], [0, 4], [3, 8], [2, 5], [4, 7], [4, 7], [8, 11], [6, 9], [1, 4], [2, 5, 8, 11]];
 const TITHIS = ["Pratipada", "Dvitiya", "Tritiya", "Chaturthi", "Panchami", "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami", "Ekadashi", "Dvadashi", "Trayodashi", "Chaturdashi"];
 
-/** Starlight: a graha clicked in the charts or the Overview opens on Home's Grahas tab, its row open. */
-export const openGraha = (g: string) => { keep("grahaOpen", g); useChart.getState().go("Home", ["starTab", "planets"]); };
+/** Starlight: a graha clicked in the Overview opens on Home's Grahas tab, in its pop-up (the one a click on it in a chart opens). */
+export const openGraha = (g: string) => {
+  const ab = Object.keys(ABBR_NAME).find((k) => ABBR_NAME[k] === g);
+  useChart.getState().go("Home", ["starTab", "planets"]);
+  if (ab && ab !== "As") openLore({ kind: "graha", n: ab });
+};
 
 /** Compact read of what stands out — dignity, combustion, war, yuti, gandanta. */
 /** ``division``: the varga the rows are in (Starlight's top left chart); dignities and lordships are read there, combustion, war and strengths in the rasi. */
@@ -391,20 +395,10 @@ export function KeyInfo({ bare, show, onPick, picked }: { b: Basics; bare?: bool
   const chart = view === "natal_longitudes" || view === "natal_sahams" ? natal! : birth!;
   const keyRows = useQuery({ queryKey: ["keyInfo", chart, division], queryFn: () => api.keyInfo(chart, division), enabled: view === BASIC || view === "natal_longitudes", placeholderData: (p) => p });
   const isList = view === BASIC || view === "natal_longitudes";
-  // Starlight's Planets tab: a graha's row opens to its insights
-  const [opened, setOpened] = useKept<string>("grahaOpen", "");
+  // Starlight's Grahas tab: a graha's row opens its pop-up, the one a click on it in a chart opens (its Strength tab the graha's card); the row
+  // of the graha open there stays marked
+  const opened = useLoreGraha();
   const insights = useQuery({ queryKey: ["grahaInsights", chart, division], queryFn: () => api.grahaInsights(chart, division), enabled: !!bare && isList, placeholderData: (p) => p });
-  // the opened graha's row goes to the top of the box, its card under it, so neither needs scrolling to
-  const table = useRef<HTMLTableElement>(null);
-  const av = useQuery({ queryKey: ["ashtakavarga", chart, division, null], queryFn: () => api.ashtakavarga(chart, division, null), enabled: !!bare && isList, placeholderData: (p) => p });
-  const balas = useQuery({ queryKey: ["strengths", chart], queryFn: () => api.strengths(chart), enabled: !!bare && isList, placeholderData: (p) => p });
-  const vai = useQuery({ queryKey: ["table", chart, "vaiseshikamsa", 1, undefined], queryFn: () => api.table(chart, "vaiseshikamsa", 1), enabled: !!bare && isList, placeholderData: (p) => p });
-  useEffect(() => {
-    const row = bare && opened ? table.current?.querySelector<HTMLElement>("tr.opened") : null;
-    if (!row) return;
-    row.style.scrollMarginTop = `${table.current!.tHead?.offsetHeight ?? 0}px`;     // the header row sticks over the box's top: stop just under it, not behind it
-    row.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [bare, opened, !!insights.data]); // eslint-disable-line react-hooks/exhaustive-deps
   // Starlight: Uranus, Neptune and Pluto always, straight after Ketu (the server lists them last)
   const listed = (keyRows.data ?? []).filter((r) => bodies[r.group] !== false || (bare && r.group === "outer"));
   const outer = bare ? listed.filter((r) => r.group === "outer") : [], rest = listed.filter((r) => !outer.includes(r)), ketu = rest.findIndex((r) => r.name === "Ketu") + 1;
@@ -436,16 +430,17 @@ export function KeyInfo({ bare, show, onPick, picked }: { b: Basics; bare?: bool
         : bare && view === "nak_aspects" ? <NakAspects chart={chart} />
         : bare && view === "drekkanas" ? <DrekkanaLords chart={chart} /> : <TableView view={tableView} chart={chart} options={aspectOptions} />) : <>
         <div className="scroll key-points">
-          <table className="points" ref={table}>
+          <table className="points">
             <thead><tr><th colSpan={3}>Body{bare && <> <small className="muted">(as per D-{division})</small></>}</th><th>Longitude</th><th>Nakshatra</th><th>{division === 1 ? "Navamsa" : `D9 of D${division}`}</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const [deg, sign, min, sec] = formatLon(r.lon).trim().split(/\s+/);
-                const g = bare ? insights.data?.find((x) => x.name === r.name) : undefined, open = !!g && opened === r.name;
-                const toggle = g && (() => setOpened(open ? "" : r.name));
-                return [
-                  <tr key={r.name} className={[r.name === "Lagna" && "lagna", picked === r.name && "picked", (onPick || g) && "pickable", open && "opened"].filter(Boolean).join(" ") || undefined}
-                    onClick={onPick ? () => onPick(r.name) : toggle} aria-expanded={g ? open : undefined} tabIndex={g ? 0 : undefined}
+                const g = bare ? insights.data?.find((x) => x.name === r.name) : undefined, ab = Object.keys(ABBR_NAME).find((k) => ABBR_NAME[k] === r.name);
+                const open = !!g && !!ab && opened === ab;
+                const toggle = g && ab && ab !== "As" ? () => openLore({ kind: "graha", n: ab }) : undefined;
+                return (
+                  <tr key={r.name} className={[r.name === "Lagna" && "lagna", picked === r.name && "picked", (onPick || toggle) && "pickable", open && "opened"].filter(Boolean).join(" ") || undefined}
+                    onClick={onPick ? () => onPick(r.name) : toggle} tabIndex={toggle ? 0 : undefined}
                     onKeyDown={toggle && ((e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } })}>
                     <GrahaCells r={r} g={g} />
                     {/* Starlight: the sign opens the rashi's pop-up, read in this varga; the navamsa sign the navamsa's */}
@@ -458,10 +453,8 @@ export function KeyInfo({ bare, show, onPick, picked }: { b: Basics; bare?: bool
                     <td className={isVargottama(r) ? "kp-varga same" : "kp-varga"} title={isVargottama(r) ? "Vargottama: same sign as the longitude" : undefined}>{bare
                       ? <button type="button" className="nak-link" data-tip="What this rashi signifies" onClick={(e) => { e.stopPropagation(); openLore({ kind: "rashi", n: r.navamsa + 1, d: division === 1 ? 9 : 0 }); }}>{SIGN_NAMES[r.navamsa]}</button>
                       : SIGN_NAMES[r.navamsa]}</td>
-                  </tr>,
-                  open && <tr key={r.name + "+"} className="graha-more"><td colSpan={6}><GrahaCard g={g} all={insights.data!} onGo={setOpened} ak={av.data}
-                    cusp={balas.data?.cusp_bala.find((c) => c.name === r.name)} vai={vai.data?.rows.find((x) => x[0] === r.name)} /></td></tr>,
-                ];
+                  </tr>
+                );
               })}
             </tbody>
           </table>
