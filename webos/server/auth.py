@@ -856,6 +856,27 @@ def delete_feedback(fid: int, request: Request):
     return {}
 
 
+@router.get("/accounts")
+def list_accounts(request: Request):
+    """Every account, newest sign-in first, for the owner's User logs: name, username, email, how it signs in, when it was
+    made, its sign-ins still active (sessions: a sign-out or 30 days ends one), the latest of them, its charts saved.
+    The owner's alone."""
+    u = _signed_in(request)
+    if not u["admin"]:
+        raise HTTPException(403, "Only the owner reads the user logs.")
+    with _db() as c:
+        rows = c.execute("SELECT u.id, u.name, u.username, u.email, u.created, u.admin, u.email_verified, "
+                         "u.password_hash IS NOT NULL AS has_pw, "
+                         "(SELECT count(*) FROM sessions WHERE user_id = u.id AND created > ?) AS active, "
+                         "(SELECT max(created) FROM sessions WHERE user_id = u.id AND created > ?) AS last_seen, "
+                         "(SELECT count(*) FROM charts WHERE user_id = u.id) AS saved "
+                         "FROM users u", (time.time() - MAX_AGE,) * 2).fetchall()
+    out = [{"id": r["id"], "name": r["name"], "username": r["username"] or "", "email": r["email"], "created": r["created"],
+            "admin": bool(r["admin"]), "verified": bool(r["email_verified"]), "signIn": "Password" if r["has_pw"] else "Social sign-in",
+            "active": r["active"], "lastSeen": r["last_seen"], "saved": r["saved"]} for r in rows]
+    return sorted(out, key=lambda a: (-(a["lastSeen"] or 0), -a["created"]))
+
+
 # ---- Sign in with Google / Facebook / LinkedIn / Microsoft: the OAuth 2 authorization-code flow.
 # Each provider is switched on by OAUTH_<NAME>_ID and OAUTH_<NAME>_SECRET in the environment (an app registered on the
 # provider's developer console, its redirect URI set to <site>/api/auth/oauth/<name>/callback). A provider's sign-in

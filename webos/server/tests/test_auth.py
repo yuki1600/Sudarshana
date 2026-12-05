@@ -310,6 +310,19 @@ class TestAuth(unittest.TestCase):
         self.c.delete(f"/api/auth/feedback/{f['id']}")
         self.assertEqual(self.c.get("/api/auth/feedback").json(), [])
 
+    def test_accounts(self):
+        auth.OWNER = {"username": "Boss", "name": "Boss", "email_sha256": "", "password_hash": auth.hash_password("owner-pass")}
+        self.assertEqual(self.c.get("/api/auth/accounts").status_code, 401)   # signed in only
+        self.signup()
+        self.c.put("/api/auth/chart", json={"name": "Ravi", "content": "{}"})
+        self.assertEqual(self.c.get("/api/auth/accounts").status_code, 403)   # the owner's alone
+        self.c.post("/api/auth/login", json={"email": "Boss", "password": "owner-pass"})
+        accounts = {a["username"]: a for a in self.c.get("/api/auth/accounts").json()}
+        a = accounts["Asha"]
+        self.assertEqual((a["email"], a["saved"], a["active"], a["signIn"], a["admin"]), ("a@example.com", 1, 1, "Password", False))
+        self.assertIsNotNone(a["lastSeen"])
+        self.assertTrue(accounts["Boss"]["admin"])
+
     def test_terms_required(self):
         body = {"name": "Asha", "email": "t@example.com", "password": "lotus-feet"}
         self.assertEqual(self.c.post("/api/auth/signup", json=body).status_code, 422)

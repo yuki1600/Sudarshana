@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type FeedbackAccount, type FeedbackItem, type FeedbackStatus } from "./api";
+import { api, type FeedbackAccount, type FeedbackItem, type FeedbackStatus, type UserLog } from "./api";
 import { backdropClose } from "./ChartDialogs";
 import { ago, formatDateOrdinal } from "./format";
 import { useAdmin, useKept } from "./hooks";
@@ -13,17 +13,18 @@ const STATUS: [FeedbackStatus, string][] = [["hold", "On hold"], ["done", "Done"
 const statusName = (s: FeedbackStatus) => STATUS.find(([k]) => k === s)?.[1] ?? "New";
 /** The log's order: new ones first, then those on hold, the done and rejected last; newest first within each. */
 const RANK: Record<FeedbackStatus, number> = { new: 0, hold: 1, done: 2, rejected: 2 };
-/** The owner's two views: the log of everyone's feedback, and the form as everyone else sees it. */
-type View = "log" | "user";
-const VIEWS: [View, string][] = [["log", "Feedback log"], ["user", "Feedback"]];
+/** The owner's three views: the log of everyone's feedback, the accounts and their sign-ins, and the form as everyone
+ *  else sees it. */
+type View = "log" | "users" | "user";
+const VIEWS: [View, string][] = [["log", "Feedback log"], ["users", "User logs"], ["user", "Feedback"]];
 
 /** The Feedback tab on the right edge, its word reading top to bottom. Everyone else writes a comment there (name and
- *  email optional); the owner reads them all in the log, marks each on hold, done or rejected, and can switch to the form
- *  as everyone else sees it. What is open, typed and chosen is kept over a refresh. */
+ *  email optional); the owner reads them all in the log, marks each on hold, done or rejected, sees every account in the
+ *  user logs, and can switch to the form as everyone else sees it. What is open, typed and chosen is kept over a refresh. */
 export function Feedback() {
   const owner = useAdmin();
   const [kept, setView] = useKept<View>("feedback.view", "log");
-  const view: View = owner && kept !== "user" ? "log" : "user";
+  const view: View = owner ? kept : "user";
   const [open, setOpen] = useKept("feedback.open", false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -35,7 +36,7 @@ export function Feedback() {
     <>
       <button type="button" className="feedback-tab" onClick={() => setOpen(true)} aria-haspopup="dialog">Feedback</button>
       <dialog ref={ref} className={view === "user" ? "dialog feedback" : "dialog wide feedback"} onClose={() => setOpen(false)} onClick={backdropClose}
-        {...view === "log" ? { "aria-label": "Feedback log" } : { "aria-labelledby": "fb-title" }}>
+        {...view === "user" ? { "aria-labelledby": "fb-title" } : { "aria-label": VIEWS.find(([v]) => v === view)?.[1] }}>
         {open && owner && (
           <div className="seg fb-view" role="radiogroup" aria-label="Show">
             {VIEWS.map(([v, name]) => (
@@ -43,7 +44,8 @@ export function Feedback() {
             ))}
           </div>
         )}
-        {open && (view === "log" ? <FeedbackLog onClose={() => setOpen(false)} /> : <FeedbackForm onClose={() => setOpen(false)} />)}
+        {open && (view === "log" ? <FeedbackLog onClose={() => setOpen(false)} />
+          : view === "users" ? <UserLogs onClose={() => setOpen(false)} /> : <FeedbackForm onClose={() => setOpen(false)} />)}
       </dialog>
     </>
   );
@@ -171,5 +173,55 @@ function AccountFacts({ a }: { a: FeedbackAccount }) {
         {stats.map(([k, v, tip]) => <div key={k} data-tip={tip}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
     </div>
+  );
+}
+
+const WEEK = 7 * 24 * 3600;
+
+/** The owner's user logs: the totals (accounts, sign-ins still active, signed in this week, charts saved), then every
+ *  account, the latest signed in first: its name, @username and email, then its numbers in small boxes. A sign-in stays
+ *  active until its sign-out or 30 days; the app keeps no record of older ones. */
+function UserLogs({ onClose }: { onClose: () => void }) {
+  const q = useQuery({ queryKey: ["accounts"], queryFn: api.accounts });
+  const all = q.data ?? [];
+  const now = Date.now() / 1000;
+  const sum = (f: (a: UserLog) => number) => all.reduce((n, a) => n + f(a), 0);
+  const totals: [string, number, string][] = [
+    ["Accounts", all.length, "Accounts made"],
+    ["Active sign-ins", sum((a) => a.active), "Sign-ins not yet signed out or 30 days old, all accounts"],
+    ["Signed in this week", all.filter((a) => a.lastSeen && now - a.lastSeen < WEEK).length, "Accounts with a sign-in in the last 7 days"],
+    ["Saved charts", sum((a) => a.saved), "Charts saved in the cloud, all accounts"],
+  ];
+  return (
+    <>
+      <dl className="fb-counts ul-totals">
+        {totals.map(([k, v, tip]) => <div key={k} data-tip={tip}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      <div className="fb-list">
+        {q.isPending ? <p className="empty">Loading…</p>
+          : q.isError ? <p role="alert" className="error">{q.error.message}</p>
+            : !all.length ? <p className="empty">No accounts yet.</p>
+              : all.map((a) => (
+                <article key={a.id} className="fb-item">
+                  <header>
+                    <strong translate="no">{a.name}</strong>
+                    {a.username && <span className="muted" translate="no">@{a.username}</span>}
+                    <a href={`mailto:${a.email}`} translate="no">{a.email}</a>
+                    {a.verified && <span className="muted" data-tip="Its email was confirmed by a sign-in provider">✓</span>}
+                    {a.admin && <span className="fb-when">Admin</span>}
+                  </header>
+                  <dl className="fb-stats ul-stats">
+                    <div data-tip={new Date(a.created * 1000).toLocaleString()}><dt>Account created</dt><dd>{day(a.created)}</dd></div>
+                    <div data-tip="How the account signs in"><dt>Sign-in</dt><dd>{a.signIn}</dd></div>
+                    <div data-tip="Sign-ins not yet signed out or 30 days old"><dt>Still active</dt><dd>{a.active}</dd></div>
+                    <div data-tip={a.lastSeen ? new Date(a.lastSeen * 1000).toLocaleString() : "No sign-in in the last 30 days"}>
+                      <dt>Latest sign-in</dt><dd>{a.lastSeen ? ago(a.lastSeen) : "None"}</dd></div>
+                    <div data-tip="Charts saved in the cloud"><dt>Saved charts</dt><dd>{a.saved}</dd></div>
+                  </dl>
+                </article>
+              ))}
+      </div>
+      <menu><button type="button" className="primary" onClick={onClose}>Close</button></menu>
+    </>
   );
 }

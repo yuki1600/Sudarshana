@@ -175,8 +175,12 @@ the parts they are built from.
   (`Feedback.tsx`). It opens a dialog: name and email side by side (both optional), then the comment; for the admin, the list
   of everyone's feedback instead, newest first, each with its sender's account (name, @username, email, how they sign in,
   joined, last signed in) and its counts in small boxes (Saved, Open, Recent, Shared sent / received, Life facts, Feedback).
-- The admin has two views at the top of that dialog, kept over a refresh: Feedback log (the list above) and Feedback (the
-  form exactly as everyone else gets it). The log starts with a row of counts, Total, New, On hold, Done, Rejected, each a
+- The admin has three views at the top of that dialog, kept over a refresh: Feedback log (the list above), User logs and
+  Feedback (the form exactly as everyone else gets it). The log starts with a row of counts, Total, New, On hold, Done, Rejected, each a
   filter (the chosen one ringed in `--here`). Each comment's status is a dot and its word beside its date (amber on hold,
   green done, red rejected, none for new), set by three buttons under it (On hold, Done, Reject; pressing the one it has
   makes it new again). New ones come first, then on hold, then done and rejected, dimmed; newest first within each.
+- User logs: a row of totals in small boxes (Accounts, Active sign-ins, Signed in this week, Saved charts), then one card
+  per account, the latest signed in first: name, @username, email (✓ when a provider confirmed it), "Admin" for the owner,
+  and its boxes Account created, Sign-in (Password or Social sign-in), Still active, Latest sign-in (how long ago, the full
+  time in its callout), Saved charts.

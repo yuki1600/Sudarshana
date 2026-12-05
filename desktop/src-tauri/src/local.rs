@@ -389,7 +389,7 @@ impl Local {
             ("GET", "/shared") | ("GET", "/users") => ok(json!([])),
             ("POST", "/chart/share") => fail(409, "Sharing a chart needs the web app."),
             ("POST", "/feedback") => fail(409, "Sending feedback needs the web app."),
-            ("GET", "/feedback") => ok(json!([])),
+            ("GET", "/feedback") | ("GET", "/accounts") => ok(json!([])),
             _ if sub.starts_with("/shared/") || sub.starts_with("/feedback/") => fail(404, "Not on the desktop app."),
             _ if sub.starts_with("/oauth/") => fail(404, "The desktop app has no sign-in."),
             _ => None,
