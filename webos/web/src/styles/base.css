@@ -2591,3 +2591,16 @@ table.points.amsa-table th:not(:last-child), table.points.amsa-table td:not(:las
 .ul-totals dt { color: var(--muted); font-size: .75rem; }
 .ul-totals dd { margin: 0; font-weight: 600; }
 .ul-stats { margin-top: .5rem; }
+.ul-open { all: unset; display: block; width: 100%; cursor: pointer; }
+.ul-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: .25rem; }
+.ul-item:has(.ul-open:hover) { border-color: var(--accent); }
+.ul-item:has(.ul-open[aria-expanded="true"]) { border-color: var(--here); }
+.ul-history { border-top: 1px solid var(--line); margin-top: .625rem; padding-top: .5rem; font-size: .8125rem; display: grid; gap: .75rem; }
+.ul-history h4 { margin: 0 0 .375rem; font-size: .875rem; }
+.ul-history ul { list-style: none; margin: .375rem 0 0; padding: 0; display: grid; gap: .125rem; }
+.ul-history li { display: grid; grid-template-columns: 4.5rem 6rem 1fr; gap: .5rem; align-items: baseline; }
+.ul-history li span:last-child { overflow-wrap: anywhere; }
+.ul-signin span:nth-child(2) { color: var(--accent); }
+.ul-deleted span:nth-child(2) { color: color-mix(in srgb, var(--weak) 70%, var(--ink)); }
+.ul-note { margin: 0; font-size: .75rem; }
+.ul-email { color: var(--accent); }

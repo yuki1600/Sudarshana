@@ -586,6 +586,9 @@ export interface FeedbackAccount { name: string; username: string; email: string
  *  sign-out or 30 days ends one), the latest of them (null with none), its charts saved in the cloud. */
 export interface UserLog { id: number; name: string; username: string; email: string; created: number; admin: boolean; verified: boolean;
   signIn: string; active: number; lastSeen: number | null; saved: number }
+/** A line of an account's activity in the owner's User logs: signin (detail: how, on what), signout, saved, updated,
+ *  renamed, deleted, shared (detail: the chart, and to whom). */
+export interface Activity { at: number; kind: string; detail: string }
 /** A theme the user made from their settings and saved with the account (Settings > Create theme). */
 export interface SavedTheme { name: string; settings: Settings; chartStyle: string; display: Record<string, unknown> }
 const authPost = <T,>(url: string, body: object) =>
@@ -632,6 +635,7 @@ export const api = {
   setFeedbackStatus: (id: number, status: FeedbackStatus) => call<object>(`/api/auth/feedback/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }),
   deleteFeedback: (id: number) => call<object>(`/api/auth/feedback/${id}`, { method: "DELETE" }),
   accounts: () => call<UserLog[]>("/api/auth/accounts"),
+  activity: (id: number) => call<Activity[]>(`/api/auth/accounts/${id}/activity`),
   sky: () => call<Record<string, { lon: number; retrograde: boolean }>>("/api/sky"),
   basics: (birth: Birth, name: string) => post<Basics>("/api/basics", { birth, name }),
   parseJhd: (content: string) =>

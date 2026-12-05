@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type FeedbackAccount, type FeedbackItem, type FeedbackStatus, type UserLog } from "./api";
+import { api, type FeedbackAccount, type FeedbackItem, type FeedbackStatus, type UserLog, type Activity } from "./api";
 import { backdropClose } from "./ChartDialogs";
 import { ago, formatDateOrdinal } from "./format";
 import { useAdmin, useKept } from "./hooks";
@@ -180,9 +180,11 @@ const WEEK = 7 * 24 * 3600;
 
 /** The owner's user logs: the totals (accounts, sign-ins still active, signed in this week, charts saved), then every
  *  account, the latest signed in first: its name, @username and email, then its numbers in small boxes. A sign-in stays
- *  active until its sign-out or 30 days; the app keeps no record of older ones. */
+ *  active until its sign-out or 30 days. Saved charts are the account's own, not the sample charts it started with. A
+ *  click on an account opens its history below it (one open at a time, kept over a refresh). */
 function UserLogs({ onClose }: { onClose: () => void }) {
   const q = useQuery({ queryKey: ["accounts"], queryFn: api.accounts });
+  const [shown, setShown] = useKept<number | null>("feedback.account", null);
   const all = q.data ?? [];
   const now = Date.now() / 1000;
   const sum = (f: (a: UserLog) => number) => all.reduce((n, a) => n + f(a), 0);
@@ -190,7 +192,7 @@ function UserLogs({ onClose }: { onClose: () => void }) {
     ["Accounts", all.length, "Accounts made"],
     ["Active sign-ins", sum((a) => a.active), "Sign-ins not yet signed out or 30 days old, all accounts"],
     ["Signed in this week", all.filter((a) => a.lastSeen && now - a.lastSeen < WEEK).length, "Accounts with a sign-in in the last 7 days"],
-    ["Saved charts", sum((a) => a.saved), "Charts saved in the cloud, all accounts"],
+    ["Saved charts", sum((a) => a.saved), "Charts the accounts saved themselves, not the sample charts"],
   ];
   return (
     <>
@@ -202,11 +204,12 @@ function UserLogs({ onClose }: { onClose: () => void }) {
           : q.isError ? <p role="alert" className="error">{q.error.message}</p>
             : !all.length ? <p className="empty">No accounts yet.</p>
               : all.map((a) => (
-                <article key={a.id} className="fb-item">
+                <article key={a.id} className="fb-item ul-item">
+                  <button type="button" className="ul-open" aria-expanded={shown === a.id} onClick={() => setShown(shown === a.id ? null : a.id)}>
                   <header>
                     <strong translate="no">{a.name}</strong>
                     {a.username && <span className="muted" translate="no">@{a.username}</span>}
-                    <a href={`mailto:${a.email}`} translate="no">{a.email}</a>
+                    <span className="ul-email" translate="no">{a.email}</span>
                     {a.verified && <span className="muted" data-tip="Its email was confirmed by a sign-in provider">✓</span>}
                     {a.admin && <span className="fb-when">Admin</span>}
                   </header>
@@ -216,12 +219,65 @@ function UserLogs({ onClose }: { onClose: () => void }) {
                     <div data-tip="Sign-ins not yet signed out or 30 days old"><dt>Still active</dt><dd>{a.active}</dd></div>
                     <div data-tip={a.lastSeen ? new Date(a.lastSeen * 1000).toLocaleString() : "No sign-in in the last 30 days"}>
                       <dt>Latest sign-in</dt><dd>{a.lastSeen ? ago(a.lastSeen) : "None"}</dd></div>
-                    <div data-tip="Charts saved in the cloud"><dt>Saved charts</dt><dd>{a.saved}</dd></div>
+                    <div data-tip="Charts the account saved itself, not the sample charts"><dt>Saved charts</dt><dd>{a.saved}</dd></div>
                   </dl>
+                  </button>
+                  {shown === a.id && <History id={a.id} />}
                 </article>
               ))}
       </div>
       <menu><button type="button" className="primary" onClick={onClose}>Close</button></menu>
     </>
+  );
+}
+
+/** What each kind of activity line says, and its count in a day's summary (none for signing out). */
+const KINDS: Record<string, [string, string | null]> = {
+  signin: ["Signed in", "Sign-ins"], signout: ["Signed out", null], saved: ["Saved", "New charts"], updated: ["Saved again", "Saved again"],
+  renamed: ["Renamed", "Renamed"], deleted: ["Deleted", "Deleted"], shared: ["Shared", "Shared"],
+};
+/** When the activity log began: before it, only the sign-ins then still active and each chart's last save were known. */
+const LOG_BEGAN = Date.UTC(2026, 11, 5) / 1000;
+const dayOf = (t: number) => new Date(t * 1000).toDateString();
+const clock = (t: number) => { const d = new Date(t * 1000), h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
+
+/** An account's history, newest day first: each day's date with its counts (sign-ins, new charts, saved again, renamed,
+ *  deleted, shared), then its lines, each a time, what was done and to what (how and on what for a sign-in). */
+function History({ id }: { id: number }) {
+  const q = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
+  const days: Activity[][] = [];
+  for (const e of q.data ?? []) {
+    const last = days[days.length - 1];
+    if (last && dayOf(last[0].at) === dayOf(e.at)) last.push(e); else days.push([e]);
+  }
+  return (
+    <div className="ul-history">
+      {q.isPending ? <p className="empty">Loading…</p>
+        : q.isError ? <p role="alert" className="error">{q.error.message}</p>
+          : !days.length ? <p className="empty">No activity yet.</p>
+            : days.map((d) => {
+              const counts = Object.entries(KINDS).flatMap(([k, [, name]]) => {
+                const n = d.filter((e) => e.kind === k).length;
+                return name && n ? [[name, n] as const] : [];
+              });
+              return (
+                <section key={d[0].at}>
+                  <h4>{day(d[0].at)}</h4>
+                  <dl className="fb-stats">{counts.map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{n}</dd></div>)}</dl>
+                  <ul>
+                    {d.map((e, i) => (
+                      <li key={i} className={`ul-${e.kind}`}>
+                        <span className="fb-when" data-tip={new Date(e.at * 1000).toLocaleString()}>{clock(e.at)}</span>
+                        <span>{KINDS[e.kind]?.[0] ?? e.kind}</span>
+                        {e.detail && <span className={e.kind === "signin" ? "muted" : undefined} translate="no">{e.detail}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+      {!!days.length && <p className="ul-note muted">The log began on {day(LOG_BEGAN)}. Before it, it holds only the sign-ins still active then, and each chart's last save.</p>}
+    </div>
   );
 }

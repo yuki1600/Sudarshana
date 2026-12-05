@@ -47,6 +47,8 @@ OWNER_LOGIN = os.path.join(os.path.dirname(__file__), "..", ".owner-login.json")
 # The sample charts: what a new account's cloud starts with, under Open chart's "Sample charts" (nothing of another account's)
 SAMPLES = os.path.join(os.path.dirname(__file__), "..", "data", "sample_charts")
 SAMPLE_CATEGORY = "Sample charts"
+# A chart of the account's own making, in SQL: not one of the sample charts a new account starts with (still in their category)
+OWN_CHART = "coalesce(CASE WHEN json_valid(content) THEN json_extract(content, '$.category') END, '') != 'Sample charts'"
 _SAMPLE_NAME = {"Author of this software": "PVR Narasimha Rao"}   # the file's name for the chart; the list shows the person's name
 
 router = APIRouter(prefix="/api/auth")
@@ -74,6 +76,9 @@ def _db():
         UNIQUE (to_id, from_id, name));
       CREATE TABLE IF NOT EXISTS kept (user_id INTEGER NOT NULL REFERENCES users(id), key TEXT NOT NULL,
         value TEXT NOT NULL, PRIMARY KEY (user_id, key));
+      CREATE TABLE IF NOT EXISTS activity (user_id INTEGER NOT NULL REFERENCES users(id), at INTEGER NOT NULL,
+        kind TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+      CREATE INDEX IF NOT EXISTS activity_user ON activity (user_id, at);
       CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id),
         name TEXT NOT NULL, email TEXT NOT NULL, comment TEXT NOT NULL, created INTEGER NOT NULL);
     """)
@@ -98,6 +103,13 @@ def _db():
             for (t,) in c.execute("SELECT token FROM sessions").fetchall():
                 c.execute("UPDATE sessions SET token = ? WHERE token = ?", (_digest(t), t))
             c.execute("PRAGMA user_version = 1")
+        c.execute("COMMIT")
+    if c.execute("PRAGMA user_version").fetchone()[0] < 2:   # the activity log begins: what the sessions and charts held till then
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("PRAGMA user_version").fetchone()[0] < 2:
+            c.execute("INSERT INTO activity SELECT user_id, created, 'signin', '' FROM sessions")
+            c.execute(f"INSERT INTO activity SELECT user_id, updated, 'saved', name FROM charts WHERE {OWN_CHART}")
+            c.execute("PRAGMA user_version = 2")
         c.execute("COMMIT")
     if OWNER and not c.execute("SELECT 1 FROM users WHERE admin = 1").fetchone():
         # "owner" for the email until the first sign-in by email: no real address lacks an "@", so it can't collide
@@ -219,11 +231,32 @@ def _first_name_username(c, name: str) -> str | None:
     return None
 
 
-def _start_session(request: Request, response: Response, user_id: int):
+ACTIVITY_DAYS = 365   # how long the owner's User logs keep an account's activity
+
+
+def _log(c, uid: int, kind: str, detail: str = "") -> None:
+    """A line of the account's activity for the owner's User logs: signin (how, on what), signout, saved, updated,
+    renamed, deleted, shared (the chart, and to whom)."""
+    c.execute("INSERT INTO activity VALUES (?, ?, ?, ?)", (uid, int(time.time()), kind, detail[:300]))
+
+
+def _device(request: Request) -> str:
+    """The browser and system a sign-in came from, as "Chrome on Mac", from its User-Agent; "" when it names neither."""
+    ua = request.headers.get("user-agent", "")
+    browser = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"),
+                                   ("CriOS/", "Chrome"), ("Safari/", "Safari")) if k in ua), "")
+    system = next((n for k, n in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+                                  ("Mac OS X", "Mac"), ("CrOS", "ChromeOS"), ("Linux", "Linux")) if k in ua), "")
+    return " on ".join(x for x in (browser, system) if x)
+
+
+def _start_session(request: Request, response: Response, user_id: int, how: str):
     token, now = secrets.token_urlsafe(32), int(time.time())
     with _db() as c:
         c.execute("DELETE FROM sessions WHERE created <= ?", (now - MAX_AGE,))   # expired ones, anyone's
         c.execute("INSERT INTO sessions VALUES (?, ?, ?)", (_digest(token), user_id, now))
+        c.execute("DELETE FROM activity WHERE user_id = ? AND at <= ?", (user_id, now - ACTIVITY_DAYS * 86400))
+        _log(c, user_id, "signin", " · ".join(x for x in (how, _device(request)) if x))
     response.set_cookie(COOKIE, token, max_age=MAX_AGE, httponly=True, samesite="lax", secure=https(request))
 
 
@@ -311,7 +344,7 @@ def signup(body: SignUp, request: Request, response: Response):
             _give_samples(c, uid)
     except sqlite3.IntegrityError as e:
         raise HTTPException(409, "That username is taken." if "username" in str(e) else "An account with this email already exists.")
-    _start_session(request, response, uid)
+    _start_session(request, response, uid, "New account")
     return {"name": name, "email": email, "username": username, "home": None, "hasPassword": True, "termsAccepted": True, "admin": False, "avatar": None, "themes": []}
 
 
@@ -335,7 +368,7 @@ def login(body: SignIn, request: Request, response: Response):
     if not u["password_hash"].startswith(f"scrypt${N}${R}${P}$"):   # hashed at an older cost: redo it while the password is at hand
         with _db() as c:
             c.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(body.password), u["id"]))
-    _start_session(request, response, u["id"])
+    _start_session(request, response, u["id"], "Password")
     return _account(u)
 
 
@@ -356,7 +389,9 @@ def owner_login(request: Request):
 @router.post("/logout")
 def logout(request: Request, response: Response):
     with _db() as c:
-        c.execute("DELETE FROM sessions WHERE token = ?", (_digest(request.cookies.get(COOKIE, "")),))
+        s = c.execute("DELETE FROM sessions WHERE token = ? RETURNING user_id", (_digest(request.cookies.get(COOKIE, "")),)).fetchone()
+        if s:
+            _log(c, s["user_id"], "signout")
     response.delete_cookie(COOKIE)
     return {}
 
@@ -500,7 +535,7 @@ def delete_account(body: DeleteIn, request: Request, response: Response):
     u = _signed_in(request)
     _own_password(request, u, body.password)
     with _db() as c:
-        for table in ("facts", "charts", "kept", "sessions"):
+        for table in ("facts", "charts", "kept", "sessions", "activity"):
             c.execute(f"DELETE FROM {table} WHERE user_id = ?", (u["id"],))
         c.execute("DELETE FROM shared WHERE to_id = ? OR from_id = ?", (u["id"], u["id"]))
         c.execute("UPDATE feedback SET user_id = NULL WHERE user_id = ?", (u["id"],))   # what they wrote stays, with no account
@@ -614,6 +649,7 @@ def put_chart(body: ChartIn, request: Request):
         c.execute("INSERT INTO charts (user_id, name, content, updated) VALUES (?, ?, ?, ?) "
                   "ON CONFLICT (user_id, name) DO UPDATE SET content = excluded.content, updated = excluded.updated",
                   (u["id"], body.name, content, int(time.time())))
+        _log(c, u["id"], "updated" if old else "saved", body.name)
     return {"name": body.name}
 
 
@@ -641,6 +677,7 @@ def rename_chart(body: RenameIn, request: Request):
             pass
         c.execute("UPDATE charts SET name = ?, content = ?, updated = ? WHERE user_id = ? AND name = ?",
                   (body.new, content, int(time.time()), u["id"], body.old))
+        _log(c, u["id"], "renamed", f"{body.old} → {body.new}")
     return {"name": body.new}
 
 
@@ -648,7 +685,8 @@ def rename_chart(body: RenameIn, request: Request):
 def delete_chart(name: str, request: Request):
     u = _signed_in(request)
     with _db() as c:
-        c.execute("DELETE FROM charts WHERE user_id = ? AND name = ?", (u["id"], name))
+        if c.execute("DELETE FROM charts WHERE user_id = ? AND name = ?", (u["id"], name)).rowcount:
+            _log(c, u["id"], "deleted", name)
     return {"name": name}
 
 # ---- What the web app used to keep only in the browser's localStorage (open charts, recents, settings, what is on
@@ -729,6 +767,7 @@ def share_chart(body: ShareIn, request: Request):
         c.execute("INSERT INTO shared (to_id, from_id, name, content, updated) VALUES (?, ?, ?, ?, ?) "
                   "ON CONFLICT (to_id, from_id, name) DO UPDATE SET content = excluded.content, updated = excluded.updated",
                   (to["id"], u["id"], body.name, row["content"], int(time.time())))
+        _log(c, u["id"], "shared", f"{body.name} → @{to['username']}")
     return {"name": body.name, "to": to["username"]}
 
 
@@ -807,7 +846,7 @@ def list_feedback(request: Request):
         rows = c.execute("SELECT f.id, f.name, f.email, f.comment, f.created, f.status, f.status_at, f.user_id, u.name AS account_name, u.username, "
                          "u.email AS account_email, u.created AS joined, u.password_hash IS NOT NULL AS has_pw, u.email_verified, "
                          "(SELECT max(created) FROM sessions WHERE user_id = u.id) AS last_seen, "
-                         "(SELECT count(*) FROM charts WHERE user_id = u.id) AS saved, "
+                         f"(SELECT count(*) FROM charts WHERE user_id = u.id AND {OWN_CHART}) AS saved, "
                          "(SELECT count(*) FROM facts WHERE user_id = u.id) AS facts, "
                          "(SELECT count(*) FROM shared WHERE from_id = u.id) AS shared_out, "
                          "(SELECT count(*) FROM shared WHERE to_id = u.id) AS shared_in, "
@@ -869,12 +908,23 @@ def list_accounts(request: Request):
                          "u.password_hash IS NOT NULL AS has_pw, "
                          "(SELECT count(*) FROM sessions WHERE user_id = u.id AND created > ?) AS active, "
                          "(SELECT max(created) FROM sessions WHERE user_id = u.id AND created > ?) AS last_seen, "
-                         "(SELECT count(*) FROM charts WHERE user_id = u.id) AS saved "
+                         f"(SELECT count(*) FROM charts WHERE user_id = u.id AND {OWN_CHART}) AS saved "
                          "FROM users u", (time.time() - MAX_AGE,) * 2).fetchall()
     out = [{"id": r["id"], "name": r["name"], "username": r["username"] or "", "email": r["email"], "created": r["created"],
             "admin": bool(r["admin"]), "verified": bool(r["email_verified"]), "signIn": "Password" if r["has_pw"] else "Social sign-in",
             "active": r["active"], "lastSeen": r["last_seen"], "saved": r["saved"]} for r in rows]
     return sorted(out, key=lambda a: (-(a["lastSeen"] or 0), -a["created"]))
+
+
+@router.get("/accounts/{uid}/activity")
+def account_activity(uid: int, request: Request):
+    """An account's activity, newest first, for the owner's User logs: [{at, kind, detail}] (see _log), at most a year's."""
+    u = _signed_in(request)
+    if not u["admin"]:
+        raise HTTPException(403, "Only the owner reads the user logs.")
+    with _db() as c:
+        rows = c.execute("SELECT at, kind, detail FROM activity WHERE user_id = ? ORDER BY at DESC, rowid DESC LIMIT 5000", (uid,)).fetchall()
+    return [dict(r) for r in rows]
 
 
 # ---- Sign in with Google / Facebook / LinkedIn / Microsoft: the OAuth 2 authorization-code flow.
@@ -1003,7 +1053,7 @@ def oauth_callback(name: str, request: Request, code: str = "", state: str = "",
                 c.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
     r = _home(back)
     r.delete_cookie(OAUTH_COOKIE)
-    _start_session(request, r, uid)
+    _start_session(request, r, uid, p["label"] if u else f"New account, {p['label']}")
     return r
 
 

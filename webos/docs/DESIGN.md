@@ -183,4 +183,7 @@ the parts they are built from.
 - User logs: a row of totals in small boxes (Accounts, Active sign-ins, Signed in this week, Saved charts), then one card
   per account, the latest signed in first: name, @username, email (✓ when a provider confirmed it), "Admin" for the owner,
   and its boxes Account created, Sign-in (Password or Social sign-in), Still active, Latest sign-in (how long ago, the full
-  time in its callout), Saved charts.
+  time in its callout), Saved charts (its own, never the sample charts a new account starts with). A click on a card opens
+  its history under it (one at a time, ringed in `--here`, kept over a refresh): newest day first, each day's date, its
+  counts in small boxes (Sign-ins, New charts, Saved again, Renamed, Deleted, Shared), then its lines: time, what was done
+  (Signed in in the accent, Deleted in red) and to what; a sign-in's how and on what ("Password · Chrome on Mac") muted.
