@@ -181,7 +181,7 @@ const WEEK = 7 * 24 * 3600;
 /** The owner's user logs: the totals (accounts, sign-ins still active, signed in this week, charts saved), then every
  *  account, the latest signed in first: its name, @username and email, then its numbers in small boxes. A sign-in stays
  *  active until its sign-out or 30 days. Saved charts are the account's own, not the sample charts it started with. A
- *  click on an account opens its history below it (one open at a time, kept over a refresh). */
+ *  click on an account opens its sign-ins below it (one open at a time, kept over a refresh). */
 function UserLogs({ onClose }: { onClose: () => void }) {
   const q = useQuery({ queryKey: ["accounts"], queryFn: api.accounts });
   const [shown, setShown] = useKept<number | null>("feedback.account", null);
@@ -231,19 +231,14 @@ function UserLogs({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** What each kind of activity line says, and its count in a day's summary (none for signing out). */
-const KINDS: Record<string, [string, string | null]> = {
-  signin: ["Signed in", "Sign-ins"], signout: ["Signed out", null], saved: ["Saved", "New charts"], updated: ["Saved again", "Saved again"],
-  renamed: ["Renamed", "Renamed"], deleted: ["Deleted", "Deleted"], shared: ["Shared", "Shared"],
-};
-/** When the activity log began: before it, only the sign-ins then still active and each chart's last save were known. */
+/** When the sign-in log began: before it, only the sign-ins then still active were known. */
 const LOG_BEGAN = Date.UTC(2026, 11, 5) / 1000;
 const dayOf = (t: number) => new Date(t * 1000).toDateString();
 const clock = (t: number) => { const d = new Date(t * 1000), h = d.getHours();
   return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`; };
 
-/** An account's history, newest day first: each day's date with its counts (sign-ins, new charts, saved again, renamed,
- *  deleted, shared), then its lines, each a time, what was done and to what (how and on what for a sign-in). */
+/** An account's sign-ins, newest day first: each day's date and how many, then each sign-in's time, how and on what
+ *  ("Password · Chrome on Mac"). Nothing about the account's charts. */
 function History({ id }: { id: number }) {
   const q = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
   const days: Activity[][] = [];
@@ -255,29 +250,21 @@ function History({ id }: { id: number }) {
     <div className="ul-history">
       {q.isPending ? <p className="empty">Loading…</p>
         : q.isError ? <p role="alert" className="error">{q.error.message}</p>
-          : !days.length ? <p className="empty">No activity yet.</p>
-            : days.map((d) => {
-              const counts = Object.entries(KINDS).flatMap(([k, [, name]]) => {
-                const n = d.filter((e) => e.kind === k).length;
-                return name && n ? [[name, n] as const] : [];
-              });
-              return (
-                <section key={d[0].at}>
-                  <h4>{day(d[0].at)}</h4>
-                  <dl className="fb-stats">{counts.map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{n}</dd></div>)}</dl>
-                  <ul>
-                    {d.map((e, i) => (
-                      <li key={i} className={`ul-${e.kind}`}>
-                        <span className="fb-when" data-tip={new Date(e.at * 1000).toLocaleString()}>{clock(e.at)}</span>
-                        <span>{KINDS[e.kind]?.[0] ?? e.kind}</span>
-                        {e.detail && <span className={e.kind === "signin" ? "muted" : undefined} translate="no">{e.detail}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              );
-            })}
-      {!!days.length && <p className="ul-note muted">The log began on {day(LOG_BEGAN)}. Before it, it holds only the sign-ins still active then, and each chart's last save.</p>}
+          : !days.length ? <p className="empty">No sign-ins yet.</p>
+            : days.map((d) => (
+              <section key={d[0].at}>
+                <h4>{day(d[0].at)} <span className="muted">{d.length} {d.length === 1 ? "sign-in" : "sign-ins"}</span></h4>
+                <ul>
+                  {d.map((e, i) => (
+                    <li key={i}>
+                      <span className="fb-when" data-tip={new Date(e.at * 1000).toLocaleString()}>{clock(e.at)}</span>
+                      <span className="muted">{e.detail || "Signed in"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+      {!!days.length && <p className="ul-note muted">The log began on {day(LOG_BEGAN)}. Before it, it holds only the sign-ins still active then.</p>}
     </div>
   );
 }

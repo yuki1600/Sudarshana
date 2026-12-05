@@ -586,8 +586,7 @@ export interface FeedbackAccount { name: string; username: string; email: string
  *  sign-out or 30 days ends one), the latest of them (null with none), its charts saved in the cloud. */
 export interface UserLog { id: number; name: string; username: string; email: string; created: number; admin: boolean; verified: boolean;
   signIn: string; active: number; lastSeen: number | null; saved: number }
-/** A line of an account's activity in the owner's User logs: signin (detail: how, on what), signout, saved, updated,
- *  renamed, deleted, shared (detail: the chart, and to whom). */
+/** A sign-in in the owner's User logs: kind "signin", detail how and on what ("Password · Chrome on Mac"). */
 export interface Activity { at: number; kind: string; detail: string }
 /** A theme the user made from their settings and saved with the account (Settings > Create theme). */
 export interface SavedTheme { name: string; settings: Settings; chartStyle: string; display: Record<string, unknown> }

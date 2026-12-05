@@ -104,12 +104,17 @@ def _db():
                 c.execute("UPDATE sessions SET token = ? WHERE token = ?", (_digest(t), t))
             c.execute("PRAGMA user_version = 1")
         c.execute("COMMIT")
-    if c.execute("PRAGMA user_version").fetchone()[0] < 2:   # the activity log begins: what the sessions and charts held till then
+    if c.execute("PRAGMA user_version").fetchone()[0] < 2:   # the sign-in log begins: the sessions open till then
         c.execute("BEGIN IMMEDIATE")
         if c.execute("PRAGMA user_version").fetchone()[0] < 2:
             c.execute("INSERT INTO activity SELECT user_id, created, 'signin', '' FROM sessions")
-            c.execute(f"INSERT INTO activity SELECT user_id, updated, 'saved', name FROM charts WHERE {OWN_CHART}")
             c.execute("PRAGMA user_version = 2")
+        c.execute("COMMIT")
+    if c.execute("PRAGMA user_version").fetchone()[0] < 3:   # the log keeps sign-ins only: no chart names, no sign-outs
+        c.execute("BEGIN IMMEDIATE")
+        if c.execute("PRAGMA user_version").fetchone()[0] < 3:
+            c.execute("DELETE FROM activity WHERE kind != 'signin'")
+            c.execute("PRAGMA user_version = 3")
         c.execute("COMMIT")
     if OWNER and not c.execute("SELECT 1 FROM users WHERE admin = 1").fetchone():
         # "owner" for the email until the first sign-in by email: no real address lacks an "@", so it can't collide
@@ -231,12 +236,12 @@ def _first_name_username(c, name: str) -> str | None:
     return None
 
 
-ACTIVITY_DAYS = 365   # how long the owner's User logs keep an account's activity
+ACTIVITY_DAYS = 365   # how long the owner's User logs keep an account's sign-ins
 
 
 def _log(c, uid: int, kind: str, detail: str = "") -> None:
-    """A line of the account's activity for the owner's User logs: signin (how, on what), signout, saved, updated,
-    renamed, deleted, shared (the chart, and to whom)."""
+    """A line of the account's history for the owner's User logs: only "signin", its detail how and on what. Nothing
+    about the account's charts is kept."""
     c.execute("INSERT INTO activity VALUES (?, ?, ?, ?)", (uid, int(time.time()), kind, detail[:300]))
 
 
@@ -389,9 +394,7 @@ def owner_login(request: Request):
 @router.post("/logout")
 def logout(request: Request, response: Response):
     with _db() as c:
-        s = c.execute("DELETE FROM sessions WHERE token = ? RETURNING user_id", (_digest(request.cookies.get(COOKIE, "")),)).fetchone()
-        if s:
-            _log(c, s["user_id"], "signout")
+        c.execute("DELETE FROM sessions WHERE token = ?", (_digest(request.cookies.get(COOKIE, "")),))
     response.delete_cookie(COOKIE)
     return {}
 
@@ -649,7 +652,6 @@ def put_chart(body: ChartIn, request: Request):
         c.execute("INSERT INTO charts (user_id, name, content, updated) VALUES (?, ?, ?, ?) "
                   "ON CONFLICT (user_id, name) DO UPDATE SET content = excluded.content, updated = excluded.updated",
                   (u["id"], body.name, content, int(time.time())))
-        _log(c, u["id"], "updated" if old else "saved", body.name)
     return {"name": body.name}
 
 
@@ -677,7 +679,6 @@ def rename_chart(body: RenameIn, request: Request):
             pass
         c.execute("UPDATE charts SET name = ?, content = ?, updated = ? WHERE user_id = ? AND name = ?",
                   (body.new, content, int(time.time()), u["id"], body.old))
-        _log(c, u["id"], "renamed", f"{body.old} → {body.new}")
     return {"name": body.new}
 
 
@@ -685,8 +686,7 @@ def rename_chart(body: RenameIn, request: Request):
 def delete_chart(name: str, request: Request):
     u = _signed_in(request)
     with _db() as c:
-        if c.execute("DELETE FROM charts WHERE user_id = ? AND name = ?", (u["id"], name)).rowcount:
-            _log(c, u["id"], "deleted", name)
+        c.execute("DELETE FROM charts WHERE user_id = ? AND name = ?", (u["id"], name))
     return {"name": name}
 
 # ---- What the web app used to keep only in the browser's localStorage (open charts, recents, settings, what is on
@@ -767,7 +767,6 @@ def share_chart(body: ShareIn, request: Request):
         c.execute("INSERT INTO shared (to_id, from_id, name, content, updated) VALUES (?, ?, ?, ?, ?) "
                   "ON CONFLICT (to_id, from_id, name) DO UPDATE SET content = excluded.content, updated = excluded.updated",
                   (to["id"], u["id"], body.name, row["content"], int(time.time())))
-        _log(c, u["id"], "shared", f"{body.name} → @{to['username']}")
     return {"name": body.name, "to": to["username"]}
 
 
@@ -918,12 +917,12 @@ def list_accounts(request: Request):
 
 @router.get("/accounts/{uid}/activity")
 def account_activity(uid: int, request: Request):
-    """An account's activity, newest first, for the owner's User logs: [{at, kind, detail}] (see _log), at most a year's."""
+    """An account's sign-ins, newest first, for the owner's User logs: [{at, kind, detail}] (see _log), at most a year's."""
     u = _signed_in(request)
     if not u["admin"]:
         raise HTTPException(403, "Only the owner reads the user logs.")
     with _db() as c:
-        rows = c.execute("SELECT at, kind, detail FROM activity WHERE user_id = ? ORDER BY at DESC, rowid DESC LIMIT 5000", (uid,)).fetchall()
+        rows = c.execute("SELECT at, kind, detail FROM activity WHERE user_id = ? AND kind = 'signin' ORDER BY at DESC, rowid DESC LIMIT 5000", (uid,)).fetchall()
     return [dict(r) for r in rows]
 
 

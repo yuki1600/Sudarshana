@@ -324,7 +324,7 @@ class TestAuth(unittest.TestCase):
         self.assertIsNotNone(a["lastSeen"])
         self.assertTrue(accounts["Boss"]["admin"])
         log = self.c.get(f"/api/auth/accounts/{a['id']}/activity").json()
-        self.assertEqual([(e["kind"], e["detail"]) for e in reversed(log)], [("signin", "New account"), ("saved", "Ravi")])
+        self.assertEqual([(e["kind"], e["detail"]) for e in reversed(log)], [("signin", "New account")])   # sign-ins only, never charts
         self.c.post("/api/auth/login", json={"email": "a@example.com", "password": "lotus-feet"})
         self.assertEqual(self.c.get(f"/api/auth/accounts/{a['id']}/activity").status_code, 403)   # the owner's alone
 
